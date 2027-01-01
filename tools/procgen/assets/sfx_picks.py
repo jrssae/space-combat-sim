@@ -23,7 +23,7 @@ LOOPS = (
 )  # fmt: skip
 ONE_SHOTS = (
     "claw_grip", "claw_release", "cobra_bay_arm_retracts", "cobra_bay_doors_close", "cobra_bay_doors_open",
-    "cobra_bay_fighter_launch", "drakh_beam", "drakh_pulse_gun", "drazi_beam", "earth_beam", "exile_heavy_plasma_gun",
+    "cobra_bay_fighter_launch", "drakh_beam", "drazi_beam", "earth_beam", "exile_heavy_plasma_gun",
     "exile_light_gun", "explosion", "explosion_capital", "frazi_gun", "freighter_turret_gun", "hangar_bay_doors",
     "hangar_fighter_launch", "hit_hull", "hyperion_heavy_plasma_gun", "hyperspace_enter", "hyperspace_leave", "interceptor_fire",
     "jump_point_close", "jump_point_open", "jumpgate_lights", "mass_driver_charge", "minbari_fighter_gun", "missile_launch",

@@ -72,7 +72,7 @@ func _tier_row(sim: SimCore, type_ix: int, body_id: int, at: Vector3) -> void:
 	sim.core.tier_set_control(body_id, Vector3.ZERO, PackedFloat64Array(), 0.0, false)
 
 
-func _near(sim: SimCore, radius: float = EngineVoices.AUDIBLE_RANGE_M) -> Array:
+func _near(sim: SimCore, radius: float = SoundReach.SILENT_M) -> Array:
 	return sim.ships_near(Vector3.ZERO, radius)
 
 
@@ -80,7 +80,7 @@ func test_ships_in_earshot_come_back_nearest_first_with_their_squared_distance()
 	var far: RigidBody3D = _ship(Vector3(0.0, 0.0, -900.0))
 	var close: RigidBody3D = _ship(Vector3(30.0, 40.0, 0.0))
 	var mid: RigidBody3D = _ship(Vector3(0.0, 400.0, 0.0))
-	_ship(Vector3(0.0, 0.0, EngineVoices.AUDIBLE_RANGE_M + 100.0))
+	_ship(Vector3(0.0, 0.0, SoundReach.SILENT_M + 100.0))
 	var sim: SimCore = _core()
 	_sync(sim)
 	var found: Array = _near(sim)
@@ -122,11 +122,11 @@ func test_ships_far_away_leave_the_answer_as_it_was() -> void:
 
 
 func test_a_rebase_moves_the_answer_with_the_ships() -> void:
-	var ship: RigidBody3D = _ship(Vector3(0.0, 0.0, 5000.0))
+	var ship: RigidBody3D = _ship(Vector3(0.0, 0.0, 9000.0))
 	var sim: SimCore = _core()
 	_sync(sim)
 	assert_eq((_near(sim)[0] as PackedInt64Array).size(), 0, "out of earshot")
-	sim.core.shift(Vector3(0.0, 0.0, -4500.0))
+	sim.core.shift(Vector3(0.0, 0.0, -8500.0))
 	assert_eq(_near(sim)[0], PackedInt64Array([ship.get_instance_id()]), "the rows moved with the world")
 
 

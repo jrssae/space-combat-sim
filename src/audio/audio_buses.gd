@@ -9,6 +9,10 @@ const SFX: StringName = &"SFX"
 const UI: StringName = &"UI"
 const COMMS: StringName = &"Comms"
 const NAMES: Array[StringName] = [MASTER, SFX, UI, COMMS]
+## What is not the player's own ship, inside SFX: it has a limiter of its own and gives way a little to the ship's guns and the radio
+## (`SoundDuck`). No setting: `sfx_volume` is for both.
+const WORLD: StringName = &"World"
+const ALL: Array[StringName] = [MASTER, SFX, UI, COMMS, WORLD]
 const SETTINGS: Dictionary[StringName, StringName] = {
 	MASTER: &"master_volume", SFX: &"sfx_volume", UI: &"ui_volume", COMMS: &"comms_volume"}
 ## The radio's open and close clicks (`sfx_ui`, M5-T06); they sound on the Comms bus with the voice.

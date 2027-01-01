@@ -384,6 +384,14 @@ impl ScsRamTracker {
         self.tracker.boost(dv);
     }
 
+    /// A blast pushed each of the bodies `ids` by its one of `dvs`, which is no ram.
+    #[func]
+    fn kicks(&mut self, ids: PackedInt64Array, dvs: PackedVector3Array) {
+        for (&id, &dv) in ids.as_slice().iter().zip(dvs.as_slice()) {
+            self.tracker.kick(id, dv);
+        }
+    }
+
     /// Forgets everything (ram damage switched off).
     #[func]
     fn reset(&mut self) {

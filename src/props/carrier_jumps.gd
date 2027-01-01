@@ -531,7 +531,7 @@ func _step_departures() -> void:
 			continue
 		var own := body as CapitalBody if body == point.opener and bool(entry.get("runs", false)) else null  # it runs in
 		if own != null:
-			body.apply_central_force(JumpRun.push(own, point, _rest()) * body.mass)
+			RackJump.carry(own, JumpRun.push(own, point, _rest()))
 		if JumpRun.left_s(point) <= 0.0 and not JumpRun.nearly_in(body, point, _rest()):  # the drive holds it no longer
 			_departures.remove_at(i)
 			if body == point.opener:

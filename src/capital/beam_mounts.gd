@@ -17,7 +17,8 @@ const SPEC_LEN: int = 8
 ## with `crossing_m` for one locked ahead (`CapitalGunMounts.crosses_ahead`): its arc is nothing and it holds targets in a fixed
 ## gun's wider cone, `pick_half_deg`; `in_cone`: its hull's loadout gives it a cone to turn in instead (`aim_cones`). `holds`: the hull's loadout lists its weapon in `held_beams`; `swings`: in `swinging_beams`. Beams of one ship that fire in turn carry `turns`,
 ## their group, and `gap_s`, the least time between two of them; the barrel of a turret that folds away carries `turret`, its place among
-## those (`CapitalGunMounts.folding`), and a beam that rides on a housing (`CapitalGunHouse`) its own after them, with `housed`. A mount whose weapon has no beam spec is left out with a warning.
+## those (`CapitalGunMounts.folding`), and a beam that rides on a housing (`CapitalGunHouse`) its own after them, with `housed` and `pod`
+## (`CapitalGunHouse.pod_of`). A mount whose weapon has no beam spec is left out with a warning.
 static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var weapons: Variant = hardpoints.get("weapons", [])
@@ -67,6 +68,11 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 		if housed.has(m["name"]):
 			m["turret"] = folding.size() + housed.find(m["name"])
 			m["housed"] = true
+			m["pod"] = CapitalGunHouse.pod_of(hardpoints, entry)
+			m["past_own_hull"] = bool(entry.get("past_own_hull", false))
+			if m["past_own_hull"]:
+				m["cone_axis"] = m["pod"]["cone_axis"]
+				m["cone_half_deg"] = m["pod"]["cone_half_deg"]
 		out.append(m)
 	_share_cycles(out)
 	return out
@@ -93,9 +99,12 @@ static func arc_half_deg(entry: Dictionary, weapon: String) -> float:
 
 
 ## Whether `m` (an entry of `of_hardpoints`) can swing onto its own ship (more than a hemisphere, or a cone its loadout gives a beam
-## that stands deep in the hull): its arc says nothing of the hull in its way, so the core looks for it along each line. A housing's beams never point at their own hull: it cannot tilt that low.
+## that stands deep in the hull): its arc says nothing of the hull in its way, so the core looks for it along each line. A housing's beams never point at
+## their own hull where it cannot tilt that low; a mount whose housing can says `past_own_hull`.
 static func swings_past_own_hull(m: Dictionary) -> bool:
-	return not m.get("housed", false) and (bool(m.get("in_cone", false)) or float(m["arc_half_deg"]) > DEFAULT_ARC_HALF_DEG)
+	if m.get("housed", false):
+		return m["past_own_hull"]
+	return (bool(m.get("in_cone", false)) or float(m["arc_half_deg"]) > DEFAULT_ARC_HALF_DEG)
 
 
 ## What hull `type_id` multiplies weapon `spec`'s damage by: its own damage for that weapon (`weapon_damage`) over the weapon's,

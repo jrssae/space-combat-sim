@@ -10,18 +10,25 @@ extends RefCounted
 
 const HEADLINE_SUCCESS: String = "MISSION COMPLETE"
 const HEADLINE_FAILURE: String = "MISSION FAILED"
+## Babylon 5 destroyed: all its screen says, in a mission and in free flight.
+const HEADLINE_STATION_LOST: String = "BABYLON 5 DESTROYED"
+const TEXT_STATION_LOST: String = "The station is gone. Of the quarter of a million humans and aliens, you are one of the few survivors."
 ## How `MissionApi` words a failure caused by a primary objective; the id after it becomes the objective's text.
 const OBJECTIVE_FAILED_PREFIX: String = "objective failed: "
 
 ## The mission core's own reasons, in the words a player reads. Any other reason shows as the mission wrote it.
 const REASONS: Dictionary[String, String] = {
 	"player destroyed": "Your ship was destroyed",
-	"station destroyed": "The station was destroyed",
+	GameFlow.STATION_LOST_REASON: "The station was destroyed",
 	"every primary objective done": "Every main objective done",
 }
 const STATE_TEXTS: Dictionary = {&"done": "done", &"failed": "failed", &"active": "not finished", &"hidden": "not reached"}
 
 var success: bool = false
+## The run ended with Babylon 5: its screen tells of that alone.
+var station_lost: bool = false
+## Whether it was a mission, with a list to go back to; free flight is flown again.
+var in_mission: bool = true
 var reason: String = ""
 var scenario_id: StringName = &""
 var title: String = ""
@@ -45,6 +52,8 @@ static func from_result(result: Dictionary) -> DebriefModel:
 		return null
 	var model := DebriefModel.new()
 	model.success = bool(result.get("success", false))
+	model.station_lost = result.has(GameFlow.STATION_LOST)
+	model.in_mission = not model.station_lost or result.has("scenario_id")
 	model.reason = str(result.get("reason", ""))
 	model.scenario_id = StringName(str(result.get("scenario_id", "")))
 	model.title = str(result.get("title", ""))
@@ -68,7 +77,7 @@ static func from_result(result: Dictionary) -> DebriefModel:
 
 
 func headline() -> String:
-	return HEADLINE_SUCCESS if success else HEADLINE_FAILURE
+	return HEADLINE_STATION_LOST if station_lost else HEADLINE_SUCCESS if success else HEADLINE_FAILURE
 
 
 ## Why the mission ended, in player words, a failed objective by its text; "" when it gave no reason.
@@ -132,6 +141,8 @@ func options() -> Array[Dictionary]:
 	if success:
 		return [{"id": &"mission_list", "text": "Mission list"}, {"id": &"retry", "text": "Play again"},
 				{"id": &"front_end", "text": "Main menu"}]
+	if not in_mission:
+		return [{"id": &"retry", "text": "Fly again"}, {"id": &"front_end", "text": "Main menu"}]
 	var out: Array[Dictionary] = []
 	if not checkpoint_label.is_empty():
 		out.append({"id": &"checkpoint", "text": "Restart from %s" % checkpoint_label})

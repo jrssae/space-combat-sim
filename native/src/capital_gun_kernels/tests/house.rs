@@ -10,7 +10,7 @@ const PIN: Vector3 = Vector3::new(0.0, 8.0, 0.0);
 const MUZZLES: [Vector3; 2] = [Vector3::new(-4.0, 0.0, -42.0), Vector3::new(4.0, 0.0, -56.0)];
 
 fn missiles() -> GunSpec {
-    GunSpec { cycle_s: 1e6, speed_up: Some(SpeedUp { from_mps: 50.0, over_s: 6.0, turn_rad_s: 1.2 }), ..launcher(ROLE_DUAL) }
+    GunSpec { cycle_s: 1e6, speed_up: Some(SpeedUp { from_mps: 50.0, over_s: 6.0, turn_rad_s: 1.2, straight_m: 60.0 }), ..launcher(ROLE_DUAL) }
 }
 
 fn rockets() -> GunSpec {
@@ -71,6 +71,26 @@ fn both_its_lines_meet_on_what_its_beams_want() {
         }
         assert!(house.house_line(2).is_none());
     }
+}
+
+#[test]
+fn it_stays_on_a_fighter_that_flies_by() {
+    let mut run = platform(v(1700.0, 1000.0, -2000.0), &[]);
+    run.mounts[0].arc = Some(Swing::new(std::f64::consts::PI, 60f64.to_radians(), 0.0));
+    // It tilts far before the axis it turns about, as the Drakh carrier's pods do.
+    run.mounts[0].battery = Battery::with(v(0.0, -6.0, -152.0), &MUZZLES, 1.0);
+    run.rows.velocities[1] = v(0.0, 0.0, 150.0);
+    lead(&mut run, 2);
+    let mut worst = 0.0_f64;
+    for tick in 0..1500 {
+        let (from, way) = run.mounts[0].house_line(0).unwrap();
+        if tick > 600 {
+            worst = worst.max(angle_to(way, normalized(sub(run.rows.positions[1], from))).into());
+        }
+        run.tick();
+        run.rows.positions[1].z += 150.0 * DT as f32;
+    }
+    assert!(worst < 0.2f64.to_radians(), "{} deg off", worst.to_degrees());
 }
 
 #[test]

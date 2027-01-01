@@ -145,7 +145,7 @@ func paint(f: HudFrame, surface: HudSurface, part: Part = Part.WHOLE) -> void:
 	if items.has(HudSurface.ACK) and not f.ack_line.is_empty():
 		_line(surface, f.ack_line, surface.ack_pos, surface.ack_text_size * s)
 	if items.has(HudSurface.ROSTER):
-		_draw_roster(surface, s, w)
+		_draw_roster(surface, s, w, f.ack_line if items.has(HudSurface.ACK) else "")
 	if items.has(HudSurface.OBJECTIVES):
 		_draw_objectives(f, s)
 	if items.has(HudSurface.ESCORT):
@@ -157,14 +157,23 @@ func paint(f: HudFrame, surface: HudSurface, part: Part = Part.WHOLE) -> void:
 
 
 # The wing roster (M3-T11): per wingman a hull bar in the wing's colour, the callsign and what it is doing.
-func _draw_roster(surface: HudSurface, s: float, w: float) -> void:
+func _draw_roster(surface: HudSurface, s: float, w: float, ack: String) -> void:
 	if surface.roster_caption_pos != Vector2.ZERO and not surface.roster_rows.is_empty():
 		_brush.text("WING", surface.roster_caption_pos, CAPTION_SIZE * s, Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.7))
+	var size: float = surface.roster_text_size * s
+	var gap: float = 8.0 * s
 	for row: HudLayout.RosterRow in surface.roster_rows:
 		_brush.bar(row.bar_rect, row.hull, row.color, w)
-		_brush.fitted(row.text, row.text_pos, surface.roster_text_size * s, row.color if row.down else LINE_COLOR, surface.roster_text_width)
+		var room: float = surface.roster_text_width if row.state.is_empty() else row.state_pos.x + gap - row.text_pos.x
+		_brush.fitted(row.text, row.text_pos, size, row.color if row.down else LINE_COLOR, room)
 		if not row.state.is_empty():
-			_brush.text(row.state, row.state_pos, surface.roster_text_size * s, row.state_color)
+			# A label a little too long for its column moves its state along.
+			var label_x: float = row.text_pos.x + minf(_brush.width_of(row.text, size), room)
+			var state_at := Vector2(maxf(row.state_pos.x, label_x + 0.5 * gap), row.state_pos.y)
+			# Beside the line in the middle it stops short of it.
+			var beside: bool = surface.lines_centred and not ack.is_empty() and absf(row.state_pos.y - surface.ack_pos.y) < 0.75 * float(HudBrush.px_of(size))
+			var end_x: float = surface.ack_pos.x - 0.5 * _brush.width_of(ack, surface.ack_text_size * s) - gap
+			_brush.fitted(row.state, state_at, size, row.state_color, maxf(end_x - state_at.x, 1.0) if beside else 0.0)
 
 
 # The mission's active objectives (M5-T05), right-aligned at the top right: optional ones fainter.

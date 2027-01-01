@@ -158,8 +158,8 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
     never cut off (`test_coming_out_shots`).
   - *For a mission*: the signals `went_through` (in hyperspace) and `came_back`.
   - Console: `shipcmd jump open|go|close`, `own_ship.jump`, `own_ship.jumps`; the abort is `autopilot`'s, kind `jump_point`.
-- **Fading** (`OwnFade`; the fade itself and its rules are [§22.27](phase-transit.md)). FADE OUT stands where JUMP POINT does, on a hull that fades: the battlecrabs and the scout.
-  - *One press.* It waits for none of its fighters and calls none. (A hull whose `wait_s` is not 0 would call them first: FADE OUT CALLED, GO NOW, CALL IT OFF.)
+- **Fading** (`OwnFade`; the fade itself and its rules are [§22.27](phase-transit.md)). FADE TO HYPERSPACE stands where JUMP POINT does, on a hull that fades: the battlecrabs and the scout.
+  - *One press.* It waits for none of its fighters and calls none. (A hull whose `wait_s` is not 0 would call them first: FADE TO HYPERSPACE CALLED, GO NOW, CALL IT OFF.)
     The ship gets away: it fades once it moves away from the nearest enemy warship within 20 km at
     35 m/s, at the latest after 25 s, and at once with none near. The pilot flies all that time, and the same press calls it off.
   - *Fading* takes 3 s. Nothing stops it, nobody flies or fires the ship, and nothing can hit it once it is half faded. Fighters within 1 500 m fade with it and are aboard.
@@ -173,10 +173,10 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   docks, and the ship cannot fly or jump until it is shut again. Console: `shipcmd hold open|close`, `own_ship.hold`.
 - **On the HUD** (`CapitalStatus`), in the wing roster's place at the top left: TURRETS with a bar of what still works, the order, and how many of
   those working hold a target (at will, ENGAGED) or the selected one (on my target, BEARING), named MAIN WEAPON and just ENGAGED or not where they are one gun (`TurretOrders.one_weapon`: the Xill); INTERCEPTORS with its bar and ON;
-  one row a wing: its fighters left, a bar of its full strength and what it does (ABOARD, LAUNCHING 5 OF 12, its order, FORMING UP 5 OF 8, RECALLED, LOST);
+  one row a wing: its fighters left, a bar of its full strength and what it does (ABOARD, LAUNCHING 5 OF 12, its order, FORMING UP 5 OF 8, RECALLED 3 OF 11, LOST);
   MINES, once some are laid, with their number, a bar of the most it may have out, and how many are live, arming (not live yet) and safe;
   JUMP POINT, while one is open (the seconds left, fighters formed or coming home) or the drive charges (DRIVE and the seconds);
-  FADE OUT, while the ship fades or is about to; HOLD, amber, unless it is shut and stays so (WAITS and what for, OPENING, OPEN CANNOT FLY, CLOSING);
+  FADE TO HYPERSPACE, while the ship fades or is about to; HOLD, amber, unless it is shut and stays so (WAITS and what for, OPENING, OPEN CANNOT FLY, CLOSING);
   COLLAPSER, while a battlecrab's shot into a jump point is the weapon chosen or recharges.
   Amber: a cease fire, an order on a target with no hostile selected or, for a wing, one out of its reach (WAITS FOR), safe mines, a jump point
   about to be lost (COLLAPSES IN, m) or in its last seconds. Red and DOWN: none works; red and LOST: a wing with none left. A hull has a row only for what it has, and

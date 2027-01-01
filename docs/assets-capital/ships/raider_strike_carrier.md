@@ -142,7 +142,7 @@ A `CapitalShip` on the capital framework (`docs/architecture.md` §19.18; `docs/
   show as far as the door is open (`BayGlow`, unlit patches, none of the light rig's slots), times the ship's power.
 - **Sounds:** `death` plays `explosion_capital`, the capitals' own blast (4.5 s, the fighter's `explosion` two and a half times
   as long and about two thirds of an octave down), approved by A/B against `explosion` on 2026-12-18. It plays at the
-  fighter blast's level with a 180 m unit size (`SoundMix`, `capital_blast`), so it carries to 3 km. Engine, launch, bay
+  fighter blast's level and carries as every sound does (`SoundReach`). Engine, launch, bay
   doors and break-up stay `none` until their hooks are written; it has no guns or batteries.
 - **Console:** `carrier`, the providers `carriers` and `capital` (`info.md`).
 

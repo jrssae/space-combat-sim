@@ -1,7 +1,7 @@
 extends DockCase
 ## The Drakh carrier and the raiders on its belly, in the real main scene: forty hang in their recesses and are seen there; on an order or
-## when its captain sees a hostile a few drop clear, no more than its data say at once, and fight as the warships they are; lost ones are
-## off its stock, and others go out for them; called, or when the ship leaves, they come home; those of a lost belly are lost with it, and
+## when its captain sees a hostile a wing of them drops clear, no more than its data say at once, and fights as the warships they are; lost
+## ones are off its stock, and the next wing goes out once the last is gone; called, they come home, and when the ship leaves they go with it; those of a lost belly are lost with it, and
 ## one on its way home is turned away; the allied captain's and the pilot's orders reach them.
 
 const CARRIER: StringName = &"drakh_carrier"
@@ -89,7 +89,7 @@ func test_on_an_order_they_drop_clear_and_fly_no_more_than_may_be_out() -> void:
 	if cap == null:
 		return
 	var racks: WarshipRacks = WarshipRacks.of(cap)
-	assert_between(racks.out_most, 2, 6, "the data's number")
+	assert_eq(racks.out_most, 5, "the data's number: one wing, a row of the belly")
 	assert_eq(racks.launch(), racks.out_most)
 	assert_eq(racks.launch(), 0, "that is all there may be")
 	var rammed: Array[StringName] = []
@@ -138,7 +138,7 @@ func test_its_captain_sends_them_at_a_hostile_and_calls_them_home_when_it_is_cal
 	assert_eq(_raiders_in_play().size(), 0)
 
 
-func test_the_lost_are_off_the_stock_and_others_go_for_them() -> void:
+func test_the_lost_are_off_the_stock_and_the_next_wing_goes_once_theirs_is_gone() -> void:
 	var cap: CapitalShip = await _carrier(Factions.EARTH_ALLIANCE, true)
 	if cap == null:
 		return
@@ -149,12 +149,20 @@ func test_the_lost_are_off_the_stock_and_others_go_for_them() -> void:
 	racks.craft_out()[0].damageable.kill()
 	racks.craft_out()[0].scuttle()
 	assert_eq([racks.lost, racks.out_count(), racks.left()], [2, racks.out_most - 2, FULL - 2], "destroyed or disabled, it is lost")
-	await fly(60.0, func() -> bool: return racks.sent == racks.out_most + 2 and _all_out(racks))
-	assert_eq([racks.out_count(), racks.aboard(), racks.left()], [racks.out_most, FULL - 2 - racks.out_most, FULL - 2])
+	await fly(15.0)
+	assert_eq([racks.sent, racks.out_count()], [racks.out_most, racks.out_most - 2], "a wing goes whole or not at all: none yet")
+	for hull: CapitalShip in racks.craft_out():
+		hull.damageable.kill()
+	var t0: float = SimClock.now()
+	await fly(90.0, func() -> bool: return racks.sent == 2 * racks.out_most and _all_out(racks))
+	gut.p("the next wing was out %.0f s later" % (SimClock.now() - t0))
+	assert_eq([racks.out_count(), racks.aboard(), racks.left()], [racks.out_most, FULL - 2 * racks.out_most, FULL - racks.out_most])
+	for hull: CapitalShip in racks.craft_out():
+		assert_eq(racks.wing_of(hull), 1, "the second row")
 	racks.auto = false
 	racks.recall()
 	await fly(240.0, func() -> bool: return racks.out_count() == 0)
-	assert_eq([racks.aboard(), racks.look.shown_count()], [FULL - 2, FULL - 2], "two recesses stay empty")
+	assert_eq([racks.aboard(), racks.look.shown_count()], [FULL - racks.out_most, FULL - racks.out_most], "the lost ones' recesses stay empty")
 
 
 func test_a_leaving_carrier_waits_for_them() -> void:
@@ -177,7 +185,7 @@ func test_a_leaving_carrier_waits_for_them() -> void:
 	assert_eq(racks.launch(), 0, "and sends nobody from where it is")
 
 
-func test_it_calls_them_in_from_a_fight_when_it_leaves_and_goes_without_the_late(wait_s: float = use_parameters([90.0, 20.0])) -> void:
+func test_they_leave_a_fight_with_it_in_formation_and_it_goes_without_the_late(wait_s: float = use_parameters([90.0, 20.0])) -> void:
 	var cap: CapitalShip = await _carrier(Factions.EARTH_ALLIANCE, true)
 	if cap == null:
 		return
@@ -194,18 +202,18 @@ func test_it_calls_them_in_from_a_fight_when_it_leaves_and_goes_without_the_late
 	cap.jump_drive.charge()
 	cap.release_helm()
 	SimCore.for_tree(get_tree()).core.capital_set_orders(cap.get_instance_id(), 0, 0, false, true)
-	await fly(3.0, func() -> bool: return brains.leave_of(cap) != null and racks.homeward_count() == racks.out_most)
-	assert_eq(racks.homeward_count(), racks.out_most, "called in though they fight")
-	assert_eq(brains.leave_of(cap).count(), Vector2i(0, racks.out_most), "and it waits for them")
+	await fly(3.0, func() -> bool: return brains.leave_of(cap) != null and racks.order == CarrierWing.Order.FORM_UP)
+	assert_eq(racks.homeward_count(), 0, "nobody is called home")
+	assert_eq(brains.leave_of(cap).count().y, racks.out_most, "and it waits until they stand in their places")
 	brains.leave_of(cap).wait_s = wait_s
 	await fly(200.0, func() -> bool: return not gone.is_empty())
 	assert_eq(gone.size(), 1, "it left")
 	var home: int = 0
 	for hull: CapitalShip in out:
 		home += 0 if FleetGroup.is_in_play(hull) else 1
-	gut.p("%d of %d were home as it went" % [home, out.size()])
+	gut.p("%d of %d went with it" % [home, out.size()])
 	if wait_s >= racks.wait_s:
-		assert_eq(home, out.size(), "in the time it gives them everyone makes it")
+		assert_eq(home, out.size(), "in the time it gives them everyone makes it through the point with it")
 	assert_eq([racks.out_count(), racks.aboard(), racks.lost], [0, FULL - out.size() + home, 0], "the late are ships of their own now")
 
 
@@ -375,6 +383,7 @@ func test_hulls_are_made_up_again_one_at_a_time_when_it_is_calm() -> void:
 	var racks: WarshipRacks = WarshipRacks.of(cap)
 	racks.launch()
 	await fly(60.0, func() -> bool: return racks.sent == racks.out_most and _all_out(racks))
+	await fly(90.0, func() -> bool: return racks.formed(racks.craft_out()) == racks.out_most)  # apart: one that blows up hurts no other
 	var built: int = racks._hulls.built
 	for hull: CapitalShip in racks.craft_out().slice(0, 2):
 		hull.scuttle()

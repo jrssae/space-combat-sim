@@ -14,8 +14,8 @@ extends Node
 ## - **Home docks** (maintainer, 2026-11-18): a fighter docks only at its own home (`Combatant.home`), found among the nav
 ##   points that offer `dock`, and only with that dock's bay within `dock_range_m`. Otherwise it stays and fights, the bay
 ##   offers the player nothing and the wing's order cannot be given (`order_available`).
-## - **One at a time** through the tunnel, with the station's traffic: a fighter waits off the bow while a civilian or another
-##   fighter has the lane, and the traffic starts nothing while a fighter is on it.
+## - **Taking turns** in the tunnel with the station's traffic: a fighter waits at its own place off the bow while a civilian or the player
+##   has the lane, and the traffic starts nothing while a fighter is on it. Fighters follow each other in (`BayTraffic.may_follow`).
 ## - The lane and its geometry are `DockingLane`'s, the numbers `DockingTuning`'s (`DATA_PATH`).
 ##
 ## Console: provider and command `dock` (`DockingConsole`).
@@ -336,23 +336,40 @@ func order_wing() -> Dictionary:
 
 
 ## Control's recall (M8-T34): every fighter whose home is this station, AI wings and the player's wingmen alike, flies home and
-## docks, and stays inside (back to its pool) so the wings launch whole again. Returns how many were sent or turned for home.
+## docks, and stays inside (back to its pool), ready to launch again. One under repair stays where it is; one on its rack comes back once
+## it is out. Returns how many are on their way home.
 func recall_all() -> int:
 	if services == null or services.wings == null or not lane.ready_plan().is_empty():
 		return 0
-	var n: int = 0
+	var inside: int = 0
+	if services.launches != null:
+		for wing: String in LaunchDirector.WINGS:
+			services.launches.wings.recalled(wing)
 	for wing: Wing in services.wings.wings.duplicate():
 		var ships: Array[Combatant] = wing.members()
 		if wing.leader != null and not wing.leader.is_player:
 			ships.append(wing.leader)
 		for member: Combatant in ships:
-			var visit: DockVisit = visit_of(member.display_name)
-			if visit != null:
-				visit.why = DockVisit.WHY_RECALL  # already on its way in: it stays inside too
-				n += 1
-			elif start_wingman(member, DockVisit.WHY_RECALL).is_empty():
-				n += 1
-	return n
+			var entry: Dictionary = passage.entry_named(member.display_name)
+			if entry.is_empty():
+				wingmen.recall(member)
+				continue
+			var visit: DockVisit = entry["visit"]
+			visit.why = DockVisit.WHY_RECALL  # already on its way in: it stays inside too
+			if visit.state == DockVisit.State.REPAIR or visit.state == DockVisit.State.RELAUNCH:
+				passage.stow(entry)
+				inside += 1
+	return inside + wingmen.called.size() + visits().filter(func(visit: DockVisit) -> bool: return visit.why == DockVisit.WHY_RECALL).size()
+
+
+## How many fighters of wing `wing` (lower case) are on their way home from a recall: docking, or on a launch rack still to be let go.
+func returning(wing: String) -> int:
+	return passage.recalled(wing) + wingmen.called.filter(func(one: Dictionary) -> bool: return one["wing"] == wing).size()
+
+
+## Whether `c` is one of those.
+func is_returning(c: Combatant) -> bool:
+	return passage.is_recalled(c) or wingmen.called.any(func(one: Dictionary) -> bool: return is_same(one["combatant"], c))
 
 
 ## Calls off the visit of `ship_name` (default: the player's) while the ship is still outside the inner doors. "" or why not.
@@ -447,6 +464,7 @@ func _physics_process(delta: float) -> void:
 			player_leg.step_visit(entry, s, delta)
 		else:
 			wingmen.step(entry, s, delta)
+	wingmen.send_called()
 	wingmen.watch()
 	_watch_offer()
 	wing_clear.keep_wing_clear(s, not passage.player_entry().is_empty())

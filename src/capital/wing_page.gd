@@ -31,14 +31,15 @@ const JOIN: String = "JOIN AGAIN"
 static func states(ship: CapitalShip) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var racks: WarshipRacks = WarshipRacks.of(ship)
-	if racks != null and racks.left() + racks.lost > 0:
-		out.append(racks.state())
+	if racks != null:
+		return racks.states()
 	if ship == null or ship.hangar == null:
 		return out
 	var wings: CarrierWings = ship.hangar.wings
 	for w: CarrierWing in wings.list:
 		var state: Dictionary = wings.state(w.index)
-		if int(state["left"]) + int(state["lost"]) == 0:
+		# A wing just docked is neither out nor counted aboard until the hangar's next decision: its recall still reads to the end.
+		if int(state["left"]) + int(state["lost"]) == 0 and (state["recalled"] as Vector2i).y == 0:
 			continue
 		state["index"] = w.index
 		state["full"] = int(ship.hangar.options["wings"][w.index])
@@ -51,13 +52,13 @@ static func states(ship: CapitalShip) -> Array[Dictionary]:
 ## Gives `ship`'s wing `index` `order`: `{ok, line}`.
 static func give(ship: CapitalShip, index: int, order: Order) -> Dictionary:
 	var racks: WarshipRacks = WarshipRacks.of(ship)
-	return racks.give(order) if racks != null else ship.hangar.wings.give(index, order)
+	return racks.give(order, 0, index) if racks != null else ship.hangar.wings.give(index, order)
 
 
 ## Launches what `ship`'s wing `index` has ready aboard. Returns how many.
 static func launch(ship: CapitalShip, index: int) -> int:
 	var racks: WarshipRacks = WarshipRacks.of(ship)
-	return racks.launch() if racks != null else ship.hangar.wings.launch(index)
+	return racks.launch(-1, index) if racks != null else ship.hangar.wings.launch(index)
 
 
 ## Whether these are the pieces of a ship that comes apart.
@@ -100,7 +101,7 @@ static func ring(ship: CapitalShip, left: Array[Dictionary], target: String) -> 
 	for w: Dictionary in left:
 		out.append({"label": label_of(w), "sub": _doing(w), "detail": "%d of %d out" % [w["out"], w["left"]],
 				"page": orders(ship, w["index"], [w] as Array[Dictionary], target)})
-	return _folded(out)
+	return folded(out)
 
 
 ## What every wing at once is called while the wings `left` stand as they do: an order goes to those out, or to all with none out.
@@ -150,12 +151,26 @@ static func _order_entry(ship: CapitalShip, index: int, order: Order, sub: Strin
 
 
 static func _out_line(left: Array[Dictionary]) -> String:
+	if not all_recalled_text(left).is_empty():
+		return all_recalled_text(left).to_lower()
 	return "%d of %d out" % [left.filter(is_out).size(), left.size()]
+
+
+## How many of a recalled wing are home, "RECALLED 3 OF 11"; "" for one that is not recalled.
+static func recalled_text(state: Dictionary) -> String:
+	return RecallCount.text(state.get("recalled", Vector2i.ZERO), bool(state.get("joined", false)))
+
+
+## The same for several wings together.
+static func all_recalled_text(wings: Array[Dictionary]) -> String:
+	return RecallCount.text(RecallCount.sum(wings.map(func(w: Dictionary) -> Vector2i: return w.get("recalled", Vector2i.ZERO))))
 
 
 # What a wing is doing, for the line under its name.
 static func _doing(state: Dictionary) -> String:
 	var pieces: bool = bool(state.get("joined", false))
+	if not recalled_text(state).is_empty():
+		return recalled_text(state).to_lower()
 	if not is_out(state):
 		return "joined" if pieces else "aboard"
 	if bool(state.get("blocked", false)):
@@ -165,11 +180,11 @@ static func _doing(state: Dictionary) -> String:
 	return JOIN.to_lower() if pieces and order_of(state) == Order.RECALL else NAMES[order_of(state)].to_lower()
 
 
-# `entries` on one ring, those past its last place but one on rings of their own behind MORE.
-static func _folded(entries: Array[Dictionary]) -> Array[Dictionary]:
+## `entries` on one ring, those past its last place but one on rings of their own behind MORE.
+static func folded(entries: Array[Dictionary]) -> Array[Dictionary]:
 	if entries.size() <= CommsMenu.MAX_SLOTS:
 		return entries
 	var out: Array[Dictionary] = entries.slice(0, CommsMenu.MAX_SLOTS - 1)
 	var rest: Array[Dictionary] = entries.slice(CommsMenu.MAX_SLOTS - 1)
-	out.append({"label": "MORE", "sub": "%d wings" % rest.size(), "detail": "The other wings", "page": {"title": "WINGS", "entries": _folded(rest)}})
+	out.append({"label": "MORE", "sub": "%d wings" % rest.size(), "detail": "The other wings", "page": {"title": "WINGS", "entries": folded(rest)}})
 	return out

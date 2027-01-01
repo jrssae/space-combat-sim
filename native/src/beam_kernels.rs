@@ -102,6 +102,8 @@ pub struct Beam {
     /// A small emitter against small craft: it takes ships before capitals and leaves its brain's order to the big ones (never its
     /// pilot's word), and of the ships it holds one the fewest of its ship's other small emitters are on.
     pub small_craft: bool,
+    /// It is as much against fighters as against capitals: it takes the nearest of either.
+    pub any_craft: bool,
     /// It swings so wide that its own ship can stand in its line: it holds no target behind its own hull, and never burns through
     /// it (one that is on goes off until its line is clear). The other emitters' arcs keep clear of the hull by themselves.
     pub past_own_hull: bool,
@@ -118,6 +120,7 @@ pub struct Beam {
     pub turn: Option<Turn>,
     /// It is the barrel of a turret that turns by itself (`turret_fold`), which says where it points; none: it turns itself.
     pub ride: Option<Ride>,
+    pub pod: Option<pod::Pod>,
     /// Whoever commands its ship keeps it from charging: a gun too dear for the target it holds.
     pub kept: bool,
     /// Its damage goes to the whole hull it strikes, whatever part that was (`Capital::hit_whole`). On the trigger it burns no charge down:
@@ -188,6 +191,7 @@ impl Beam {
             charge: 1.0,
             spec,
             small_craft: false,
+            any_craft: false,
             past_own_hull: false,
             in_cone: false,
             holds: false,
@@ -195,6 +199,7 @@ impl Beam {
             missed_s: 0.0,
             turn: None,
             ride: None,
+            pod: None,
             kept: false,
             whole: false,
             hold: Hold::default(),
@@ -491,17 +496,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                     b.wait.hold();
                     continue;
                 }
-                fire(
-                    b,
-                    i,
-                    owner,
-                    world,
-                    &basis,
-                    from,
-                    b.spec.dps * dt,
-                    hits,
-                    draws,
-                );
+                fire(b, i, owner, world, &basis, from, b.spec.dps * dt, hits, draws);
                 b.timer -= dt;
                 if b.timer <= TIMER_EPS {
                     b.cool();
@@ -803,7 +798,8 @@ fn takes<F: Fn(i64) -> Option<usize>>(
         return f64::from(dot(unit_or_zero(middle), b.local_fwd)) >= b.arc_cos;
     }
     let off = f64::from(dot(normalized(xform_inv(basis, rel)), b.local_fwd));
-    d < 1e-6 || (off >= b.arc_cos && b.ride.is_none_or(|ride| off <= ride.over_cos) && !own_hull_along(b, owner, world, from, normalized(rel)) && !into_clear_space(owner, world, from, normalized(rel)))
+    let clear = || if b.pod.is_some() { pod::reaches(b, owner, world, basis, rows.positions[r], add(from, rel)) } else { !own_hull_along(b, owner, world, from, normalized(rel)) };
+    d < 1e-6 || (off >= b.arc_cos && b.ride.is_none_or(|ride| off <= ride.over_cos) && clear() && !into_clear_space(owner, world, from, normalized(rel)))
 }
 
 // The target emitter `b` takes when it has none: its brain's order when that bears, else (on its staggered pick tick) the
@@ -850,7 +846,7 @@ fn nearest<F: Fn(i64) -> Option<usize>>(
         if !takes(b, owner, world, r, basis, from, j) {
             continue;
         }
-        let second = (rows.kinds[j] == KIND_CAPITAL) == b.small_craft;
+        let second = !b.any_craft && (rows.kinds[j] == KIND_CAPITAL) == b.small_craft;
         let shared = taken.iter().filter(|&&t| t == rows.body_ids[j]).count();
         let rank = (rows.flags[j] & FLAG_DISABLED != 0, is_station(rows, j), second, shared);
         let d = dist_sq(rows.positions[j], from);
@@ -986,6 +982,7 @@ pub mod bay_lane;
 mod burning;
 pub mod hold;
 mod piloted;
+pub mod pod;
 use bay_lane::Lane;
 use hold::Hold;
 

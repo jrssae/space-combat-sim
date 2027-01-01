@@ -302,14 +302,36 @@ func test_a_capitals_rows_draw_over_nothing_and_leave_room_for_the_later_ones() 
 			assert_eq(boxes.filter(func(b: Dictionary) -> bool: return b["text"] in [input.ship_rows[0]["state"], "INTERCEPTORS"]).size(), 2,
 					"its rows are drawn at %s" % view)
 			assert_eq(_clashes(boxes, _gauges(frame), frame), PackedStringArray(), "a capital at %s, turrets %s" % [view, TurretOrders.NAMES[order]])
-			var plate: Rect2 = CommsLayout.compute(view).plate(view.y * 0.25)
-			var round_things: Array[Rect2] = [plate,
-					Rect2(frame.radar_centre, Vector2.ZERO).grow(frame.radar_radius_px), Rect2(frame.drift_centre, Vector2.ZERO).grow(frame.drift_radius_px)]
-			for row: HudLayout.RosterRow in frame.roster_rows:
-				for box: Dictionary in boxes:
-					if box["text"] == row.state or box["text"] == row.text:
-						for other: Rect2 in round_things:
-							assert_false(other.intersects(box["rect"]), "%s clear of the subtitles, the radar and the drift sphere" % box["text"])
+			_check_rows_clear(frame, boxes, view)
+
+
+func _check_rows_clear(frame: HudFrame, boxes: Array[Dictionary], view: Vector2) -> void:
+	var plate: Rect2 = CommsLayout.compute(view).plate(view.y * 0.25)
+	var round_things: Array[Rect2] = [plate,
+			Rect2(frame.radar_centre, Vector2.ZERO).grow(frame.radar_radius_px), Rect2(frame.drift_centre, Vector2.ZERO).grow(frame.drift_radius_px)]
+	for row: HudLayout.RosterRow in frame.roster_rows:
+		for box: Dictionary in boxes:
+			if box["text"] == row.state or box["text"] == row.text:
+				for other: Rect2 in round_things:
+					assert_false(other.intersects(box["rect"]), "%s clear of the subtitles, the radar and the drift sphere" % box["text"])
+
+
+# The most wings a hull has: eight, with its pods' row and the jump point.
+func test_eight_wings_draw_over_nothing() -> void:
+	for view: Vector2 in VIEWS:
+		var input: HudInput = _in_a_capital(view)
+		var wings: Array[Dictionary] = []
+		for k: int in 8:
+			wings.append({"callsign": HangarRules.callsign(&"drakh", k), "order": &"attack", "target": "Sovereign of the Seas", "waiting": false,
+					"left": 5, "out": 5, "launching": 0, "lost": 0, "full": 5})
+		input.ship_rows = CapitalStatus.rows([6, 6, 6, 6, 0, 0], TurretOrders.Order.MY_TARGET, false, MineLayers.NONE_LAID, wings,
+				{"open_s": 30.0, "drive": 0.4, "going": false, "crew": Vector2i(40, 40), "docking": false, "near_edge": false})
+		var frame: HudFrame = HudLayout.compute(input)
+		var boxes: Array[Dictionary] = await _painted(frame, frame)
+		for k: int in 8:
+			assert_true(boxes.any(func(b: Dictionary) -> bool: return b["text"] == input.ship_rows[1 + k]["label"]), "wing %d at %s" % [k, view])
+		assert_eq(_clashes(boxes, _gauges(frame), frame), PackedStringArray(), "eight wings at %s" % view)
+		_check_rows_clear(frame, boxes, view)
 
 
 func test_the_fade_and_hold_rows_draw_over_nothing() -> void:
@@ -388,3 +410,24 @@ func test_an_autopilots_lines_read_above_its_abort_prompt_never_under_it() -> vo
 				assert_false(notice_rect.grow(1.5).intersects(other.grow(1.5)), "%s clear of the other lines at %s" % [text, view])
 		# The opening's skip keeps the interaction prompt's place: only an autopilot's abort moves down.
 		assert_eq(HudStatusLayout.prompt_frame(view, "HOLD X: SKIP", 0.0).ack_pos, hud.ack_pos)
+
+
+func test_the_wings_called_home_are_counted_over_a_full_roster() -> void:
+	var states: Array[Dictionary] = []
+	for wing: String in LaunchDirector.WINGS:
+		states.append({"callsign": wing, "order": &"", "target": "", "left": 12, "full": 12, "out": 11, "launching": 1, "recalled": Vector2i(10, 12)})
+	for view: Vector2 in VIEWS:
+		for own: bool in [false, true]:
+			var input: HudInput = _in_a_capital(view) if own else _hud_input(view, false)
+			if own:
+				input.ship_rows.resize(6)  # its guns and its own four wings
+			else:
+				input.roster = []
+				for i: int in 11:
+					input.roster.append({"callsign": "ALPHA %d" % (i + 2), "behaviour": "docking", "hull": 1.0})
+			var rows: Array[Dictionary] = CapitalStatus.called_rows({Station.DISPLAY_NAME: states}, own)
+			input.ship_rows.append_array(rows)
+			var frame: HudFrame = HudLayout.compute(input)
+			var boxes: Array[Dictionary] = await _painted(frame, frame)
+			assert_eq(boxes.filter(func(b: Dictionary) -> bool: return b["text"] == rows[0]["state"]).size(), 4, "all are drawn at %s" % view)
+			assert_eq(_clashes(boxes, _gauges(frame), frame), PackedStringArray(), "%s at %s" % ["a capital" if own else "a fighter", view])

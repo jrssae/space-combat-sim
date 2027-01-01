@@ -370,7 +370,7 @@ func _content_of(own: Dictionary) -> Dictionary:
 
 ## The page's own text in words, a line per paragraph: under the list while the right panel is hidden, else in the right panel.
 func detail_text() -> String:
-	return ControlSymbols.plain(_marked_detail())
+	return ControlSymbols.in_menu_words(_marked_detail())
 
 
 func _marked_detail() -> String:

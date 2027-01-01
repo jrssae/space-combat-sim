@@ -82,18 +82,21 @@ class DrakhCarrierBuild(unittest.TestCase):
 
     def test_one_beam_in_the_snout_and_six_pods_as_the_loadout_has_them(self) -> None:
         self.assertEqual(loadout.problems(self.hp, loadout.read(), carrier.ASSET_ID), [])
-        beam = [w for w in self.hp["weapons"] if w["kind"] == "beam"]
+        beam = [w for w in self.hp["weapons"] if "rides" not in w]
         self.assertEqual(len(beam), 1)
         at = self.authored(beam[0]["position"])
         self.assertAlmostEqual(at[0], 0.0, places=6, msg="on the middle line, so it needs no crossing")
         self.assertEqual((beam[0]["forward"], beam[0]["section"], beam[0]["arc_deg"]), ([0.0, 0.0, -1.0], "bow", hull.BEAM_SWING_DEG))
         self.assertLess(abs(float(hull.body_field().fn(at[None])[0])), 2.0, "it starts on the mouth's floor")
         self.assertGreater(float(hull.body_field().fn((at + (0.0, 0.0, -hull.MOUTH_DEEP_M - 5.0))[None])[0]), 0.0, "with nothing ahead of it")
-        pods = [w for w in self.hp["weapons"] if w["kind"] == "turret"]
+        pods = self.hp["gun_houses"]
         self.assertEqual(sorted(w["name"] for w in pods), sorted(guns.mount_name(n, s) for n in guns.RIGS for s in (1.0, -1.0)))
         for w in pods:
-            name = w["name"].removeprefix("pulse_")[:-2]
-            self.assertEqual((w["weapon"], w["barrels"], w["rig"], w["section"]), (guns.WEAPON, 2, guns.RIGS[name], guns.SECTION_OF[name]))
+            name = w["name"].removeprefix("pod_")[:-2]
+            self.assertEqual((w["rig"], w["section"], w["turn_dps"]), (guns.RIGS[name], guns.SECTION_OF[name], guns.TURN_DPS))
+            on = [b for b in self.hp["weapons"] if b.get("rides") == w["name"]]
+            self.assertEqual([(b["kind"], b["weapon"], b["section"], b["past_own_hull"]) for b in on], [("beam", guns.WEAPON, w["section"], True)])
+            self.assertAlmostEqual(float(np.linalg.norm(np.subtract(on[0]["position"], w["position"]))), guns.reach(name), delta=2.0, msg="from its barrels' ends")
             self.assertEqual(w["arc"], guns.ARCS[name])
             side = 1.0 if w["name"].endswith("_r") else -1.0
             np.testing.assert_allclose(self.authored(w["position"]), np.asarray(guns.pods()[name]["middle"]) * (side, 1.0, 1.0), atol=0.01)

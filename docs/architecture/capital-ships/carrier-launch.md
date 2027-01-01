@@ -154,19 +154,33 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   fighter on every cradle (18). On `on_threat` it launches one wing a fight: from its loadout's `launches` (6) to all, a hash of
   its display name and the sortie (`launch_count`; 1 and 6 threads agree); the rest stay clamped. `calm_s` calls them home
   (after `wait_s` the next fight launches without stragglers), a withdraw waits for them, a hulk launches nothing. Off for a raid's carrier and a scenario's `"hangar": false`.
-- **Warships on racks** (`WarshipRacks`, Q264, Q315, Q318). The Drakh carrier's 40 raiders are capitals, with sections, a beam and a captain's brain, so
+- **Warships on racks** (`WarshipRacks`, Q264, Q315, Q318, Q732). The Drakh carrier's 40 raiders are capitals, with sections, a beam and a captain's brain, so
   no cradle dock and no ship pool can hold them. Any hull whose loadout `launches` a capital gets racks from its `cradles`.
   - **A pool of its own.** Those that hang are counts, each drawn as one far mesh (`RackLook`). As many real hulls as may be out at once are built
     when the carrier comes into play and stowed between sorties, since building a capital in a fight would hitch. One that comes home hangs again as new.
     A destroyed one serves again after 30 s (`RackHulls.SPENT_S`), and a launch with no hull ready waits for it. One lost for good (it drifts disabled) is built
     again with nothing hostile near, one every 5 s; in a fight only when a launch has none to wait for.
-  - **How many are out.** `carrier_launch.hulls.<type>.out_at_once` (4), or `out_at_once` in a fleet's or a scenario's capital line. The stock counts
-    down with losses, and a lost one's place out there is filled after `relief_s` (30 s), so a fight meets a stream, never forty.
-  - **Out and home.** A raider drops straight down `clear_m` (150 m), one every `launch_gap_s` (2 s), and its captain has it. Coming home it flies round the
-    hull to a point below its rack and is drawn up. The carrier and its own raiders pass through each other from the drop until they hang again;
-    a carrier with nothing hostile near holds its course while they come in, unless a pilot or an order flies it.
+  - **Wings** (`RackWings`, `RackWing`). `carrier_launch.hulls.<type>.wings` cuts the racks into wings, front row first: the Drakh carrier's eight of
+    five are her eight rows. Each has its own order, callsign, count and losses, for the same pages and rows as a hangar's wings.
+  - **How many are out.** A pilot's carrier: all of them. A captain's: `out_at_once` (5, one wing), or a fleet's or a scenario's own number. He sends
+    whole wings: once the one out is lost or back aboard the next goes after `relief_s` (15 s), the fullest first, so a fight never meets forty.
+  - **Out and home.** A raider drops straight down `clear_m` (150 m), its whole wing with it, the next wing `launch_gap_s` (1.5 s) later, and its captain has it. Coming home it
+    flies round the hull to a point below its rack and is drawn up. Only while it drops and is drawn in do the two pass through each other: at any
+    other time the hull is as hard for its own raiders as for anybody.
+    A carrier with nothing hostile near holds its course while they come in, unless a pilot or an order flies it.
+  - **Off the hull** (`native/src/off_hull.rs`). The tips of a 7 km hull at 6 degrees a second move at 360 m/s, faster than a raider gets away from
+    rest. So a raider's captain keeps out of the ball the hull can sweep, and leaves it by the shortest way that stays clear (`capital_brain/own_carrier.rs`).
+    One that forms up or comes home flies inside it, below the keel near the middle, where the hull moves least: the docking rows look 16 s ahead
+    along the carrier's turn and pick the velocity that keeps the most room.
+  - **In formation** the wings stand in pairs, one on each flank, 800 m below the keel (`RackWings.flank_places`): there no
+    turn about a single axis sweeps the hull over them. A carrier with one wing has each under its own recess (`RackFlights.form_place`). To defend the ship or to fly at will with nothing
+    hostile near is to stand there.
   - **Decisions and orders** are the cradle carrier's: any threat within `launch_m` launches, `calm_s` calls home, a badly hurt one comes home by
-    itself, a withdraw or a jump waits up to `wait_s`. All that are out are one wing for the pilot's and the allied captain's orders.
+    itself, a withdraw or a jump waits up to `wait_s`.
+  - **A jump** (`RackJump`). Those out form up and go through the ship's point beside her, as a hangar's fighters do; nobody is called home. The push that
+    her drive gives her into the point they get too, or she would leave them behind. A pilot's
+    come out with her, a wing a tier, and take their places again; a captain's are on their racks once they are through. With nothing hostile near a
+    captain takes them aboard before he jumps. Who is not in place in time stays behind.
   - **A lost section** takes those that hang on it and those just dropping; whoever is on the way to it gets another rack or is turned away.
 - **A ship of three** (`JoinedPieces`). The exiles' warship is an upper half and two lower ships, each a capital with an asset, a row and a loadout of its own.
   The whole's `cradles` say so: `joined`, the `craft`, its `sections`, its place, mass and `hull_share`; its `parted` meshes are the ship without one or both.

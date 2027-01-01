@@ -103,7 +103,9 @@ func step(delta: float) -> void:
 	# With no shot on screen, A skips the autopilot's leg as it would skip a shot; Start still pauses.
 	var leg_skip: Callable = _leg_skip() if look_point != null and not filming and services.controls_locked() else Callable()
 	if control_lock.apply(pc, services.controls_locked(), filming, leg_skip.is_valid()):
-		if filming:
+		if services.station_loss.skip():
+			pass  # the last shot runs on while the picture goes black
+		elif filming:
 			camera_rig.stop_shot()
 			services.launches.skip()  # a launch's shot skipped jumps the player to the hand-off
 			services.docking.skip()  # a docking's shot skipped jumps to the bay, then to the end of the repair
@@ -125,7 +127,7 @@ func step(delta: float) -> void:
 	if autopilot == null and not tree.paused:
 		autopilot = services.launches.step_player(delta)  # a launched fighter's engines light as it clears the arm
 	if autopilot == null and not tree.paused:
-		autopilot = services.welder.grapple.step_player(delta)  # or the tender to a hull, and rests on it
+		autopilot = services.welder.grapple.step_player(delta, pc.flight)  # or the tender to a hull, and rests on it
 	if not tree.paused:
 		hold_view.step(camera_rig, services.own_ship.flown() if services.player_alive else null, pc)
 	if autopilot != null:

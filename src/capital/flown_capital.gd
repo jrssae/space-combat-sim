@@ -163,6 +163,15 @@ func _build() -> void:
 	_layout = capital.drive.full_layout
 	_model = null
 	_output = _cold_output()
+	if not RetroEngines.of(capital.hardpoints()).is_empty() and not capital.damage.drive_changed.is_connected(_plan_with_the_retros_left):
+		capital.damage.drive_changed.connect(_plan_with_the_retros_left)
+
+
+# The autopilots plan with `capability`: from now on with the braking thrust its standing retros give.
+func _plan_with_the_retros_left() -> void:
+	var able: ShipCapability = capability()
+	able.a_retro = ShipCapability.from_spec(capital.flight_spec, capital.layout).a_retro
+	able.changed.emit()
 
 
 func _physics_process(_delta: float) -> void:

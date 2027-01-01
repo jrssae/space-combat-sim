@@ -63,7 +63,7 @@ src/rendering/{light_rig,light_picker,light_emitter}.gd   the 8 lights and who f
 assets/ai/civilian.tres                  never attacks, flees within 3 km (T13), never jinks, brakes when idle (M7-T55)
 src/ai/route.gd, manoeuvre.gd, manoeuvres.gd   instructor route and demo moves (T09)
 src/game/wing_director.gd                Node (Combat, priority 290): wings, orders, acknowledgements, replenish (T07, T08); the console, briefing, flights, replenish and hull fit are in `wing_console.gd`, `wing_briefing.gd`, `wing_flights.gd`, `wing_replenish.gd` and `wing_fit.gd`
-assets/ai/{ally_starfury,raider,instructor}.tres, starfury_tactics.tres
+assets/ai/{ally_starfury,raider,instructor}.tres, starfury_tactics.tres, shadow_tactics.tres
 assets/ships/starfury_ally.tres          the Starfury's numbers, no cockpit (T08)
 data/scenarios/{instructor_route,dogfight}.json   (dogfight: wings ALPHA, RED, BLUE; T10)
 data/star_systems.json, src/environment/star_catalog.gd, star_color.gd   a system's star and its colour, by `system_id` (T25, Q30)

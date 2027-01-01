@@ -11,7 +11,8 @@ use std::sync::Arc;
 use godot::builtin::Vector3;
 
 use crate::brain_maths::{self, Capability, FlightCmd, Temperament, hash_seed};
-use crate::capital_brain::{CapitalSpec, RunTuning};
+use crate::capital_brain::CapitalSpec;
+use crate::capital_brain::runs::RunTuning;
 use crate::keep_out::KeepOut;
 use crate::kernels::{contact, pilot};
 use crate::prey;

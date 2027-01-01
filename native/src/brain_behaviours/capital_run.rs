@@ -11,8 +11,8 @@ use crate::brain_maths::{self, FlightCmd, Pcg, hash_seed};
 use crate::capital_brain::attitude::DIRECTIONS;
 use crate::capital_brain::{
     BrainMount, CapitalSpec, MOUNT_BEAM, MOUNT_LAUNCHER, POINT_BAY, POINT_ENGINE, ROLE_AC, ROLE_AF, ROLE_DUAL, ROLE_PD,
-    RunTuning,
 };
+use crate::capital_brain::runs::RunTuning;
 use crate::prey;
 use crate::surface;
 use crate::v3::{add, clampf, cross, dot, length, minf, normalized, scale, sub, xform, xform_inv};

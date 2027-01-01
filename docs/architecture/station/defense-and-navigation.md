@@ -205,7 +205,9 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   body first, nearest it first, latched or not, ahead of every other candidate; a body no longer in play covers nothing).
   `ScsSimCore.set_grid_off`, `grid_is_off`, `set_grid_cover`, `grid_cover_body`; `StationGrid.set_on`, `set_cover`. With the
   station targeted the comms menu's first ring is its commands (launch wing, recall, defense grid, fire support, shelter
-  civilians, sitrep; `StationCommands.page`), and Control answers each on the comms panel. With the alert raised Control also
+  civilians, sitrep; `StationCommands.page`), and Control answers each on the comms panel. The sitrep names each wing's count, two wings
+  a line: "Alpha: 3 out, 9 ready. Beta: 0 out, 12 ready.", with "docking" and "arming" when there are any (`LaunchWings.tally`, which the
+  launch rings count by too); a wing launches those that are ready while others are out or docking (Q728). With the alert raised Control also
   speaks unasked: once an alert when the station is hit, and for each mount and section it loses (`_call_out`; quiet while a
   mission runs).
 

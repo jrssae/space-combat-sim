@@ -103,10 +103,9 @@ func _send_wing(eta_s: float, player: RigidBody3D, on_player_through: Callable) 
 			gate.traffic.ask_departure([player] as Array[Node3D], on_player_through, {"swallow_s": GateJump.SWALLOW_S},
 					String(player.name))
 		return
-	var mouth: Vector3 = gate.vortex.true_frame().origin
 	var going: Array[Combatant] = []
 	for member: Combatant in followers.duplicate():
-		if _usable(member) and run_s(member.ship, mouth, services.world.rest_velocity()) <= maxf(eta_s, 0.0) + GateJump.FOLLOW_WINDOW_S:
+		if _usable(member) and way_in_s(member.ship, gate, services.world.rest_velocity()) <= maxf(eta_s, 0.0) + GateJump.FOLLOW_WINDOW_S:
 			going.append(member)
 		else:
 			_stay(member)  # its run ends too long after the player's: it stays and rejoins after
@@ -141,10 +140,26 @@ func _send_wing(eta_s: float, player: RigidBody3D, on_player_through: Callable) 
 ## Seconds `ship` takes to reach `mouth` at its own run-in speed (`GateTraffic`'s: what its mains give it from where it is,
 ## its speed against `rest` counted, at most `Jumpgate.AI_RUN_IN_MPS`).
 static func run_s(ship: Ship, mouth: Vector3, rest: Vector3) -> float:
-	var d: float = ship.global_position.distance_to(mouth)
+	var d: float = TierDirector.flying_position(ship).distance_to(mouth)
 	var a_main: float = ship.capability().a_main if ship.spec != null else 0.0
-	var speed: float = minf(Jumpgate.AI_RUN_IN_MPS, sqrt((ship.linear_velocity - rest).length_squared() + a_main * d))
+	var speed: float = minf(Jumpgate.AI_RUN_IN_MPS, sqrt((TierDirector.flying_velocity(ship) - rest).length_squared() + a_main * d))
 	return d / maxf(speed, 1.0)
+
+
+## Seconds `ship` takes to the mouth of `p_gate`: its run (`run_s`), and for one that raced past the gate to catch up with the player
+## also stopping and coming back round to the front first. Nobody waits with the vortex open for one that cannot make it.
+static func way_in_s(ship: Ship, p_gate: Jumpgate, rest: Vector3) -> float:
+	var mouth: Vector3 = p_gate.vortex.true_frame().origin
+	var at: Vector3 = TierDirector.flying_position(ship)
+	if p_gate.local_of(at).z < 0.0:
+		return run_s(ship, mouth, rest)
+	var a_main: float = maxf(ship.capability().a_main, 1.0) if ship.spec != null else 1.0
+	var moving: Vector3 = TierDirector.flying_velocity(ship) - rest
+	var stop_s: float = moving.length() / a_main
+	var front: Vector3 = p_gate.to_global(p_gate.departure_point)
+	var back_m: float = (at + 0.5 * stop_s * moving).distance_to(front)
+	var back_s: float = back_m / clampf(sqrt(a_main * back_m), 1.0, Jumpgate.AI_RUN_IN_MPS)
+	return stop_s + back_s + front.distance_to(mouth) / Jumpgate.AI_RUN_IN_MPS
 
 
 ## Each follower's lane across the mouth (x, y in the gate's frame): lanes `LANE_SPACING_M` apart, handed out in the order the

@@ -321,6 +321,16 @@ impl Tracker {
         }
     }
 
+    /// A blast pushed body `id` by `dv`: a small ship that rams a big one and blows up there shoves it, and that is no part of the ram.
+    pub fn kick(&mut self, id: i64, dv: Vector3) {
+        if let Some(p) = self.prev_at(id) {
+            self.prev_velocities[p] = add(self.prev_velocities[p], dv);
+        }
+        for w in self.windows.iter_mut().filter(|w| w.ram.hull_id == id) {
+            w.v_before = add(w.v_before, dv);
+        }
+    }
+
     /// Forgets everything (ram damage switched off): no velocity, contact, window or grace carries over.
     pub fn reset(&mut self) {
         self.tick = 0;

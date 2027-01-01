@@ -31,6 +31,7 @@ rules are §16 D32's, unchanged; the kernel is `native/src/ram_tracker.rs` (engi
 | `set_accels`, `land(limits)` | GDScript's answers, only when asked: a hull on its own flight model; the limits of a hull with a measured window. `land` returns the contact rams as columns |
 | `swept_pairs(core, delta)` | The broad phase's pairs plus Jolt's, with the columns of just the hulls they name |
 | `swept_meeting`, `keep_touching` | Per pair the resolver looks at, as before |
+| `kicks(ids, dvs)` | What a blast gave each hull this tick (`ScsBlastBatch.take_kicks`): a push without a touch, left out of the change of velocity a ram is measured by |
 | `end_tick` | Closes the tick |
 
 `swept_pairs` leaves out a pair Jolt does not hold when the swept test is sure to refuse it: the bounding spheres stay apart
@@ -114,9 +115,9 @@ from about 350 to about 100 us a frame and the paint from about 400 to about 110
 ### §18.26 Flashes and shot sounds culled by range, the flash ring (T37, L6 and L7)
 
 ```
-ShotCull                 FLASH_RANGE_M 2500, SOUND_RANGE_M 3000; listener(node) = the camera; within(from, at, range)
+ShotCull                 FLASH_RANGE_M 2500; listener(node) = the camera; within(from, at, range)
 MuzzleFlashPool.trigger  skips (and counts in `culled`) a flash whose ship is beyond FLASH_RANGE_M of the camera
-AudioDirector.play_shot  skips (`shots_culled`) a gun or turret shot beyond SOUND_RANGE_M; takes no voice
+AudioDirector.play_shot  skips (`shots_culled`) a gun or turret shot past `SoundReach.SILENT_M` (8 km); takes no voice
 MuzzleFlashPool          a ring of CAPACITY slots: head, span, dead slots until the head passes, `_lit` counter
 ```
 

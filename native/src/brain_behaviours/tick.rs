@@ -4,7 +4,8 @@ use std::sync::Arc;
 use godot::builtin::{Basis, Vector3};
 
 use crate::brain_maths::Pose;
-use crate::capital_brain::{CapitalSpec, POINT_ENGINE, RunTuning};
+use crate::capital_brain::{CapitalSpec, POINT_ENGINE};
+use crate::capital_brain::runs::RunTuning;
 use crate::civilian;
 use crate::kernels::pilot;
 use crate::prey;

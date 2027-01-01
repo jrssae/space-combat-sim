@@ -13,6 +13,7 @@ const MAX_FIT: float = 1.75
 ## A legend row's height over its font's, and a face button's letter over its circle at most.
 const ROW_SHARE: float = 1.15
 const LETTER_SHARE: float = 1.5
+const SYMBOL_GAP: float = 6.0  # between a legend line's symbol and its words
 const LINE: Color = Color(0.55, 1.0, 0.6)
 const LIT: Color = Color(1.0, 0.85, 0.3)
 ## A part held or moved on the real pad right now (M8-T22): brighter than `LIT`, so it reads over an action in focus.
@@ -105,7 +106,7 @@ func pressed() -> Array[StringName]:
 	return _pressed.duplicate()
 
 
-## The legend as it is listed beside the pad: "TAG  what it does", left side then right, top to bottom.
+## The legend as it is listed beside the pad, in words: "TAG  what it does", left side then right, top to bottom.
 func rows_text() -> PackedStringArray:
 	var out := PackedStringArray()
 	for side_left: bool in [true, false]:
@@ -153,10 +154,11 @@ func _draw() -> void:
 		elif _lit.has(row["widget"]):
 			color = LIT
 		var baseline: float = row["y"] + font.get_ascent(font_size) * 0.5 - font.get_descent(font_size) * 0.5
-		var x: float = edges.y
-		if row["left"]:
-			x = edges.x - font.get_string_size(row["text"], HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
-		draw_string(font, Vector2(x, baseline), row["text"], HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, color)
+		var symbol: String = ControlSymbols.of_widget(row["widget"])
+		var x: float = edges.x - _row_width(row["widget"]) if row["left"] else edges.y
+		ControlGlyph.draw(self, font, symbol, Vector2(x, row["y"] + ControlGlyph.CAP_HEIGHT * 0.5 * _symbol_px()), _symbol_px())
+		x += ControlGlyph.width(font, symbol, _symbol_px()) + SYMBOL_GAP
+		draw_string(font, Vector2(x, baseline), _label_of(row["widget"]), HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, color)
 
 
 ## Whether every legend line fits beside the pad at the size the diagram has.
@@ -169,12 +171,25 @@ func legend_fits() -> bool:
 func _side_widths() -> Vector2:
 	var out := Vector2.ZERO
 	for widget: StringName in legend.widgets():
-		var wide: float = get_theme_default_font().get_string_size(_row_text(widget), HORIZONTAL_ALIGNMENT_LEFT, -1.0, legend_px()).x
+		var wide: float = _row_width(widget)
 		if _LEFT_SIDE.has(widget):
 			out.x = maxf(out.x, wide)
 		else:
 			out.y = maxf(out.y, wide)
 	return out
+
+
+# A legend line's width: the control's symbol, then what it does.
+func _row_width(widget: StringName) -> float:
+	var font: Font = get_theme_default_font()
+	return ControlGlyph.width(font, ControlSymbols.of_widget(widget), _symbol_px()) + SYMBOL_GAP \
+			+ font.get_string_size(_label_of(widget), HORIZONTAL_ALIGNMENT_LEFT, -1.0, legend_px()).x
+
+
+# As large as a legend line has room for, at most the legend's own size.
+func _symbol_px() -> int:
+	var row_h: float = get_theme_default_font().get_height(legend_px()) * ROW_SHARE
+	return mini(legend_px(), floori(row_h / ControlGlyph.HEIGHT))
 
 
 func _legend_width() -> float:
@@ -219,12 +234,15 @@ func _draw_parts(fit: float, from: Vector2, font: Font, font_size: int) -> void:
 		draw_circle(center, radius, _fill_of(widget, bound))
 		draw_arc(center, radius, 0.0, TAU, 24, _edge_of(widget, bound), maxf(1.0, 1.5 * fit), true)
 		if _LETTERED.has(widget):
-			var letter: String = PadLegend.tag_of(widget)
 			var px: int = mini(font_size, roundi(radius * LETTER_SHARE))  # it stands in its circle
+			var ink: Color = Color(0.02, 0.06, 0.05) if _pressed.has(widget) else _edge_of(widget, bound)  # dark on the bright fill
+			if ControlGlyph.has_sign(widget):
+				ControlGlyph.draw_sign(self, widget, center, float(px), ink)
+				continue
+			var letter: String = PadLegend.tag_of(widget)
 			var width: float = font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px).x
 			draw_string(font, center + Vector2(-width * 0.5, (font.get_ascent(px) - font.get_descent(px)) * 0.5),
-					letter, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px,
-					Color(0.02, 0.06, 0.05) if _pressed.has(widget) else _edge_of(widget, bound))  # dark on the bright fill
+					letter, HORIZONTAL_ALIGNMENT_LEFT, -1.0, px, ink)
 
 
 func _fill_of(widget: StringName, bound: Array[StringName]) -> Color:
@@ -243,7 +261,7 @@ func _edge_of(widget: StringName, bound: Array[StringName]) -> Color:
 	return Color(LINE.r, LINE.g, LINE.b, 0.95 if bound.has(widget) else 0.4)
 
 
-# One entry per legend line: {widget, left, text, y} with y in pixels, the rows of each side kept apart.
+# One entry per legend line: {widget, left, y} with y in pixels, the rows of each side kept apart.
 func _layout_rows(fit: float, from: Vector2, font: Font, font_size: int) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	var row_h: float = font.get_height(font_size) * ROW_SHARE
@@ -254,7 +272,7 @@ func _layout_rows(fit: float, from: Vector2, font: Font, font_size: int) -> Arra
 			centers.append(_map(_ANCHORS[widget], fit, from).y)
 		var tops: PackedFloat32Array = stack_rows(centers, row_h, 0.0, size.y)
 		for i: int in widgets.size():
-			rows.append({"widget": widgets[i], "left": side_left, "text": _row_text(widgets[i]), "y": tops[i] + row_h * 0.5})
+			rows.append({"widget": widgets[i], "left": side_left, "y": tops[i] + row_h * 0.5})
 	return rows
 
 
@@ -268,11 +286,12 @@ func _sorted_side(left: bool) -> Array[StringName]:
 	return out
 
 
+func _label_of(widget: StringName) -> String:
+	return legend.label_for(widget) + (" / " + MENU_POINTER_LABEL if widget == MENU_POINTER_WIDGET else "")
+
+
 func _row_text(widget: StringName) -> String:
-	var label: String = legend.label_for(widget)
-	if widget == MENU_POINTER_WIDGET:
-		label += " / " + MENU_POINTER_LABEL
-	return "%s  %s" % [PadLegend.tag_of(widget), label]
+	return "%s  %s" % [PadLegend.tag_of(widget), _label_of(widget)]
 
 
 static func _body_points() -> PackedVector2Array:

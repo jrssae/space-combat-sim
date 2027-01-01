@@ -8,10 +8,12 @@ extends RefCounted
 ## - the **charging** of a gun that takes all its ship's power (`main_gun_charge`), timed to end as the shot goes.
 ##
 ## They play on the `AudioDirector`'s pooled voices, only within earshot (the player's own ship's always), and a ship is one voice a weapon. All together hold at most
-## `VOICES`: when those are taken a nearer one takes the farthest's, and the player's own ship always gets one and never loses it. No
+## `VOICES`: when those are taken one that matters more (`SoundRanks.rank_of`) takes the least important one's, and the player's own ship always gets one and never loses it. No
 ## other sound steals a voice they hold, or a beam would be cut off by the first volley of a big fight.
 
 const VOICES: int = 5
+## Shots of a raining battery this close together are one sound, s.
+const CLUMP_S: float = 0.09
 ## Launches of one ship and weapon this close together are one sound, s.
 const SALVO_S: float = 0.09
 ## A beam that goes off early fades out this fast; with less than `RING_S` of its sound left it rings to the end instead.
@@ -35,11 +37,14 @@ class Held:
 	var rides: bool = false  # a beam's: it goes along with its ship
 	var on: bool = false  # its beam is on
 	var own: bool = false  # the player's own ship's
+	var rank: float = 0.0  # lower matters more
 
 
 var _audio: AudioDirector = null
 var _held: Array[Held] = []
 var _charging: Dictionary[int, float] = {}  # by ship: when its main gun's charge is to be heard, sim time
+var _rains: Dictionary[String, bool] = {}  # by weapon: its battery rains in clumps
+var _rain_heard: Dictionary[int, float] = {}  # by ship: when the last clump of its rain was heard
 var _last_launch: Dictionary[int, float] = {}  # by voice owner: when its last launch was heard
 
 
@@ -57,6 +62,9 @@ func connect_beams(beams: CapitalBeams) -> void:
 func connect_guns(guns: CapitalGuns) -> void:
 	if guns != null and not guns.missile_launched.is_connected(_on_launched):
 		guns.missile_launched.connect(_on_launched)
+		guns.shot_fired.connect(_on_shot)
+		guns.pulse_fired.connect(_on_pulse)
+		guns.pulse_met.connect(func(at: Vector3, _color: Color, weapon: String, ship_id: int) -> void: _on_pulse(at, weapon, ship_id))
 
 
 func connect_mines(layers: MineLayers) -> void:
@@ -91,14 +99,43 @@ func update() -> void:
 			held.voice.play(REPEAT_FROM * length_s)
 
 
-## One shot of `ship_id`'s guns, heard as far as its other weapons are; `owner`'s last one fades out (0: nobody's).
+## One shot of `ship_id`'s guns; `owner`'s last one fades out (0: nobody's).
 func shot(sound: StringName, at: Vector3, volume_db: float, pitch: float, ship_id: int, owner: int) -> void:
+	_audio.play_shot(sound, at, volume_db, pitch, owner, ship_id)
+
+
+func _on_shot(at: Vector3, weapon: String, ship_id: int) -> void:
+	var sound: StringName = HullSounds.gun(_hull_of(ship_id), weapon)
+	if sound != &"" and not _in_a_clump(weapon, ship_id):
+		shot(sound, at, GunSounds.volume_db(sound), GunSounds.jitter(), ship_id, ship_id)
+
+
+# Whether a shot of a raining battery (`WeaponSpec.uneven_clumps`) falls together with one of its ship's already heard: a clump is one sound.
+func _in_a_clump(weapon: String, ship_id: int) -> bool:
+	if not _rains.has(weapon):
+		var spec: WeaponSpec = WeaponSpec.of_weapon(StringName(weapon))
+		_rains[weapon] = spec != null and spec.uneven_clumps > 0
+	if not _rains[weapon]:
+		return false
+	var now: float = SimClock.now()
+	var last: float = _rain_heard.get(ship_id, -INF)
+	if absf(now - last) < CLUMP_S:
+		return true
+	_rain_heard[ship_id] = now
+	return false
+
+
+func _on_pulse(at: Vector3, weapon: String, ship_id: int) -> void:
+	var kind: StationGrid.Kind = StationGrid.Kind.INTERCEPTOR
+	var sound: StringName = HullSounds.interceptor(_hull_of(ship_id), weapon, StationGrid.SOUND_NAME[kind])
+	if sound != &"":
+		shot(sound, at, StationGrid.SOUND_DB[kind], StationGrid.SOUND_PITCH[kind] * GunSounds.jitter(), ship_id, 0)
+
+
+# The catalogue type of the capital `ship_id`, &"" when it is gone or not a capital.
+static func _hull_of(ship_id: int) -> StringName:
 	var ship: CapitalShip = _ship(ship_id)
-	var own: bool = ship != null and _audio.is_own(ship)
-	var voice: AudioStreamPlayer3D = _audio.play_shot(sound, at, volume_db, pitch, owner,
-			AudioDirector.VOICE_RANGE_M if own else ShotCull.SOUND_RANGE_M)
-	if voice != null:
-		voice.unit_size = SoundMix.capital_unit_size_m(&"capital_weapon", ship, own)
+	return ship.type_id if ship != null else &""
 
 
 ## The voice owner of `ship_id`'s sounds of `weapon`, apart from its guns' (which are the ship's own id).
@@ -155,17 +192,14 @@ func _play(sound: StringName, at: Vector3, weapon: String, ship_id: int, rides: 
 	var held := Held.new()
 	held.owner = owner_of(ship_id, weapon)
 	held.own = _audio.is_own(ship)
-	var from: Variant = ShotCull.listener(_audio)
-	if from != null and ShotCull.within(from as Vector3, at, ShotCull.SOUND_RANGE_M) and not _make_room(held, at, from as Vector3):
+	held.rank = _audio.ranks.rank_of(at, ship_id)
+	if _audio.hears(at) and not _make_room(held):
 		_audio.shots_culled += 1
 		return false
-	# The bow of the longest hulls is out of earshot of their own chase camera: the player's own ship is heard all the same.
-	held.voice = _audio.play_shot(sound, at, GunSounds.volume_db(sound), GunSounds.jitter(), held.owner,
-			AudioDirector.VOICE_RANGE_M if held.own else ShotCull.SOUND_RANGE_M)
+	held.voice = _audio.play_shot(sound, at, GunSounds.volume_db(sound, weapon), GunSounds.jitter(), held.owner, ship_id)
 	if held.voice == null:
 		return false
 	_audio.voices.keep(held.voice)
-	held.voice.unit_size = SoundMix.capital_unit_size_m(&"capital_weapon", ship, held.own)
 	held.stream = held.voice.stream
 	held.ship_id = ship_id
 	held.local = ship.to_local(at)
@@ -175,24 +209,20 @@ func _play(sound: StringName, at: Vector3, weapon: String, ship_id: int, rides: 
 	return true
 
 
-# Whether there is a voice for `held` at `at`, heard from `from`: the farthest other sound gives way to a nearer one, or to any of
-# the player's own ship's.
-func _make_room(held: Held, at: Vector3, from: Vector3) -> bool:
+# Whether there is a voice for `held`: the least important other sound gives way to one that matters more, never the player's own ship's.
+func _make_room(held: Held) -> bool:
 	var others: Array[Held] = _held.filter(func(h: Held) -> bool: return _plays(h) and h.owner != held.owner)
 	_held = others.duplicate()  # its own last sound is faded by the new one
 	if others.size() < VOICES:
 		return true
-	var farthest: Held = null
-	var most: float = -INF if held.own else from.distance_squared_to(at)
+	var least: Held = null
 	for other: Held in others:
-		var off: float = from.distance_squared_to(other.voice.global_position)
-		if not other.own and off > most:
-			farthest = other
-			most = off
-	if farthest == null:
+		if not other.own and (least == null or other.rank > least.rank):
+			least = other
+	if least == null or not held.own and least.rank <= held.rank:
 		return false
-	_audio.voices.fade_out(farthest.owner, FADE_S)
-	_held.erase(farthest)
+	_audio.voices.fade_out(least.owner, FADE_S)
+	_held.erase(least)
 	return true
 
 

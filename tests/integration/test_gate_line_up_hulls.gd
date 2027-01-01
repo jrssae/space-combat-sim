@@ -28,7 +28,7 @@ const LIGHT_HULLS: Array[StringName] = [&"saturn_3_freighter", &"saturn_4_transp
 ## The heavy hulls' side-on crossing speeds, m/s; every other hull crosses at `CRUISE_MPS`.
 const HEAVY_MPS: Dictionary = {&"saturn_3_freighter": 40.0, &"saturn_4_transport": 35.0, &"saturn_4_tanker": 30.0,
 		&"saturn_8_transport": 18.0, &"saturn_8_tanker": 14.0, &"skylark_transport": 55.0, &"narn_transport": 55.0,
-		&"centauri_brezebel": 55.0, &"brakiri_bokmai": 50.0, &"ea_panama": 18.0, &"ea_construction_tender": 45.0}
+		&"centauri_brezebel": 55.0, &"brakiri_bokmai": 50.0, &"ea_panama": 18.0}
 ## The slowest turners, flown down the departure route as the traffic sends them.
 const ROUTE_HULLS: Array[StringName] = [&"saturn_8_tanker", &"saturn_3_freighter"]
 ## The late arrival: asked for as the ship comes this near the gate, m (a Saturn 3 at cruise needs over 2 km to stop).

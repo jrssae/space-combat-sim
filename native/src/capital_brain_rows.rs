@@ -11,8 +11,9 @@ use crate::capital_brain::bystanders::line::{Line, holds_bow};
 use crate::capital_brain::fields::Field;
 use crate::capital_brain::{
     Answer, BrainMount, BrainPoint, CapitalJob, CapitalSpec, Doctrine, EVENT_ORDER, EVENT_THREAT, EVENT_WITHDRAW, EXIT_AHEAD, EXIT_FOUND, EXIT_NONE,
-    EXIT_UNKNOWN, Entry, MODE_AUTO, MODE_HELD, Memory, RunTuning, STATE_NAMES, Status, Tuning,
+    EXIT_UNKNOWN, Entry, MODE_AUTO, MODE_HELD, Memory, STATE_NAMES, Status, Tuning,
 };
+use crate::capital_brain::runs::RunTuning;
 use crate::capital_helm::post::Post;
 use crate::capital_helm::{self as ch, Helm, HelmSpec};
 use crate::frame_rows::to_game;
@@ -591,6 +592,16 @@ impl ScsSimCore {
             s.ordered_part = u8::try_from(part).unwrap_or(0);
             s.ordered_attack = attack;
             s.ordered_out = out;
+        }
+    }
+
+    /// `body` came off the racks of `carrier` (0: no more) and keeps out of the ball that one's hull can sweep: the middle of its box
+    /// in its own frame, and half the box.
+    #[func]
+    fn capital_set_carrier(&mut self, body: i64, carrier: i64, middle: Vector3, half: Vector3) {
+        if let Some(i) = self.capitals.index_of(body) {
+            let hull = crate::off_hull::Hull::new(middle, half);
+            self.capitals.rows[i].entry.status.carrier = crate::capital_brain::own_carrier::Own { body: carrier, hull };
         }
     }
 

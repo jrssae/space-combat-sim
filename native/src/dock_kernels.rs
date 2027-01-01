@@ -129,6 +129,16 @@ pub const LINE_SHARE: f32 = 0.8;
 /// Out of the lanes it closes on no other craft within this, m, faster than it can shed before the two are this far apart, m.
 pub const APART_SIGHT_M: f32 = 120.0;
 pub const APART_M: f32 = 20.0;
+/// Two warships never close on each other faster than this share of the side thrust sheds before they are this share of their room apart (in the
+/// column below its own rack, where the next ones hang close by, this), looked for this many times that room off.
+pub const APART_SHARE: f32 = 0.3;
+pub const APART: f32 = 0.75;
+pub const COLUMN_APART: f32 = 0.45;
+pub const APART_SIGHT: f32 = 4.0;
+/// A warship under the dock flies with its carrier's turning this far out, as a share of the shell's radius, and less and less of it up to
+/// the shell, where nothing could keep up. In the column to its own place the next one is this near, as a share of its room.
+pub const RIDE_SHARE: f32 = 0.6;
+pub const COLUMN_SHARE: f32 = 0.55;
 
 /// The carrier this tick, World frame: its origin, axes, velocity and spin.
 #[derive(Clone, Copy)]
@@ -182,6 +192,10 @@ pub struct Row {
     pub stand: Vector3,
     /// Something big lies across its way out: a launch not yet in its lane's hall waits there, one past the mouth is let go.
     pub barred: bool,
+    /// The craft is a warship that keeps this far from others, m (0: a fighter, with a fighter's rooms).
+    pub room_m: f32,
+    /// A warship this far out from the carrier's middle along its way out is well under the keel, m (0: it is not told).
+    pub keel_m: f32,
 }
 
 /// What the row asks for this tick. LAUNCH and CAPTURE: the fighter's pose and velocity (World). RETURN: the velocity to
@@ -220,6 +234,8 @@ impl Row {
             bend: None,
             stand: Vector3::ZERO,
             barred: false,
+            room_m: 0.0,
+            keel_m: 0.0,
         }
     }
 
@@ -366,7 +382,9 @@ pub fn return_aim(row: &Row, p: Vector3, shell_m: f32) -> Vector3 {
         None => (approach_point(row), DIRECT_COS),
         Some(place) => {
             let rel = sub(p, place);
-            if dot(rel, far_axis(row)) > FRONT_COS * length(rel) || length(rel) < HOLD_NEAR_M {
+            // A warship well under the keel has nothing between it and a place that lies there too.
+            let under = row.keel_m > 0.0 && dot(p, far_axis(row)).min(dot(place, far_axis(row))) >= row.keel_m;
+            if under || dot(rel, far_axis(row)) > FRONT_COS * length(rel) || length(rel) < HOLD_NEAR_M {
                 return place;
             }
             (turn_in_point(row, place, shell_m), GATE_COS)
@@ -470,6 +488,17 @@ pub fn sidestep(p: Vector3, v: Vector3, others: &[(Vector3, Vector3)], room_m: f
     if most > SIDESTEP_MPS { scale(out, SIDESTEP_MPS / most) } else { out }
 }
 
+/// How much of the carrier's turning a craft `far_m` from its middle flies with, 0 to 1: a warship cannot keep up with it far out.
+fn ride_share(row: &Row, far_m: f32, shell_m: f32) -> f32 {
+    if row.room_m <= 0.0 { 1.0 } else { ((1.0 - far_m / shell_m) / (1.0 - RIDE_SHARE)).clamp(0.0, 1.0) }
+}
+
+// Whether a warship at `p` (the carrier's frame) is in the column to its own place, side by side with the next ones.
+fn in_column(row: &Row, p: Vector3) -> bool {
+    let rel = sub(p, row.hold.unwrap_or_else(|| approach_point(row)));
+    length(sub(rel, scale(row.out_axis, dot(rel, row.out_axis)))) < 0.5 * row.room_m
+}
+
 /// `wanted`, the velocity `row` asks its fighter at `p` (World) to hold on its way to `aim`, slowed for those of `others` (place, velocity)
 /// that fly ahead of it on that way, so that the line coming home never closes up on one that slows down. In a bay's lanes, which lie close
 /// side by side, that is the one right ahead; before a pad they only step aside.
@@ -486,16 +515,17 @@ pub fn in_line(row: &Row, carrier: &Carrier, p: Vector3, wanted: Vector3, aim: V
     let way = scale(own, 1.0 / mps);
     let brake = LINE_SHARE * if row.side_mps2 > 0.0 { row.side_mps2 } else { brake_mps2 };
     let far = length(sub(aim, p));
+    let (wide_m, gap_m) = if row.room_m > 0.0 { (0.5 * row.room_m, 1.3 * row.room_m) } else { (IN_LINE_M, LINE_GAP_M) };
     let mut most = mps;
     for &(q, w) in others {
         let r = sub(q, p);
         let ahead = dot(r, way);
-        if ahead <= 0.0 || ahead > far || dot(r, r) - ahead * ahead > IN_LINE_M * IN_LINE_M {
+        if ahead <= 0.0 || ahead > far || dot(r, r) - ahead * ahead > wide_m * wide_m {
             continue;
         }
         let its = dot(sub(w, frame), way);
         if its >= IN_LINE_MPS {
-            most = most.min(its + (2.0 * brake * (ahead - LINE_GAP_M).max(0.0)).sqrt());
+            most = most.min(its + (2.0 * brake * (ahead - gap_m).max(0.0)).sqrt());
         }
     }
     if most < mps { add(frame, scale(way, most)) } else { wanted }
@@ -503,8 +533,10 @@ pub fn in_line(row: &Row, carrier: &Carrier, p: Vector3, wanted: Vector3, aim: V
 
 /// `wanted`, the velocity `row` asks its fighter at `p` (World, moving with `v`) to hold, with its step aside from the carrier's `others`.
 pub fn keep_off(row: &Row, carrier: &Carrier, p: Vector3, v: Vector3, wanted: Vector3, others: &[(Vector3, Vector3)]) -> Vector3 {
-    let lane = in_lane(row, xform_inv(&carrier.basis, sub(p, carrier.position)));
+    let local = xform_inv(&carrier.basis, sub(p, carrier.position));
+    let lane = in_lane(row, local);
     let (room_m, ahead_s) = match (lane, row.bay) {
+        _ if row.room_m > 0.0 => (if in_column(row, local) { COLUMN_SHARE * row.room_m } else { row.room_m }, AHEAD_S),
         (true, true) => (LANE_ROOM_M, LANE_AHEAD_S),
         (true, false) => (PAD_LANE_ROOM_M, LANE_AHEAD_S),
         (false, true) => (ROOM_M, AHEAD_S),
@@ -535,6 +567,28 @@ fn slowed_apart(row: &Row, carrier: &Carrier, p: Vector3, wanted: Vector3, other
         }
     }
     if share < 1.0 { add(frame, scale(own, share)) } else { wanted }
+}
+
+/// `wanted`, the velocity the warship of `row` at `p` (World) is to hold, without what would bring it nearer to one of the `others` (place,
+/// velocity) than it can still stop: it is longer than the room between two racks, and steers too slowly to step aside at the last moment.
+pub fn hold_apart(row: &Row, carrier: &Carrier, p: Vector3, wanted: Vector3, others: &[(Vector3, Vector3)]) -> Vector3 {
+    let column = in_column(row, xform_inv(&carrier.basis, sub(p, carrier.position)));
+    let apart_m = row.room_m * if column { COLUMN_APART } else { APART };
+    let mut out = wanted;
+    for &(q, w) in others {
+        let r = sub(q, p);
+        let far = length(r);
+        if !(1.0..APART_SIGHT * row.room_m).contains(&far) {
+            continue;
+        }
+        let to = scale(r, 1.0 / far);
+        let most = (2.0 * APART_SHARE * row.side_mps2 * (far - apart_m).max(0.0)).sqrt();
+        let closes = dot(sub(out, w), to);
+        if closes > most {
+            out = sub(out, scale(to, closes - most));
+        }
+    }
+    out
 }
 
 /// One tick of one row. `position` and `velocity` are the fighter's (World); `brake_mps2` is what it can brake with;
@@ -653,7 +707,7 @@ pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: V
                 velocity: add(if carrier.swinging { carrier.velocity } else { ride(offset) }, scale(way, RUN_OUT_MPS as f32)),
             }
         }
-        _ if carrier.swinging => {
+        _ if carrier.swinging && ride_share(row, length(sub(position, carrier.position)), shell_m) < 0.5 || carrier.swinging && row.room_m <= 0.0 => {
             // Out of the hull's sweep, on its own side, with the carrier but not round with it.
             row.age_s += delta;
             let offset = sub(position, carrier.position);
@@ -689,7 +743,8 @@ pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: V
                 (true, Some(_)) => return_speed(to_goal, gentle).min(HOLD_SETTLE_PER_S * to_goal),
             };
             let offset = sub(position, carrier.position);
-            let frame_velocity = add(carrier.velocity, cross(carrier.spin, offset));
+            let ride = ride_share(row, length(offset), shell_m);
+            let frame_velocity = add(carrier.velocity, scale(cross(carrier.spin, offset), ride));
             let relative = f64::from(length(sub(velocity, frame_velocity)));
             let closing = if last_leg && row.bay && row.hold.is_none() {
                 xform(&carrier.basis, lane_velocity(row, local, f64::from(brake_mps2), xform_inv(&carrier.basis, carrier.thrust)))

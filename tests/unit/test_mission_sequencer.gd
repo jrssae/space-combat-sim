@@ -356,16 +356,30 @@ func test_the_player_lost_ends_in_failure() -> void:
 func test_losing_the_station_fails_the_mission() -> void:
 	_start(ThreeSteps.new())
 	api.station_destroyed()
-	assert_true(api.has_ended(), "Babylon 5 is always destructible: a mission that needs it is lost (M10-T65, Q72)")
+	assert_true(api.has_ended(), "Babylon 5 is always destructible, and every mission is lost with it")
 	assert_false(bool(api.result["success"]))
 	assert_eq(api.result["reason"], "station destroyed")
 
 
-func test_a_script_that_lets_the_station_fall_goes_on_without_it() -> void:
+func test_the_station_lost_outranks_a_win_and_the_pilots_death() -> void:
+	for first: Callable in [func() -> void: api.end(true), func() -> void: api.player_destroyed()]:
+		before_each()
+		_start(ThreeSteps.new())
+		first.call()
+		api.station_destroyed()
+		assert_false(bool(api.result["success"]))
+		assert_eq(api.result["reason"], GameFlow.STATION_LOST_REASON)
+		api.player_destroyed()
+		api.end(true)
+		assert_eq(api.result["reason"], GameFlow.STATION_LOST_REASON, "and nothing after it counts")
+
+
+func test_no_checkpoint_is_kept_once_the_station_is_lost() -> void:
 	_start(ThreeSteps.new())
-	api.needs_station = false
 	api.station_destroyed()
-	assert_false(api.has_ended(), "a story that lets it fall goes on")
+	api.checkpoint("too late")
+	assert_eq(api.checkpoint_data, {})
+	assert_eq(api.result["checkpoint"], {})
 
 
 func test_the_result_carries_the_objectives_and_the_time() -> void:

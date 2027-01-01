@@ -47,10 +47,13 @@ EMITTER = "emitter"  # one of the points whose beams meet before they go on as o
 # A small maneuvering jet: ``forward`` is the push it gives the ship; ``radius_m`` and ``throat`` as an engine's. The game burns it while the
 # ship turns that way (``src/capital/capital_jets.gd``); it adds no thrust of its own.
 JET = "jet"
+# A braking engine the model has: ``forward`` is the push it gives the ship (astern); ``share`` of the braking thrust, ``radius_m`` and
+# ``throat`` as an engine's. The ship brakes on these in place of stand-ins at its mains (``src/capital/retro_engines.gd``).
+RETRO = "retro"
 GUN_HOUSE = "gun_house"  # a housing without a weapon of its own that turns and tilts by its model (``rig``); the weapons that ride on it name it in ``rides``
 WEAPON_KINDS = (TURRET, BEAM, INTERCEPTOR, MISSILE, MINE)
 LAUNCH_KINDS = (BAY, TUBE)
-HARDPOINT_KINDS = (*WEAPON_KINDS, *LAUNCH_KINDS, ENGINE, LIGHT, MARK, DOOR, DOCK, SEAT, CRADLE, EMITTER, JET, GUN_HOUSE)
+HARDPOINT_KINDS = (*WEAPON_KINDS, *LAUNCH_KINDS, ENGINE, LIGHT, MARK, DOOR, DOCK, SEAT, CRADLE, EMITTER, JET, RETRO, GUN_HOUSE)
 
 # Hardpoint parameters that are points in the module's frame: they move with it (a bay's mouth, its lift, a beam's second tip).
 POINT_PARAMS = ("exit", "elevator", "twin")
@@ -98,10 +101,15 @@ class Hardpoint:
         return dataclasses.replace(self, name=name)
 
 
-def throat(half_w: float, half_h: float, floor: float, depth: float, square: bool = False) -> dict[str, Any]:
+def throat(half_w: float, half_h: float, floor: float, depth: float, square: bool = False, slot: bool = False) -> dict[str, Any]:
     """An engine's bell as the game lights it while it burns (``src/capital/capital_plumes.gd``): the half width and half height of its mouth, its
-    floor's size as a share of the mouth's, and how deep it is, m; ``square`` when the mouth is a rectangle, not an oval. The hull's own faces there stay dark, so a coasting ship's engines are."""
-    return {"half_m": [half_w, half_h], "floor": floor, "depth_m": depth, **({"square": True} if square else {})}
+    floor's size as a share of the mouth's, and how deep it is, m; ``square`` when the mouth is a rectangle, not an oval, ``slot`` when it is an upright one with straight sides and round ends. The hull's own faces there stay dark, so a coasting ship's engines are."""
+    return {"half_m": [half_w, half_h], "floor": floor, "depth_m": depth, **({"square": True} if square else {}), **({"slot": True} if slot else {})}
+
+
+def slot_radius(half_w: float, half_h: float) -> float:
+    """The radius of the round mouth as large as a slot (``throat``'s), m: what sizes its plume's length."""
+    return round(float(np.sqrt(half_w * half_w + 4.0 * half_w * (half_h - half_w) / np.pi)), 2)
 
 
 def housing(radius: float, length: float) -> dict[str, float]:
@@ -230,5 +238,5 @@ def mount_basis(up: Sequence[float], forward: Sequence[float]) -> np.ndarray:
 
 
 __all__ = ["AREAL_DENSITY_KG_M2", "BAY", "BEAM", "CENTRE", "ENGINE", "GUN_HOUSE", "HARDPOINT_KINDS", "INTERCEPTOR", "LAUNCH_KINDS", "LIGHT", "LONE", "MARK", "MINE",
-           "MISSILE", "POINT_PARAMS", "RIGHT", "SKINS", "SKIN_FITTING", "SKIN_HULL", "SKIN_NONE", "TUBE", "TURRET", "WEAPON_KINDS", "Hardpoint", "Module",
-           "housing", "left_name", "module", "mount_basis", "port_name", "throat", "with_twins"]
+           "MISSILE", "POINT_PARAMS", "RETRO", "RIGHT", "SKINS", "SKIN_FITTING", "SKIN_HULL", "SKIN_NONE", "TUBE", "TURRET", "WEAPON_KINDS", "Hardpoint", "Module",
+           "housing", "left_name", "module", "mount_basis", "port_name", "slot_radius", "throat", "with_twins"]

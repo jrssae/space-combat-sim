@@ -7,8 +7,7 @@ extends RefCounted
 ## `MissionStageVerbs` (the other world changes), `MissionObjectives`, `MissionTriggers`.
 ##
 ## Runner side: `begin`, `tick` (once per physics tick, after the world moved), `skip`, `goto`, `is_skipping`,
-## `opening_skippable`, `skip_opening`, `player_destroyed`, `release`. `needs_station = false` lets the station fall: by default
-## losing Babylon 5 ends the mission as lost. The opening: a script that names where its opening ends
+## `opening_skippable`, `skip_opening`, `player_destroyed`, `station_destroyed`, `release`. The opening: a script that names where its opening ends
 ## (`MissionScript.opening_until`) lets the player hold X through it while the controls are held; the hold skips every step
 ## before that one, as `goto` does.
 
@@ -49,8 +48,6 @@ var waypoint_name: String = ""
 var waypoint_serial: int = 0
 ## `lock_controls` asked for the player's controls to be held: `Main` zeroes their commands while it is set.
 var controls_locked: bool = false
-## Losing the station fails the mission; a script whose story lets it fall sets this false.
-var needs_station: bool = true
 ## The scenario's camera shots by id (`load_cinematics`), shared with the waits, so it cannot be reassigned.
 var cinematics: Dictionary:  # StringName -> CinematicShot
 	get: return _cinematics
@@ -234,10 +231,12 @@ func player_destroyed() -> void:
 	_end_mission(false, "player destroyed")
 
 
-## The station was destroyed: a mission that needs it (`needs_station`, the default) is lost.
+## Babylon 5 was destroyed: every mission is lost with it, whatever its objectives say, even one just won.
 func station_destroyed() -> void:
-	if needs_station:
-		_end_mission(false, "station destroyed")
+	if result.has(GameFlow.STATION_LOST):
+		return
+	result = {}
+	_end_mission(false, GameFlow.STATION_LOST_REASON)
 
 
 ## Drops the waiting step and the links back to the game (the runner leaves the tree).
@@ -326,6 +325,8 @@ func _end_mission(success: bool, reason: String) -> void:
 	result = {"success": success, "reason": reason, "scenario_id": scenario_id, "title": title,
 			"objectives": book.snapshot(), "time_s": world.time_s, "debrief_lines": debrief_lines.duplicate(),
 			"checkpoint": checkpoint_data.duplicate(true), "rank": rank if success else &"", "notes": notes.duplicate(true), "shortened": shortened}
+	if reason == GameFlow.STATION_LOST_REASON:
+		result[GameFlow.STATION_LOST] = true
 	_triggers.clear()
 	_seq.stop()
 	checks.stop()
@@ -333,7 +334,8 @@ func _end_mission(success: bool, reason: String) -> void:
 	clock.clear()
 	journal.append("end %s%s" % ["success" if success else "failure", ": " + reason if not reason.is_empty() else ""])
 	print("[mission] ended: %s" % GameFlow.describe_result(result))
-	_waits.say_closing_line(closing_lines, result, dialog_book)
+	if not result.has(GameFlow.STATION_LOST) or closing_lines.has(reason):
+		_waits.say_closing_line(closing_lines, result, dialog_book)
 	ended.emit(result)
 
 

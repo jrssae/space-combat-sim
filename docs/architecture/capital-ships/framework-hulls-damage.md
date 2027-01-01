@@ -78,10 +78,11 @@ src/capital/capital_lights.gd      CapitalLights: the switch of its outside ligh
   damping (`DAMP_MODE_REPLACE`), the hull piece's sections as `CollisionShape3D`s on the one body (Jolt's compound), drawn as
   the hull piece (`RenderPiece`). `Targetable` of kind capital, heard as far as it broadcasts by its friends ([§15.17](../combat/fight-readouts.md); `CapitalData`,
   a warship 100 km, a civilian hull 25 km); its hull points are its sections' (T08, below).
-- **Flight.** The hardpoints' `engines[]` become the step's mains with a stand-in retro at each main's place, pointing the other
-  way (`CapitalPropulsion.layout`; an engine on the centre line counts on both sides). A `reaction` spec flies as written: its
-  `pod_retro_thrust` is its retros (0: none, and the helm flips it: it turns toward the change, burns, turns back; under 3 m/s it
-  coasts). A `gravitic` spec flies a copy whose retros and RCS give `gravitic_fraction` of the forward thrust (aside,
+- **Flight.** The hardpoints' `engines[]` become the step's mains, each with a stand-in retro at its place
+  (`CapitalPropulsion.layout`; one on the centre line counts for both sides). A `reaction` spec flies as written: its
+  `pod_retro_thrust` is its retros (0: the helm flips it to burn; under 3 m/s it coasts). Braking engines
+  of the model's own (`retros[]`, `RetroEngines`) replace them (Q731).
+  A `gravitic` spec flies a copy whose retros and RCS give `gravitic_fraction` of the forward thrust (aside,
   `gravitic_side_fraction`), so the helm pushes along every axis with the bow held. A gravitic hull with no `engines[]` (the Shadows') is
   its own drive (`HULL_DRIVE`), weakened only with its reactors. `CapitalFlight` packs each ship's helm
   command and calls `step_core` once a tick on its own `ScsFlightStep`; forces are re-applied every tick, the core adds the frame's pull.
@@ -121,7 +122,7 @@ src/capital/capital_lights.gd      CapitalLights: the switch of its outside ligh
   the same (`StationDamage`, §20.1 "Babylon 5's damage"). Effects: an engine lost or a power stage refits the drive
   (`CapitalPropulsion.live_layout`: the live engines' nozzles at their thrust as built, an engine left alone on one side listed
   on both, scaled by the power). The side thrusters and the turning are fed by the engines too: with all of them lost a hull has no push ahead or
-  back and a fifth of the rest (`THRUSTERS_ALONE`), with some lost in between, whoever flies it; a far ship's row is told at once
+  back and a fifth of the rest (`THRUSTERS_ALONE`), some lost in between; a civilian drifts (Q724); a far ship's row is told at once
   (`capital_tier_helm`, `test_engines_lost`). A hull that is its own drive keeps it. `mount_works`, `bay_works`, `damage.fire_rate()`, `damage.is_disabled` (the one source of
   disabled status) and the signals `section_changed`, `mount_lost`, `part_lost`, `disabled`, `blew` tell
   the rest of the game. All of it runs per event in GDScript (about 6 us a hit); the native change is the sweep's volume column.
@@ -321,9 +322,9 @@ src/ai/tier_director.gd             a disabled capital demoted as a hulk row; ma
   build): about 0.9 us more while live, 2 us while winding down, and less than before once cold.
 - **Console.** `capital disable` (shuts the focused ship's reactors down), `capital scuttle`, `capital hulks`; provider fields `hulk` and
   `hulks` (`info.md`).
-- **Tests.** `test_hulk_stages` (unit: the stages, the wind-down, the lights, the roster, the ancients' flag); `test_capital_hulks` (the
-  main scene, on the Omega); `test_hulk_threads` (1 vs 6 threads); `test_capital_damage` (the reactor's loss
-  winds down before it drifts); Rust `tier::tests` (a hulk row drifts and falls).
+- **Tests.** `test_hulk_stages` (unit); `test_capital_hulks` (the
+  Omega); `test_hulk_threads` (1 vs 6 threads); `test_capital_damage` (the reactor's loss
+  winds down before it drifts); `test_reactor_lost` (every hull); Rust `tier::tests` (a hulk row drifts and falls).
 - **Known gaps.** Fighters have no sections, so nothing disables one yet. A near
   hulk's body row carries no `FLAG_HULK` (only tier rows do), so a near brain still sees it as a ship. A hulk demoted mid-wind-down
   skips the rest of its few seconds of thrust.
@@ -345,9 +346,9 @@ src/ai/tier_director.gd             a disabled capital demoted as a hulk row; ma
   pooled fireballs, drawn only. The first step runs inside the death itself: its
   `HitInfo` carries that blast (`set_blast`).
 - **Chunks.** A `CapitalChunk` is a `RigidBody3D` of its section's share of the ship's mass, drawing its chunk's mesh on its
-  piece's maps with its section's collision shapes, zero damping, the frame's pull once a second. Once it may leave it flies on the wreck's motion at
-  its centre, kicked and tumbling. Sister chunks never collide. Ships meet chunks in Jolt only (no hits or
-  ram damage); pilots avoid them. Past `chunks_max` the oldest wreck's are freed. A death in the low-attention tier leaves no bodies.
+  piece's maps with its section's collision shapes, zero damping, the frame's pull once a second. Once free it flies on the wreck's motion at
+  its centre, kicked and tumbling. Sisters never collide. Ships meet them in Jolt only; pilots avoid all.
+  Held, they meet only fighters (`HELD_WRECK`). Past `chunks_max` the oldest wreck's are freed. A death in the low-attention tier leaves no bodies.
 - **What holds together.** Before its chunks are closed a hull's faces are dealt out again (`core/chunk_groups.py`): a part that
   stands apart from its chunk goes to the one it touches most; one as large as the rest (an engine of a pair) is a fragment of its section; the `SHELLS` break up. In `chunks[]`, `fragments` are the bodies a section leaves besides its first
   (`mesh`, `offset`, `share` of its mass), `shapes` the collision shapes a body takes, by section, and `rides` the body that carries a

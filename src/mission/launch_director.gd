@@ -486,6 +486,8 @@ func _hand_over(launch: Dictionary, id: String, s: Station, skipped: bool) -> vo
 	var ship: Ship = c.ship
 	LaunchCarry.place(ship, state)
 	_carried.release(ship)
+	if services != null:
+		LaunchClear.send(c, services.world, _rest())
 	if id == launch["player"]:
 		last_handoff = state.merged({"id": id, "bay": seq.bays[seq.fighter(id)["bay"]]["name"], "drum_angle": seq.drum_angle,
 				"skipped": skipped})

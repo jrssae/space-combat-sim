@@ -9,18 +9,22 @@ const PLAYER: int = 1  # the layer every body had before: the player's ship, pro
 const FIGHTER: int = 2  # AI fighters
 const CAPITAL: int = 4
 const ROCK: int = 8
+## A wreck's piece still held to its course: nothing can push it, so a warship it touched would be thrown as by a moving wall. Fighters
+## run into it; a warship goes through what is left of the other until that breaks up.
+const HELD_WRECK: int = 16
 const ALL: int = 0xFFFFF
 
-const _LAYERS: Dictionary = {&"player": PLAYER, &"fighter": FIGHTER, &"capital": CAPITAL, &"rock": ROCK}
+const _LAYERS: Dictionary = {&"player": PLAYER, &"fighter": FIGHTER, &"capital": CAPITAL, &"rock": ROCK, &"held_wreck": HELD_WRECK}
 const _MASKS: Dictionary = {
 	&"player": ALL,
 	&"fighter": PLAYER | FIGHTER | CAPITAL | ROCK,
 	&"capital": PLAYER | FIGHTER | CAPITAL | ROCK,
 	&"rock": PLAYER | FIGHTER | CAPITAL,
+	&"held_wreck": PLAYER | FIGHTER,
 }
 
 
-## The layer bit of a kind of body (`player`, `fighter`, `capital`, `rock`); the default layer for any other.
+## The layer bit of a kind of body (`player`, `fighter`, `capital`, `rock`, `held_wreck`); the default layer for any other.
 static func layer_of(kind: StringName) -> int:
 	return _LAYERS.get(kind, PLAYER)
 

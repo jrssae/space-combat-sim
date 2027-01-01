@@ -99,7 +99,7 @@ func _fly(seed_value: int) -> void:
 	get_tree().root.add_child(main)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	main.combatant.damageable.invulnerable = true
+	BalanceFights.set_aside(main, row.has("scenario"))
 	var found: Array[Node] = main.find_children("*", "Station", true, false)
 	station = found[0] as Station if not found.is_empty() else null
 	if not row.has("scenario"):

@@ -373,16 +373,28 @@ func draw_mine_blast(at: Vector3, kind_index: int, velocity: Vector3) -> Explosi
 
 
 ## A blast that is not a death (a missile's or torpedo's warhead, M10-T11) drawn at `at` (World frame) at its level of detail,
-## its fireball its own. Returns the level it was drawn at.
-func draw_blast(spec: BlastSpec, at: Vector3) -> ExplosionLod.Level:
-	var radius: float = spec.drawn_radius_m() if spec != null else 8.0
+## its fireball its own. One with a least size on the screen (`BlastSpec.least_px`) is an explosion at every range its round strikes at, past the
+## full effect's distance one without light and bits. `share` of its size for a round shot down. Returns the level it was drawn at.
+func draw_blast(spec: BlastSpec, at: Vector3, share: float = 1.0) -> ExplosionLod.Level:
+	var radius: float = share * spec.drawn_radius_m() if spec != null else 8.0
 	var velocity: Vector3 = world.rest_velocity() if world != null and is_instance_valid(world) else Vector3.ZERO
 	var level: ExplosionLod.Level = _level_at(radius, at)
-	if level == ExplosionLod.Level.FULL:
+	if spec != null and spec.least_px > 0.0 and _eye_distance(at) <= ExplosionPool.SEEN_TO_M:
+		level = mini(level, ExplosionLod.Level.REDUCED) as ExplosionLod.Level
+		var slot: int = _add_explosion(radius, velocity, at, level == ExplosionLod.Level.REDUCED)
+		if slot >= 0:
+			explosions().keep_seen(slot, share * spec.least_px)
+	elif level == ExplosionLod.Level.FULL:
 		_add_explosion(radius, velocity, at, false)
 	else:
 		_spawn_far(level, at, velocity, radius, spec.energy_j() if spec != null else 0.0)
 	return level
+
+
+# How far `at` is from the camera, m; 0 with none.
+func _eye_distance(at: Vector3) -> float:
+	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	return camera.global_position.distance_to(at) if camera != null else 0.0
 
 
 # How a death of a hull of `radius` at `at` is drawn: from its fireball's size on the current picture (the full effect with no

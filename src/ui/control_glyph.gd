@@ -93,7 +93,7 @@ static func _body_width(font: Font, id: String, u: float) -> float:
 		"l3", "r3":
 			return maxf(1.5 * u, _text_width(font, _tag(parts[1]), 0.8 * u) + 0.6 * u)
 	var tag: String = _tag(parts[1])
-	if tag.length() == 1 or _is_mark(StringName(parts[1])) or _is_sign(StringName(parts[1])):
+	if tag.length() == 1 or _is_mark(StringName(parts[1])) or has_sign(StringName(parts[1])):
 		return 1.4 * u
 	return _text_width(font, tag, 0.8 * u) + (0.8 if _is_shoulder(parts[1]) else 0.95 + (0.4 if _has_arrow(parts[1]) else 0.0)) * u
 
@@ -106,8 +106,8 @@ static func _is_shoulder(part: String) -> bool:
 	return part in ["lb", "rb", "lt", "rt"]
 
 
-# A PlayStation pad's four buttons have a sign and no letter.
-static func _is_sign(part: StringName) -> bool:
+## A PlayStation pad's four buttons have a sign and no letter.
+static func has_sign(part: StringName) -> bool:
 	return PadLayout.active == PadLayout.PLAYSTATION and part in [&"a", &"b", &"x", &"y"]
 
 
@@ -146,7 +146,7 @@ static func _draw_button(pen: Pen, at: Vector2, wide: float, part: StringName) -
 		var pane := Vector2(0.42, 0.36) * u
 		pen.frame(Rect2(at + Vector2(-0.34, -0.3) * u, pane), GROUND)
 		pen.frame(Rect2(at + Vector2(-0.08, -0.06) * u, pane), GROUND)
-	elif _is_sign(part):
+	elif has_sign(part):
 		pen.disc(at, 0.7 * u, GROUND, INK)
 		_draw_sign(pen, at, part)
 	elif tag == "+" or tag == "-":
@@ -166,6 +166,13 @@ static func _draw_button(pen: Pen, at: Vector2, wide: float, part: StringName) -
 			pen.arrow(at + Vector2(way * (wide * 0.5 - 0.42 * u), 0.0), Vector2(way, 0.0), 0.3 * u)
 			at.x -= way * 0.18 * u
 		pen.word(tag, at, 0.8 * u)
+
+
+## The sign of such a button alone, in `ink`, for text of `px`: the controller's drawing has the button itself.
+static func draw_sign(canvas: CanvasItem, part: StringName, at: Vector2, px: float, ink: Color) -> void:
+	var pen := Pen.new(canvas, null, px, 1.0)
+	pen.ink = ink
+	_draw_sign(pen, at, part)
 
 
 # A cross, circle, square or triangle: plain strokes, heavier than the button's rim and well inside it, so that the circle too is a sign
@@ -321,6 +328,7 @@ class Pen extends RefCounted:
 	var font: Font = null
 	var u: float = 0.0
 	var alpha: float = 1.0
+	var ink: Color = INK
 	## A line's width, and the dark edge's round every shape.
 	var stroke: float = 1.0
 	var edge: float = 1.0
@@ -351,12 +359,12 @@ class Pen extends RefCounted:
 				Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2.0))
 
 	func ring(at: Vector2, radius: float, widths: float) -> void:
-		canvas.draw_arc(at, radius, 0.0, TAU, 32, _seen(INK), stroke * widths, true)
+		canvas.draw_arc(at, radius, 0.0, TAU, 32, _seen(ink), stroke * widths, true)
 
 	## A closed outline whose corners meet: it begins and ends in the middle of a side.
 	func outline(points: PackedVector2Array, widths: float) -> void:
 		var start: Vector2 = (points[-1] + points[0]) * 0.5
-		canvas.draw_polyline(PackedVector2Array([start]) + points + PackedVector2Array([start]), _seen(INK), stroke * widths, true)
+		canvas.draw_polyline(PackedVector2Array([start]) + points + PackedVector2Array([start]), _seen(ink), stroke * widths, true)
 
 	func frame(rect: Rect2, fill: Color) -> void:
 		canvas.draw_style_box(_box(Vector4.ZERO, _seen(fill), _seen(INK), stroke, stroke), rect)
@@ -365,7 +373,7 @@ class Pen extends RefCounted:
 		canvas.draw_rect(rect, _seen(color), true)
 
 	func line(from: Vector2, to: Vector2, widths: float = 1.0) -> void:
-		canvas.draw_line(from, to, _seen(INK), stroke * widths, true)
+		canvas.draw_line(from, to, _seen(ink), stroke * widths, true)
 
 	## A line on open ground, with the dark edge.
 	func edged_line(from: Vector2, to: Vector2, widths: float) -> void:

@@ -13,7 +13,7 @@ const SAMPLE_S: float = 0.25
 ## A take may lose sight of the ship behind something for at most this share of its samples.
 const MAX_BLOCKED_SHARE: float = 0.2
 ## What a camera keeps clear of and cannot see through: the gate's arms, the station, rocks and capital hulls.
-const SOLID_MASK: int = CollisionLayers.ROCK | CollisionLayers.CAPITAL
+const SOLID_MASK: int = CollisionLayers.ROCK | CollisionLayers.CAPITAL | CollisionLayers.HELD_WRECK
 
 
 ## Whether a run-in take (approach or mouth) keeps clear wherever the stage may play it (`ctx` as in `GateShotDirector.begin`).

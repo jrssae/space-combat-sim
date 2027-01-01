@@ -123,7 +123,7 @@ func even_out(settings: SettingsScreen = null) -> void:
 	for cell: Button in _cells:
 		cell.custom_minimum_size.x = 0.0  # the text may have become smaller
 	for i: int in _cells.size():
-		widest[i % COLUMNS] = maxf(widest[i % COLUMNS], _cells[i].get_combined_minimum_size().x)
+		widest[i % COLUMNS] = maxf(widest[i % COLUMNS], (_cells[i] as SymbolButton).needed_width() if _cells[i] is SymbolButton else _cells[i].get_combined_minimum_size().x)
 	widest[0] = maxf(widest[0], widest[1])
 	widest[1] = widest[0]
 	for i: int in _cells.size():

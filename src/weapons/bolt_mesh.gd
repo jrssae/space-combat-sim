@@ -14,6 +14,9 @@ extends Node3D
 ## of the sky's behind it (an additive bolt keeps about 3 % of its light under TAA, an opaque one most of it), and a bolt new
 ## to its slot is drawn collapsed for its first frame (`BoltSlotQuarantine`), so no slot's last frame belongs to another bolt.
 ##
+## A guided round's look (`WeaponSpec.has_plume`) has a mesh of its own, a body and its rocket's plume (`MissileShape`), drawn the same way. Its body
+## stays at its true size in every view: what shows it from afar is the plume.
+##
 ## Looks are registered once per weapon spec (`look_for`), shared by the cannon kernel and the capitals' guns; a bolt a node
 ## draws (a beam, a missile) has `SimCore.LOOK_NONE`.
 
@@ -21,7 +24,7 @@ extends Node3D
 ## 180 m bar wider than its muzzle that runs on through its target.
 const MAX_ENLARGED_LENGTH_M: float = 40.0
 
-## The looks seen so far: `[length_m, radius_m, material, plasma, spray reach]` by index.
+## The looks seen so far: `[length_m, radius_m, material, plasma, spray reach, a guided round's mesh or null, its reach behind its middle]` by index.
 static var _looks: Array[Array] = []
 static var _look_index: Dictionary = {}
 ## Bolts write motion vectors (opaque materials, quarantined slots): on under TAA.
@@ -55,6 +58,8 @@ func _init(p_sim: SimCore = null) -> void:
 static func drawn_scale(look: int, enlarge: float) -> float:
 	if look < 0 or look >= _looks.size():
 		return enlarge
+	if has_plume(look):
+		return 1.0
 	return minf(enlarge, maxf(1.0, MAX_ENLARGED_LENGTH_M / maxf(float(_looks[look][0]), 1e-3)))
 
 
@@ -63,7 +68,14 @@ static func drawn_scale(look: int, enlarge: float) -> float:
 static func tail_m(look: int) -> float:
 	if look < 0 or look >= _looks.size():
 		return 0.0
+	if has_plume(look):
+		return float(_looks[look][6])
 	return BoltShape.tail_length(float(_looks[look][0]), float(_looks[look][1]))
+
+
+## Whether `look` is a guided round's, with a body and a rocket plume.
+static func has_plume(look: int) -> bool:
+	return look >= 0 and look < _looks.size() and _looks[look][5] != null
 
 
 ## Whether bolts of `look` are plasma (`WeaponSpec.plasma`).
@@ -79,14 +91,16 @@ static func spray_reach_m(look: int) -> float:
 ## The look index for bolts of `weapon` (made on first sight), what the kernel stamps on each bolt row.
 static func look_for(weapon: WeaponSpec) -> int:
 	var material: Material = weapon.bolt_material if weapon.bolt_material != null else Projectile.DEFAULT_MATERIAL
-	var key := "%s|%s|%d|%s|%s" % [weapon.bolt_length_m, weapon.bolt_radius_m, material.get_instance_id(), weapon.plasma, weapon.spray_reach_m]
+	var key := "%s|%s|%d|%s|%s|%s|%s|%s" % [weapon.bolt_length_m, weapon.bolt_radius_m, material.get_instance_id(), weapon.plasma, weapon.spray_reach_m,
+			weapon.plume_color, weapon.plume_m, weapon.trail_m]
 	var found: Variant = _look_index.get(key)
 	if found != null:
 		return found
 	var index: int = _looks.size()
 	if index >= SimCore.LOOK_NONE:
 		return SimCore.LOOK_NONE  # more looks than a byte holds: drawn by nothing
-	_looks.append([weapon.bolt_length_m, weapon.bolt_radius_m, material, weapon.plasma, weapon.spray_reach_m])
+	_looks.append([weapon.bolt_length_m, weapon.bolt_radius_m, material, weapon.plasma, weapon.spray_reach_m,
+			MissileShape.mesh(weapon) if weapon.has_plume() else null, MissileShape.reach_m(weapon)])
 	_look_index[key] = index
 	if _motion_vectors:
 		_make_opaque(material)
@@ -225,7 +239,7 @@ func _instance(look: int, count: int) -> MultiMeshInstance3D:
 		var spec: Array = _looks[_instances.size()]
 		var mesh := MultiMesh.new()
 		mesh.transform_format = MultiMesh.TRANSFORM_3D
-		mesh.mesh = Projectile.bolt_mesh(spec[0], spec[1], spec[2])
+		mesh.mesh = spec[5] if spec[5] != null else Projectile.bolt_mesh(spec[0], spec[1], spec[2])
 		# Never culled by a stale bound: the bolts are everywhere the battle is.
 		mesh.custom_aabb = AABB(Vector3.ONE * -1.0e6, Vector3.ONE * 2.0e6)
 		var instance := MultiMeshInstance3D.new()

@@ -103,6 +103,8 @@ pub struct ScsBlastBatch {
     blasts: i64,
     hulls_hurt: i64,
     pushed: i64,
+    /// Whom the blasts pushed since `take_kicks`, and by how much, World m/s.
+    kicks: Vec<(i64, Vector3)>,
     reach_us: f64,
     run_us: f64,
     last_source: StringName,
@@ -260,6 +262,16 @@ impl ScsBlastBatch {
     #[func]
     fn stats(&self) -> PackedFloat64Array {
         PackedFloat64Array::from([self.blasts as f64, self.hulls_hurt as f64, self.pushed as f64, self.reach_us, self.run_us].as_slice())
+    }
+
+    /// The bodies pushed since the last call and by how much each, `[ids, World m/s]`: a push is no ram.
+    #[func]
+    fn take_kicks(&mut self) -> VarArray {
+        let mut out = VarArray::new();
+        out.push(&self.kicks.iter().map(|k| k.0).collect::<PackedInt64Array>().to_variant());
+        out.push(&self.kicks.iter().map(|k| k.1).collect::<PackedVector3Array>().to_variant());
+        self.kicks.clear();
+        out
     }
 
     /// The last blast landed: `[its row's name, centre, hulls reached, hulls hurt]`.
@@ -544,6 +556,7 @@ impl ScsBlastBatch {
             let v = rigid.get_linear_velocity();
             rigid.set_linear_velocity(v3::add(v, kick));
             self.pushed += 1;
+            self.kicks.push((push_body, kick));
         }
     }
 

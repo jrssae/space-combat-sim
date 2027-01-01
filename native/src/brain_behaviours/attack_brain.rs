@@ -4,7 +4,7 @@ use std::f64::consts::TAU;
 use godot::builtin::Vector3;
 
 use crate::brain_maths::{self, FlightCmd, Pcg};
-use crate::capital_brain::RunTuning;
+use crate::capital_brain::runs::RunTuning;
 use crate::surface;
 use crate::v3::{RIGHT, UP, add, clampf, cross, div_s, dot, length, maxf, minf, normalized, rad_to_deg, scale, sub};
 

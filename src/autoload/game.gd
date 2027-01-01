@@ -37,6 +37,8 @@ var menu_turns := MenuViewTurns.new(MenuViewPick.HALL_ALPHA)
 
 # The menu's shaders are built once a run: coming back to it finds them ready.
 var _menu_warmed: bool = false
+# The career and the checkpoints as the last mission's end found them.
+var _before_end: Dictionary = {}
 # The page the next front end opens on, and its option in focus.
 var _menu_page: StringName = &""
 var _menu_focus: StringName = &""
@@ -99,6 +101,7 @@ func play(request: Dictionary, checkpoint: Dictionary = {}) -> String:
 		problem = flow.error
 	if not problem.is_empty():
 		return problem
+	_before_end = {}
 	_show_scene.call_deferred(LOADING_SCENE)
 	return ""
 
@@ -177,6 +180,10 @@ func fail_loading(reason: String) -> void:
 ## `scenario` command's reload, free flight) only keeps the result, and nothing is shown.
 func end_mission(result: Dictionary) -> bool:
 	if GameFlow.is_mission(flow.request) and flow.end_run(result):
+		if result.has(GameFlow.STATION_LOST):
+			_take_back_win()
+			return true
+		_before_end = {"career": career.to_dict(), "checkpoints": checkpoints.duplicate(true)}
 		if bool(result.get("success", false)) and checkpoints.erase(String(flow.request["scenario_id"])):
 			_save_checkpoints()  # won: nothing left to continue
 		_keep_win(result)
@@ -184,6 +191,26 @@ func end_mission(result: Dictionary) -> bool:
 		return true
 	flow.keep_result(result)
 	return false
+
+
+# The station went in the moments after the win: the mission counts as lost, and its checkpoints are there again.
+func _take_back_win() -> void:
+	if _before_end.is_empty():
+		return
+	career = Career.from_dict(_before_end["career"])
+	checkpoints = _before_end["checkpoints"]
+	_before_end = {}
+	save_career()
+	_save_checkpoints()
+
+
+## Babylon 5 is destroyed and its last pictures have played: the run is over, and the screen that says so takes Main's place, after a
+## mission (which `end_mission` ended) and after a free flight. Returns why not, or "".
+func show_station_lost(result: Dictionary) -> String:
+	if not GameFlow.is_mission(flow.request):
+		if flow.request.is_empty() or not flow.end_run(result):
+			return "no run to end"
+	return show_debrief()
 
 
 # A mission won joins the career with the objectives done in it; one the console skipped a part of does not.
@@ -229,6 +256,7 @@ func save_career() -> void:
 func retry(from_checkpoint: bool = false) -> String:
 	if not flow.retry(from_checkpoint):
 		return flow.error
+	_before_end = {}
 	_show_scene.call_deferred(LOADING_SCENE)
 	return ""
 

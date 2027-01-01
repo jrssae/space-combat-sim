@@ -268,6 +268,24 @@ fn a_boost_moves_the_velocity_a_new_window_starts_from() {
     assert!(rams.is_empty(), "{rams:?}");
 }
 
+#[test]
+fn a_blasts_push_is_no_part_of_a_ram() {
+    // B blows up against A and shoves it by 7 m/s, once within the contact's window and once in the tick before it.
+    for early in [false, true] {
+        let mut tracker = Tracker::default();
+        tick(&mut tracker, &[Body(A, 0.0, vec![]), Body(B, 1.0, vec![])]);
+        let mut rams = Vec::new();
+        if !early {
+            rams.extend(tick(&mut tracker, &[Body(A, 0.0, vec![B]), Body(B, 1.0, vec![A])]));
+        }
+        tracker.kick(A, Vector3::new(0.0, 0.0, 7.0));
+        for _ in 0..4 {
+            rams.extend(tick(&mut tracker, &[Body(A, 7.0, vec![B]), Body(B, 1.0, vec![A])]));
+        }
+        assert!(rams.iter().all(|r| r.hull_id != A), "{rams:?}");
+    }
+}
+
 // M7-T06 (Q9): a hull that touches the turning drum's skin rams at once by the speed between it and the skin.
 fn touch_skin(tracker: &mut Tracker, hull_v: Vector3, skin_v: Vector3, touching: bool) -> Vec<Ram> {
     let ids = [A];

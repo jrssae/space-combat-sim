@@ -1,6 +1,6 @@
 extends TestSteps
-## Engine bursts in the game (M5-T19, AC15, D60): `engine_loop` and `thruster_loop` are gone; every ship has its hull's engine
-## voice at each pod and the player's ship a jet voice at each RCS cluster, children of the ship at their
+## Engine bursts in the game (M5-T19, AC15, D60): `engine_loop` and `thruster_loop` are gone; the player's ship has its hull's engine
+## voice at each pod and a jet voice at each RCS cluster, every other ship one engine voice, children of the ship at their
 ## nozzles; thrust and RCS demand bring them up; parked and distant ships are silent; `engine_voice_cap` bounds the voices,
 ## and a frame's engine work follows the voices, not the ships (work counts). The re-rank asks the native core for the ships
 ## near the listener (M5-T28): its rows are the tick's, so a test that spawns or moves a ship waits a tick before it re-ranks.
@@ -90,10 +90,10 @@ func test_the_players_voices_sit_at_its_pods_and_rcs_clusters() -> void:
 		assert_eq(jets[c].stream.resource_name, "engine_maneuvering_jets")
 
 
-func test_other_ships_have_pod_voices_only() -> void:
+func test_other_ships_have_one_voice() -> void:
 	assert_eq(main.audio.engine_ship_count(), 1 + main.ships.pool_size(), "the player and every pooled ship")
 	for pooled: Combatant in main.ships.all_ships():
-		assert_eq(_voices(pooled.ship, "EnginePod").size(), pooled.ship.get_layout().pod_count(), pooled.ship.name)
+		assert_eq(_voices(pooled.ship, "EnginePod").size(), 1, pooled.ship.name)
 		assert_eq(_voices(pooled.ship, "EngineRcs").size(), 0, "%s: RCS is the player's alone" % pooled.ship.name)
 
 
@@ -142,8 +142,8 @@ func test_parked_ships_are_silent_and_a_ship_beyond_hearing_loses_its_voices() -
 	var raider: Combatant = main.ships.alive(ShipPool.DEFAULT_TYPE)[0]
 	await _ticks(2)
 	main.audio.reallocate_engines()
-	assert_eq(main.audio.engine_voices_of(raider.ship), 2, "400 m away: heard")
-	raider.ship.global_position = main.ship.global_position + Vector3(0.0, 0.0, -EngineVoices.AUDIBLE_RANGE_M - 500.0)
+	assert_eq(main.audio.engine_voices_of(raider.ship), 1, "400 m away: heard")
+	raider.ship.global_position = main.ship.global_position + Vector3(0.0, 0.0, -SoundReach.SILENT_M - 500.0)
 	await _ticks(2)
 	main.audio.reallocate_engines()
 	assert_eq(main.audio.engine_voices_of(raider.ship), 0, "out of range")
@@ -155,7 +155,9 @@ func test_the_cap_holds_with_every_ship_near() -> void:
 	_spawn_raiders(9, 300.0)
 	await _ticks(2)
 	main.audio.reallocate_engines()
-	assert_eq(main.audio.engine_voices_granted(), 24, "the default cap, filled")
+	assert_between(main.audio.engine_voices_granted(), 8 + 9, 24, "every one of the nine, within the default cap")
+	for raider: Combatant in main.ships.alive(ShipPool.DEFAULT_TYPE):
+		assert_eq(main.audio.engine_voices_of(raider.ship), 1, "%s is heard" % raider.ship.name)
 	assert_eq(main.audio.engine_voices_of(main.ship), 8, "the player's own first")
 	Settings.set_value(&"engine_voice_cap", 12)
 	await _frames(2)  # `process_frame` fires before the frame's `_process`
@@ -180,7 +182,7 @@ func test_a_frames_engine_work_follows_the_voices_not_the_ships() -> void:
 	assert_between(main.audio.engine_frame_work, 2 * 12, bound, "nine more ships in range: bounded by the cap, not the ships")
 	main.audio.reallocate_engines()
 	# The player, then the ships in earshot until the cap is spent: never the ships in play (the pool holds more).
-	assert_lte(main.audio.engine_allocate_work(), 1 + 1 + 2, "the player, its own row and the two ships that fit")
+	assert_lte(main.audio.engine_allocate_work(), 1 + 1 + 4, "the player, its own row and the four ships that fit")
 	assert_lt(main.audio.engine_allocate_work(), main.audio.engine_ship_count())
 
 
@@ -203,9 +205,9 @@ func _civilian(watch_first: bool, drop_cannon: bool) -> Combatant:
 
 func test_a_ship_watched_before_it_is_ready_gets_its_voices_when_it_is() -> void:
 	var civilian: Combatant = _civilian(true, false)
-	var pods: int = civilian.ship.get_layout().pod_count()
-	assert_gt(pods, 0)
-	assert_eq(_voices(civilian.ship, "EnginePod").size(), pods, "a voice per pod, built at its ready")
+	var pods: int = 1
+	assert_gt(civilian.ship.get_layout().pod_count(), 0)
+	assert_eq(_voices(civilian.ship, "EnginePod").size(), pods, "its voice, built at its ready")
 	await _ticks(2)
 	main.audio.reallocate_engines()
 	assert_eq(main.audio.engine_voices_of(civilian.ship), pods, "400 m away: heard")
@@ -214,7 +216,7 @@ func test_a_ship_watched_before_it_is_ready_gets_its_voices_when_it_is() -> void
 func test_a_hull_with_no_cannon_gets_pod_voices_and_no_rcs() -> void:
 	Settings.set_value(&"engine_voice_cap", 64)
 	var civilian: Combatant = _civilian(false, true)
-	var pods: int = civilian.ship.get_layout().pod_count()
+	var pods: int = 1
 	assert_eq(_voices(civilian.ship, "EnginePod").size(), pods)
 	assert_eq(_voices(civilian.ship, "EngineRcs").size(), 0, "RCS voices are the player's alone")
 	await _ticks(2)
@@ -227,7 +229,7 @@ func test_a_ship_the_pool_parks_loses_its_voices_at_once() -> void:
 	var raider: Combatant = main.ships.alive(ShipPool.DEFAULT_TYPE)[0]
 	await _ticks(2)
 	main.audio.reallocate_engines()
-	assert_eq(main.audio.engine_voices_of(raider.ship), 2)
+	assert_eq(main.audio.engine_voices_of(raider.ship), 1)
 	main.ships.release(raider)
 	# The core's rows still list it until the next sync; its node says it is gone.
 	await _frames(2)
@@ -246,7 +248,7 @@ func test_unwatching_a_ship_takes_its_voices_away_for_good() -> void:
 	var ships_before: int = main.audio.engine_ship_count()
 	await _ticks(2)
 	main.audio.reallocate_engines()
-	var pods: int = civilian.ship.get_layout().pod_count()
+	var pods: int = 1
 	assert_eq(main.audio.engine_voices_of(civilian.ship), pods)
 	main.audio.unwatch_ship(civilian)
 	assert_eq(main.audio.engine_voices_of(civilian.ship), 0)
@@ -273,7 +275,7 @@ func test_a_ship_the_flight_batch_flies_is_voiced_when_it_thrusts() -> void:
 	main.audio.reallocate_engines()
 	await _frames(2)
 	assert_true(civilian.ship.is_batch_owned(), "the batch flies it")
-	assert_eq(main.audio.engine_voices_of(civilian.ship), civilian.ship.get_layout().pod_count())
+	assert_eq(main.audio.engine_voices_of(civilian.ship), 1)
 	assert_gt(_playing(_voices(civilian.ship, "EnginePod")), 0, "its pods roar")
 
 

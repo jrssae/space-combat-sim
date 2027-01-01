@@ -15,7 +15,7 @@ const GUNS: Dictionary[String, StringName] = {
 	"narn_heavy_laser": &"narn_heavy_laser", "narn_twin_particle": &"narn_particle_gun", "narn_energy_mine": &"",
 	"isa_neutron_laser": &"whitestar_neutron_laser", "isa_fusion_cannon": &"whitestar_pulse_gun",
 	"isa_fusion_beam": &"victory_fusion_beam", "isa_main_gun": &"victory_main_gun_fire", "minbari_neutron_cannon": &"sharlin_beam",
-	"drakh_beam": &"drakh_beam", "drakh_pulse": &"drakh_pulse_gun", "drazi_solar_cannon": &"drazi_beam",
+	"drakh_beam": &"drakh_beam", "drakh_pod_beam": &"drakh_beam", "drazi_solar_cannon": &"drazi_beam",
 	"drazi_plasma_medium": &"gun_medium", "brakiri_pulse_laser": &"gun_medium", "vree_antimatter": &"xill_gun",
 	"ancient_slicer": &"shadow_slicer_beam", "ancient_lance": &"vorlon_lightning_beam", "shadow_scout_bolt": &"shadow_scout_gun",
 	"exile_plasma": &"exile_heavy_plasma_gun", "exile_light_gun": &"exile_light_gun"}

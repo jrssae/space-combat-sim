@@ -15,6 +15,8 @@ const MEASURES: Array[StringName] = [&"time_s", &"winner_hull", &"hull_a", &"hul
 const SEEDS: Array[int] = [1, 2, 3, 4, 5]
 const LIMIT_S: float = 900.0
 const SPEED: int = 8
+## How far off a bystander waits, m: out of sight, and near enough for real bodies.
+const OUT_OF_THE_WAY_M: float = 40000.0
 ## By seed: how far apart the sides start, m, and each one's bow off the line to the other, degrees to the right (a, b).
 const STARTS: Array[Vector3] = [Vector3(3000, 90, 90), Vector3(3000, 0, 0), Vector3(4500, 60, -120), Vector3(6000, -30, 90), Vector3(8000, 0, 45),
 		Vector3(4000, 180, 30), Vector3(5000, -90, 0), Vector3(7000, 120, -60), Vector3(3500, 30, 180), Vector3(5500, 45, -45)]
@@ -109,3 +111,11 @@ static func judge(bar: Dictionary, results: Array[Dictionary]) -> Dictionary:
 
 static func _within(value: float, span: Array) -> bool:
 	return value >= float(span[0]) - 1e-6 and value <= float(span[1]) + 1e-6
+
+
+## Makes the player a bystander nobody can hurt. In a fight with a scenario of its own, where it is on a side, it goes `OUT_OF_THE_WAY_M`
+## off, or the pilots would shoot at it.
+static func set_aside(main: Main, has_scenario: bool) -> void:
+	main.combatant.damageable.invulnerable = true
+	if has_scenario:
+		main.ship.reset_to(Transform3D(Basis.IDENTITY, main.ship.global_position + Vector3.UP * OUT_OF_THE_WAY_M))

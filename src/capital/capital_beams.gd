@@ -109,6 +109,8 @@ func join(ship: CapitalShip) -> void:
 			_rows.set_beam_crossing(index, m["crossing_m"])
 		if (m["spec"] as WeaponSpec).is_against_fighters():
 			_rows.set_beam_small_craft(index)
+		if (m["spec"] as WeaponSpec).role == &"dual":
+			_rows.set_beam_any_craft(index)
 		if BeamMounts.swings_past_own_hull(m):
 			_rows.set_beam_past_own_hull(index)
 		if bool(m["in_cone"]):
@@ -121,6 +123,9 @@ func join(ship: CapitalShip) -> void:
 			if not groups.has(m["turns"]):
 				groups.append(m["turns"])
 			_rows.set_beam_turn(index, groups.find(m["turns"]), m["gap_s"])
+		if m.has("pod") and m["past_own_hull"]:  # one that turns clear of its hull lays its beams on whatever part of a target it can
+			var pod: Dictionary = m["pod"]
+			_rows.set_beam_pod(index, pod["at"], pod["axis"], pod["zero"], pod["half_deg"], pod["tilt_deg"], pod["far_m"])
 		if m.has("turret"):
 			_rows.set_beam_ride(index, m["turret"], 0.0 if m.get("housed", false) else OVERHEAD_DEG)
 			if not _riding.has(ship):
@@ -382,6 +387,13 @@ func _tubes(index: int, from: Vector3, to: Vector3) -> Array[BeamDraw.Line]:
 	if _mounts[index].has("more_tips") and is_instance_valid(_owners[index]):
 		for way: Vector3 in _mounts[index]["more_tips"] as PackedVector3Array:
 			starts.append(from + _owners[index].global_basis * way)
+	if (_mounts[index].get("pod", {}) as Dictionary).has("tips") and is_instance_valid(_owners[index]):
+		var way: Vector3 = from.direction_to(to)
+		var side: Vector3 = way.cross(_owners[index].global_basis * (_mounts[index]["pod"]["axis"] as Vector3)).normalized()
+		var tilted := Basis(side, side.cross(way), -way)
+		starts.clear()
+		for tip: Vector3 in _mounts[index]["pod"]["tips"] as PackedVector3Array:
+			starts.append(from + tilted * tip)
 	var out: Array[BeamDraw.Line] = []
 	for start: Vector3 in starts:
 		var line := BeamDraw.Line.new(start, to, spec.bolt_color, spec.beam_width_m / starts.size(), spec.beam_core_color)

@@ -1,8 +1,8 @@
 extends GutTest
-## A Drakh carrier beside the seeded battle (`SeededBattle`) sends its raiders at what its brain counts, loses one, sends another for it and
-## calls them home: the same brains, the same launches and landings and the same places, byte for byte, with one thread and with six.
+## A Drakh carrier beside the seeded battle (`SeededBattle`) sends a wing of raiders at what its brain counts, loses one and calls the
+## others home: the same brains, the same launches and landings and the same places, byte for byte, with one thread and with six.
 
-const TICKS: int = 6000
+const TICKS: int = 7200
 const SHIPS: int = 40
 const KILL_AT: int = 420
 ## After the one destroyed at `KILL_AT` can serve again (`RackHulls.SPENT_S`).
@@ -32,7 +32,7 @@ func after_each() -> void:
 func test_the_raiders_fly_the_same_with_one_thread_and_six() -> void:
 	var one: Dictionary = await _battle(1)
 	var six: Dictionary = await _battle(6)
-	assert_eq(int(one["sent"]), 5, "four, and one for the lost one")
+	assert_eq(int(one["sent"]), 5, "one wing, and nobody for the lost one while the others fly")
 	assert_gt(int(one["home"]), 0, "and some came home")
 	assert_eq([one["sent"], one["home"]], [six["sent"], six["home"]])
 	assert_eq(_first_difference(one["brains"], six["brains"]), -1, "every captain alike each tick")
@@ -70,7 +70,7 @@ func _battle(threads: int) -> Dictionary:
 			racks.auto = false
 			racks.recall()
 		brains.append(int(sim.core.capital_digest()))
-		var text: String = "%s %s" % [cap.global_position, racks.describe()]
+		var text: String = "%s %s" % [cap.global_position, RackConsole.describe(racks)]
 		for hull: CapitalShip in racks.craft_out():
 			text += "%s %s" % [hull.global_transform, hull.damageable.hull.hp]
 		for c: Combatant in ships:
@@ -78,6 +78,6 @@ func _battle(threads: int) -> Dictionary:
 				text += str(c.ship.global_position)
 		places.append(text.hash())
 	var out: Dictionary = {"brains": brains, "places": places, "sent": racks.sent, "home": racks.recoveries}
-	gut.p("%d threads: %s" % [threads, racks.describe()])
+	gut.p("%d threads: %s" % [threads, RackConsole.describe(racks)])
 	await SeededBattle.finish(fight)
 	return out

@@ -4,14 +4,14 @@ extends RefCounted
 ## one loudness reference (`REFERENCE_LUFS`, `tools/procgen/core/loudness.py`), so these levels are the only place one effect
 ## is set louder than another. A caller's own `volume_db` is a variation on top (a heavier gun, a buoy's smaller blast).
 ##
-## Levels are in dB against the reference, heard at the effect's unit size (`UNIT_SIZE_M`); the comment on each row gives the
+## Levels are in dB against the reference, the same from close by out to `SoundReach.FULL_M`; the comment on each row gives the
 ## loudness that makes (reference + level). The engines' rows are a whole ship at full thrust (`EngineVoices.gain`).
 
 const REFERENCE_LUFS: float = -20.0
 
 const LEVEL_DB: Dictionary[StringName, float] = {
 	&"explosion": 8.0,  # -12: the loudest thing in a fight
-	&"explosion_capital": 8.0,  # -12: a capital going up, no louder than a fighter's blast and heard from farther (`capital_blast`)
+	&"explosion_capital": 8.0,  # -12: a capital going up, no louder than a fighter's blast
 	&"mine_detonate": 8.0,  # -12: as loud as the blast it replaces
 	&"jump_point_open": 6.0,  # -14: a jump point opening, heard from far off
 	&"jump_point_close": 6.0,  # -14
@@ -61,7 +61,6 @@ const LEVEL_DB: Dictionary[StringName, float] = {
 	&"engine_maneuvering_jets": -1.0,
 	# The guns, beams and launchers picked for each hull: a gun as those above, a beam over the engines.
 	&"drakh_beam": 7.0,
-	&"drakh_pulse_gun": 4.0,
 	&"drazi_beam": 7.0,
 	&"earth_beam": 7.0,
 	&"exile_heavy_plasma_gun": 4.0,
@@ -105,27 +104,27 @@ const LEVEL_DB: Dictionary[StringName, float] = {
 	&"cobra_bay_doors_close": 1.0,
 }
 
-## Distance at which a 3D sound plays at its level (inverse distance beyond it; nearer it grows to `most_db`).
+## Within this distance of the camera a 3D sound swells a little as its source goes by; from there on it plays at its level, as far as
+## `SoundReach` says.
 const UNIT_SIZE_M: Dictionary[StringName, float] = {
 	&"shot": 60.0,  # the pooled voices: guns, hits, explosions
-	# A capital going up, on a pooled voice: at its level about a strike carrier's far radius out (174 m), so at 3 km it is
-	# as loud as a fighter's blast at 1 km; a raider carrier stands off 2.5 km.
-	&"capital_blast": 180.0,
+	&"capital_blast": 180.0,  # a capital going up
 	&"pod": 25.0,
 	&"rcs": 15.0,
 	&"weld": 8.0,
 	&"jump_point": 120.0,
-	&"capital_weapon": 180.0,  # a capital's bolt, beam, missile, torpedo or mine; the player's own ship's from its chase camera
-	&"capital_drive": 120.0,  # a capital's engines at the least: a bigger hull is heard from farther
+	&"capital_weapon": 180.0,  # a capital's bolt, beam, missile, torpedo or mine
+	&"capital_drive": 120.0,
 }
-## A capital's drive plays at its level this share of the hull's radius away.
-const DRIVE_PER_RADIUS: float = 0.35
 
-## The pooled sounds that carry farther than a shot, each with its kind in `UNIT_SIZE_M`.
+## The pooled sounds with another kind than a shot's in `UNIT_SIZE_M`.
 const VOICE_KIND: Dictionary[StringName, StringName] = {&"explosion_capital": &"capital_blast"}
 
-## How loud a quiet sound may grow close by, dB.
-const NEAR_MOST_DB: float = 3.0
+## The blasts: single events that stay at their level however many guns fire (`SoundCrowd`).
+const BLASTS: Array[StringName] = [&"explosion", &"explosion_capital", &"mine_detonate"]
+
+## How loud a sound may swell close by, dB; a louder one does not swell.
+const NEAR_MOST_DB: float = 6.0
 
 ## The Master bus's limiter ceiling: the mix never clips however many sounds pile up.
 const LIMITER_CEILING_DB: float = -0.5
@@ -136,21 +135,12 @@ static func level_db(sound: StringName) -> float:
 	return LEVEL_DB.get(sound, 0.0)
 
 
-## The most a pooled voice may play at when it is set to `volume_db`. Godot holds level and nearness together under a voice's `max_db`,
-## 3 dB unless told otherwise, which would make every louder row of the table a 3.
+## The most a voice may play at when it is set to `volume_db`. Godot holds level and nearness together under a voice's `max_db`, 3 dB unless
+## told otherwise, which would make every louder row of the table a 3.
 static func most_db(volume_db: float) -> float:
-	return maxf(NEAR_MOST_DB, volume_db)
+	return maxf(minf(NEAR_MOST_DB, volume_db + 3.0), volume_db)
 
 
-## The unit size of `kind` (`UNIT_SIZE_M`) on `ship`: a drive's grows with its hull, and the player's `own` ship is heard at its level from
-## the chase camera, which stands a long way off a big hull.
-static func capital_unit_size_m(kind: StringName, ship: CapitalShip, own: bool) -> float:
-	var size: float = UNIT_SIZE_M[kind]
-	if own and ship.pilot != null:
-		return maxf(size, ship.pilot.get_chase_offset().length())
-	return maxf(size, DRIVE_PER_RADIUS * ship.damageable.bounding_radius) if kind == &"capital_drive" else size
-
-
-## The unit size a pooled voice plays `sound` at: a shot's, but for the sounds of `VOICE_KIND`.
+## Within how far a pooled voice playing `sound` swells: a shot's, but for the sounds of `VOICE_KIND`.
 static func voice_unit_size_m(sound: StringName) -> float:
 	return UNIT_SIZE_M[VOICE_KIND.get(sound, &"shot")]
