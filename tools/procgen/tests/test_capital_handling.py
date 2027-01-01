@@ -48,12 +48,12 @@ class CapitalHandlingTest(unittest.TestCase):
         self.assertIn("rate_max = Vector3(18, 18, 18)", nova)
         self.assertAlmostEqual(ch._read(nova, "pod_retro_thrust")[0] / ch._read(nova, "pod_main_thrust")[0], 0.6, 3)
 
-    def test_the_omega_and_the_nova_brake_at_three_fifths_and_the_warlock_at_half(self) -> None:
+    def test_the_omega_the_nova_the_warlock_and_the_explorer_brake_at_three_fifths(self) -> None:
         def share(ship: str) -> float:
             spec = self._text(ship)
             return ch._read(spec, "pod_retro_thrust")[0] / ch._read(spec, "pod_main_thrust")[0]
-        for ship, brake in (("ea_omega", 0.6), ("ea_nova", 0.6), ("ea_warlock", 0.5)):
-            self.assertAlmostEqual(share(ship), brake, 2, ship)
+        for ship in ("ea_omega", "ea_nova", "ea_warlock", "ea_explorer"):
+            self.assertAlmostEqual(share(ship), 0.6, 2, ship)
 
     def test_the_victory_pulls_ahead_harder_than_the_warlock(self) -> None:
         ahead = {ship: ch.handling(self.table, ship)["ahead_mps2"] for ship in ("isa_victory", "ea_warlock")}

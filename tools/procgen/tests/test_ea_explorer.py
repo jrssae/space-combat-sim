@@ -99,6 +99,13 @@ class ExplorerBuildTests(unittest.TestCase):
         self.assertTrue(all(tuple(e["exhaust"]) == (0.0, 0.0, 1.0) and e["throat"]["depth_m"] > 0.0 for e in engines.values()))
         self.assertEqual(hull_gates.painted_engine_light(self.dir, self.hp), {})
 
+    def test_its_two_round_tubes_are_its_braking_engines(self) -> None:
+        self.assertEqual([r["name"] for r in self.hp["retros"]], ["retro_in", "retro_out"])
+        for retro, (x, y) in zip(self.hp["retros"], hull.TUBES, strict=True):
+            np.testing.assert_allclose(np.add(retro["position"], self.manifest["centroid_offset"]), (x, y, hull.TUBE_Z[0]), atol=0.01)
+            self.assertEqual((retro["exhaust"], retro["section"], retro["share"]), ([0.0, 0.0, -1.0], "bow", 0.5))
+            self.assertEqual(retro["throat"]["half_m"], [hull.TUBE_BORE_R] * 2, "round, as wide as the tube")
+
     def test_the_wheel_turns_about_the_ships_axis(self) -> None:
         (wheel,) = self.hp["rotors"]
         self.assertEqual((wheel["axis"], wheel["sections"]), ([0.0, 0.0, 1.0], ["wheel"]))
