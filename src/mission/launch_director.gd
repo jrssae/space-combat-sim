@@ -36,10 +36,6 @@ const WINGS: PackedStringArray = ["alpha", "beta", "delta", "zeta"]
 const WING_SIZE: int = 12
 ## What a wing launch's Starfuries fly once away.
 const WING_PROFILE: String = "ally_starfury"
-## How far a fighter under AI flies straight on from its release before it forms up, m, and how fast at least, m/s: a flight whose lead has
-## nowhere to go would stop where it was let go, its wingmen circling among the drum's arms.
-const WAY_OUT_M: float = 900.0
-const WAY_OUT_MPS: float = 90.0
 
 var services: GameServices = null
 ## The shots the launches are filmed with, and how a launch goes.
@@ -490,7 +486,8 @@ func _hand_over(launch: Dictionary, id: String, s: Station, skipped: bool) -> vo
 	var ship: Ship = c.ship
 	LaunchCarry.place(ship, state)
 	_carried.release(ship)
-	_send_clear(c)
+	if services != null:
+		LaunchClear.send(c, services.world, _rest())
 	if id == launch["player"]:
 		last_handoff = state.merged({"id": id, "bay": seq.bays[seq.fighter(id)["bay"]]["name"], "drum_angle": seq.drum_angle,
 				"skipped": skipped})
@@ -501,20 +498,6 @@ func _hand_over(launch: Dictionary, id: String, s: Station, skipped: bool) -> vo
 		player_released.emit()
 		if cinematic:
 			squadron_finished.emit()
-
-
-# A fighter under AI with no route of its own flies on along its release path, which the launch keeps clear of the station.
-func _send_clear(c: Combatant) -> void:
-	var pilot: AiPilot = c.driver.brain as AiPilot if c.driver != null else null
-	if services == null or c.is_player or pilot == null or pilot.context.route != null:
-		return
-	var velocity: Vector3 = c.ship.linear_velocity - _rest()
-	var route := Route.new()
-	route.name = "CLEAR OF THE STATION"
-	route.pace = Route.PACE_NONE
-	route.cruise_mps = maxf(velocity.length(), WAY_OUT_MPS)
-	route.add(services.world.to_universe(c.ship.global_position + velocity.normalized() * WAY_OUT_M))
-	BehaviourFollowPath.attach(pilot, route)
 
 
 # The station frame's state in the World, the station's velocity against the World added.

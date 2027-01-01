@@ -203,13 +203,18 @@ func _put(at: Vector3, look: Vector3, velocity: Vector3) -> void:
 
 
 ## Puts the player's wing in formation round `player_pose` (the player's, just moved there), riding with `velocity`: every
-## console move of the player brings its wing along (`goto`, `gate approach`).
+## console move of the player brings its wing along (`goto`, `gate approach`). One far off in the low-attention tier comes out of it
+## first (moving its parked body would leave the ship where its row flies), and one still on its way out of a launch is done with that.
 static func bring_wing(game: GameServices, player_pose: Transform3D, velocity: Vector3) -> void:
 	var wing: Wing = game.wings.player_wing() if game.wings != null else null
 	if wing == null:
 		return
+	var tier: TierDirector = TierDirector.current()
 	for member: Combatant in wing.members():
 		if member.is_player or member.ship == null or not is_instance_valid(member.ship):
 			continue
+		if tier != null:
+			tier.promote_body(member.ship.get_instance_id())
+		LaunchClear.end(member)
 		member.ship.reset_to(Transform3D(player_pose.basis, player_pose * wing.slot_offset(wing.slot_of(member))))
 		member.ship.linear_velocity = velocity
