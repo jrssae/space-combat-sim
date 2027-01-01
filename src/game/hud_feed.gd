@@ -265,12 +265,13 @@ func build_hud_input() -> HudInput:
 				aimed.get_parent() as Node3D if aimed != null else null, input.target.position)
 	# The radar's contacts straight from the targetables: the candidate list is built only when something cycles it.
 	input.radar_contacts = RadarContacts.gather(tree, ship.flown_body(), ship.targeting.system.sensor_range_m)
+	input.ident_range_m = ship.targeting.system.ident_range_m
 	input.selected_id = ship.targeting.selected_id()
 	var capital_rules: CapitalMarkerRules = services.capital_rules
 	input.capital_rules = capital_rules
 	if capital_rules != null and capital_rules.enabled:
 		input.capitals = CapitalContacts.gather(tree, ship.flown_body(), capital_rules.max_range_m,
-				ship.targeting.system.sensor_range_m)
+				ship.targeting.system.sensor_range_m, input.ident_range_m)
 	input.minefields = MineMarks.gather(ship.global_position, combatant.faction)
 	_feed_tools(input)
 	input.status_line = status_line

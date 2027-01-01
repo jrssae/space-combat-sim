@@ -120,6 +120,8 @@ func _ready() -> void:
 	capital.set_course(Vector3.ZERO, linear_velocity, true)
 	_build()
 	targeting.setup(capital, console_owner)
+	targeting.system.ident_range_m = CapitalData.ident_range_m(String(capital.type_id))
+	Stealth.set_sight(capital.get_instance_id(), CapitalData.big_ident_range_m(String(capital.type_id)))
 	if console_owner:
 		ShipConsole.register(self)
 		_register_weapons()
@@ -135,6 +137,7 @@ func _notification(what: int) -> void:
 func _exit_tree() -> void:
 	super._exit_tree()
 	if is_instance_valid(capital) and capital.is_inside_tree():
+		Stealth.set_sight(capital.get_instance_id(), 0.0)
 		if capital.hangar != null:
 			capital.hangar.stand_down()
 		capital.stow()  # out of play now: a ship that takes its place this tick meets no hull

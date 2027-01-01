@@ -131,6 +131,13 @@
   "_doc": "The gun that takes all of its ship's power (MainGun): an AI captain fires it only at a capital with least_hull hull points left.",
   "least_hull": 36000.0
  },
+ "sensors": {
+  "_doc": "How far the ship the player flies tells what a contact is that keeps its transponder off, m (CapitalData.ident_range_m). by_class: by the hull's class in the loadouts, default for a hull of none (fighters as far as the AI's sensors). hulls: a hull with sensors of its own, before its class. big_share: a hostile warship is bigger and told from this many times as far (CapitalData.big_ident_range_m).",
+  "default": 5000.0,
+  "by_class": {"cruiser": 10000.0, "capital": 10000.0, "dreadnought": 10000.0},
+  "hulls": {},
+  "big_share": 1.5
+ },
  "stealth": {
   "_doc": "D12.11 (Q298): the Minbari hulls no one hostile can lock from far away (Stealth, native/src/stealth.rs). hulls: 1 a big ship, whose lock one friend close enough gives its whole side; 2 a small one, each ship for itself. ranges_m: by level, how near a warship and a fighter must come to lock it. hold_s: how long a side keeps a shared lock once no one of it has it. missile_home_m: a missile in flight without a lock homes again this close. close_share: a computer-flown capital closes to this share of its lock distance.",
   "ranges_m": {"1": [6000.0, 3000.0], "2": [3000.0, 1200.0]},

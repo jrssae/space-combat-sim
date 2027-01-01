@@ -323,6 +323,7 @@ pub struct ScsSimCore {
     stealthy: IdMap<u8>,
     lock_ranges_m: [[f64; 2]; 2],
     lock_uses: [f64; 2],
+    sights: Vec<(i64, f64)>,
     shared_locks: crate::stealth::Locks,
 }
 

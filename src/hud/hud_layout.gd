@@ -478,7 +478,7 @@ static func fill_grid(input: HudInput, surface: HudSurface, rect: Rect2) -> void
 static func _radar(input: HudInput, f: HudFrame) -> void:
 	var contacts: RadarContacts = input.radar_contacts if input.radar_contacts != null else RadarContacts.from_infos(input.contacts)
 	f.radar_plot = RadarModel.plot(contacts, input.selected_id, input.own_position, input.own_basis, input.faction,
-			0 if input.target_unknown else input.selected_id)
+			0 if input.target_unknown else input.selected_id, input.ident_range_m)
 
 
 # The approach cue's readout and bar for the target's box and panel (M8-T18): calm while on course, amber to brake or turn, red

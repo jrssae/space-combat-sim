@@ -42,6 +42,11 @@ native/src/stealth.rs              who hears an enemy warship, and from how near
 - **Enemy warships keep their transponders off** (`Stealth.Level.QUIET`, `stealth::reach_to`). Past the sensors one is not there. Nearer it is
   an unknown contact until 7.5 km (`TargetCategories.CAPITAL_IDENT_M`, half as far again as a fighter), then known, and known for as long as it
   stays selected. No lock is needed to fire at it.
+  - **From a capital the player flies** everything silent is told from twice as far: a fighter from 10 km, a warship from 15 (again half as far
+    again). `data/capitals/capitals.json`, `sensors`, has the distance by ship class, and by hull for one with sensors of its own
+    (`CapitalData.ident_range_m`, `TargetingSystem.ident_range_m`; warships: `Stealth.set_sight`, the core's `sight_m`). The radar, the target's box,
+    the target button, the menu and its preview, the parts to pick and the far marks all go by it. What is *seen* at all is the same for every ship,
+    25 km (`SENSOR_RANGE_M`), and computer-flown ships keep their own sensors.
   - Its friends hear it 100 km out, a people that is neither its friend nor its enemy as far as the sensors see, 25 km
     (`stealth::STRANGER_M`), each by the faction it shows: a disguised renegade is heard until it gives itself away. Civilian hulls
     (25 km) and stations keep theirs on. A Minbari ship with stealth goes by its own rule ([§22.24](../capital-ships/stealth.md)).

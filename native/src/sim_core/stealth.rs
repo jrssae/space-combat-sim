@@ -21,6 +21,15 @@ impl ScsSimCore {
         self.touch(body_id);
     }
 
+    /// Ship `body_id` tells what a silent hostile warship is from `range_m`, 0: as near as any other.
+    #[func]
+    fn set_sight(&mut self, body_id: i64, range_m: f64) {
+        self.sights.retain(|&(body, _)| body != body_id);
+        if range_m > 0.0 {
+            self.sights.push((body_id, range_m));
+        }
+    }
+
     /// The rules: how near a warship and a fighter must come to lock a level 1 ship, then a level 2 one, m; how near a round without
     /// a lock homes, m; and to what share of its lock distance a computer-flown capital closes. False, after logging why, when
     /// there are not four distances.
@@ -114,6 +123,7 @@ impl ScsSimCore {
             return;
         }
         marks.ranges_m = self.lock_ranges_m;
+        marks.sights.clone_from(&self.sights);
         [marks.home_m, marks.close_share] = self.lock_uses;
         marks.levels.resize(self.rows.body_ids.len(), stealth::NONE);
         for (body_id, &level) in &self.stealthy {

@@ -117,6 +117,8 @@ var target_lock_note: String = ""
 var target_healable: float = 0.0
 ## Every targetable in sensor range as of this tick, and which one is selected (0 = none).
 var contacts: Array[TargetInfo] = []
+## How near a silent contact must be for the pilot to tell what it is, m.
+var ident_range_m: float = TargetCategories.IDENT_RANGE_M
 ## The radar's contacts as packed arrays (M4-T36): `Main` gathers them each frame without building a `TargetInfo` each; when null
 ## the layout takes `contacts` instead.
 var radar_contacts: RadarContacts = null

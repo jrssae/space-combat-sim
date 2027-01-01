@@ -162,7 +162,7 @@ re-seeds every other edge each tick; `end_radial` re-seeds them once more and ho
 is let go (the stick must be back inside the deadzone; strafe keys are never held over). The right stick is not the menu's: flight is
 paused behind it and the stick flies again the tick the menu closes. The `radial_*` actions are in `project.godot` and outside the control profiles, as the menu kit's `ui_*` are.
 
-**Identification.** `TargetCategories.is_identified`: within 5 km, or a broadcast range above 0 (an enemy warship's from 7.5 km,
+**Identification.** `TargetCategories.is_identified`: within 5 km (10 from a capital the player flies), or a broadcast range above 0 (an enemy warship's from 7.5 km, or 15,
 [§15.17](fight-readouts.md)). An unidentified contact is
 grey on the radar (`radar_kernel::plot` flags it from `ident_range_m`; `known_id` exempts a selection already identified),
 sits under Unknown, and reads `UNKNOWN` as the target (`HudInput.target_unknown`). `TargetingController.selection_identified`

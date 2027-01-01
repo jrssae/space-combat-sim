@@ -9,7 +9,7 @@ extends RefCounted
 
 ## The capitals of `tree` within `max_range_m` of `own_body`, not its own.
 static func gather(tree: SceneTree, own_body: Node3D, max_range_m: float,
-		sensor_range_m: float = TargetingSystem.SENSOR_RANGE_M) -> Array[Dictionary]:
+		sensor_range_m: float = TargetingSystem.SENSOR_RANGE_M, ident_range_m: float = TargetCategories.IDENT_RANGE_M) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if tree == null or own_body == null or not own_body.is_inside_tree():
 		return out
@@ -30,10 +30,10 @@ static func gather(tree: SceneTree, own_body: Node3D, max_range_m: float,
 		var silent: bool = heard_m < t.broadcast_range_m
 		if silent and range_m > sensor_range_m:
 			continue
-		var unknown: bool = silent and not TargetCategories.is_identified(range_m, heard_m)
+		var unknown: bool = silent and not TargetCategories.is_identified(range_m, heard_m, ident_range_m)
 		var told_m: float = 0.0
 		if Stealth.level_of(body.get_instance_id()) != Stealth.Level.NONE:
-			told_m = TargetCategories.IDENT_RANGE_M if Stealth.hides(body.get_instance_id()) else TargetCategories.CAPITAL_IDENT_M
+			told_m = ident_range_m if Stealth.hides(body.get_instance_id()) else Stealth.sight_of(own_body.get_instance_id())
 		var hull: Damageable = Damageable.of(body)
 		out.append({"id": t.get_instance_id(), "position": at, "radius_m": hull.bounding_radius if hull != null else 0.0,
 				"label": TargetMenu.UNKNOWN_LABEL if unknown else t.class_label if not t.class_label.is_empty() else t.display_name,
