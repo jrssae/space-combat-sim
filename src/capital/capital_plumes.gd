@@ -6,7 +6,7 @@ extends ThrusterVisuals
 ##
 ## - **Seats** are the hardpoints' `engines[]`: `position`, `exhaust`, `radius_m` (the size of the tail) and `throat`, the bell seen
 ##   from astern (upright, or leaning with `mouth_up`): `half_m` (its mouth's half width and half height), `floor` (its floor's size as a share of the mouth's), `depth_m`
-##   and `square` (the mouth is a rectangle, not an oval).
+##   and `square` (the mouth is a rectangle, not an oval) or `slot` (an upright one with straight sides and round ends).
 ## - **An engine's level** is what the flight step gives the sides it pushes for, at the power the drive was last fitted with. A
 ##   dead engine's is 0. The seats are matched to the sides again whenever the drive is refitted, never per frame.
 ## - **Coasting**, a hull with an `engine_idle_glow` (a gravity drive) keeps that much light in its nozzles, and no tail.
@@ -147,9 +147,9 @@ func _add_engine(engine: Dictionary, spec: ShipSpec) -> void:
 			basis.x.z, basis.y.z, basis.z.z, origin.z, bell_floor(throat), depth / length, spec.engine_idle_glow, 0.0]))
 
 
-## The size of a bell's floor as the shader takes it: a rectangular mouth's comes with 2 added.
+## The size of a bell's floor as the shader takes it: a rectangular mouth's comes with 2 added, a slot's with 4.
 static func bell_floor(throat: Dictionary) -> float:
-	return float(throat.get("floor", DEFAULT_FLOOR)) + (2.0 if bool(throat.get("square", false)) else 0.0)
+	return float(throat.get("floor", DEFAULT_FLOOR)) + (2.0 if bool(throat.get("square", false)) else 4.0 if bool(throat.get("slot", false)) else 0.0)
 
 
 ## A hull's plumes are its engines': there is no thruster layout to give them.

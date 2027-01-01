@@ -95,3 +95,16 @@ fn a_missile_flies_for_the_point_and_not_the_middle() {
     steer_missiles(&mut missiles, &bolts, &run.owners, &world, DT, &mut turned);
     assert!(turned[0].1.z < -0.5, "it turns toward the bow end, where its ship aims: {:?}", turned[0].1);
 }
+
+#[test]
+fn a_missile_flies_for_the_hull_where_a_ships_middle_is_open_space() {
+    // Two beams of a truss, 20 m thick, 30 m over and under her middle, and for the second ship one through it.
+    let beam = |y: f64| [0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, y, 0.0, 10.0, 10.0, 200.0];
+    for (boxes, off) in [(vec![beam(30.0), beam(-31.0)], v(0.0, 20.0, 0.0)), (vec![beam(0.0)], Vector3::ZERO)] {
+        let at = v(0.0, 0.0, -1700.0);
+        let mut rows = rows_of(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, at, 200.0, 1, 1, LIVE)], None);
+        rows.roles[1] = ROLE_SURFACE;
+        rows.surfaces = Some(Arc::new(HashMap::from([(2, Arc::new(from_packed(&boxes.concat(), 0.0)))])));
+        assert_eq!(mark_on(&rows, 1, &[], 1, Vector3::ZERO), add(at, off));
+    }
+}

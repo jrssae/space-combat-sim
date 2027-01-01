@@ -1,16 +1,18 @@
 {
-  "_doc": "Babylon 5's commands from the comms menu (M8-T34): how near the player covering fire reaches, how far the sitrep counts raiders, and what Control answers. {WING}, {WINGS}, {SECTIONS}, {RAIDERS}, {KM}, {GRID}, {MOUNT} and {SECTION} are filled in. under_attack, mount_lost and section_lost come unasked, and so does launch_hold, when a big ship or a wreck lies across a launching wing's way out.",
+  "_doc": "Babylon 5's commands from the comms menu (M8-T34): how near the player covering fire reaches, how far the sitrep counts raiders, and what Control answers. {WING}, {WINGS}, {SHIPS}, {SECTIONS}, {RAIDERS}, {KM}, {GRID}, {MOUNT} and {SECTION} are filled in. under_attack, mount_lost and section_lost come unasked, and so does launch_hold, when a big ship or a wreck lies across a launching wing's way out.",
   "cover_radius_m": 2000,
   "raider_scan_km": 30,
   "lines": {
     "launch": "{WING} Wing, cleared to launch.",
     "launch_some": "{SHIPS}, cleared to launch. Form up on your leader.",
-    "launch_rest": "Rest of {WING} Wing, cleared to launch. Form up on your leader.",
+    "launch_rest": "Rest of {WING} Wing, cleared to launch.",
+    "launch_rest_own": "Rest of {WING} Wing, cleared to launch. Form up on your leader.",
     "launch_fewer": "There are not that many left in the bay. Launching the rest of {WING} Wing.",
     "launch_all": "{WINGS}, cleared to launch.",
     "launch_hold": "{WING} Wing, hold. Your launch lane is blocked.",
     "launch_flying": "Negative. {WING} Wing is already out.",
     "launch_bay": "{WING} Wing is still launching. Call again when they are clear.",
+    "launch_soon": "Negative. {WING} Wing is still coming aboard. Call again in a moment.",
     "launch_none": "Negative. All wings are already out.",
     "launch_refused": "Unable to launch {WING} Wing.",
     "recall": "All fighters: return to Babylon 5 and dock.",
@@ -26,7 +28,6 @@
     "mount_lost": "Defense grid mount {MOUNT} is out.",
     "section_lost": "Heavy damage. We have lost the {SECTION} section.",
     "sitrep_sections": "Station status. Hull: {SECTIONS}.",
-    "sitrep_wings": "Wings out: {WINGS}.",
     "sitrep_raiders": "Raiders within {KM} kilometers: {RAIDERS}.",
     "sitrep_grid": "Defense grid: {GRID}."
   }

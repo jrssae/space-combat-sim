@@ -20,9 +20,8 @@ extends RefCounted
 ## - **Losses** close the wing up, and its lowest slot takes a lost lead.
 ## - A carrier that is gone or dark leads nobody: its wings fight at will.
 ##
-## The pilots fly it in the native brain (`AiContext.carrier_wing`). They are told only when something changed: a wing costs
-## nothing a tick. These wings are not the `WingDirector`'s, so the player's wing keys, roster, FORM ON ME and gate jump never
-## reach them. Console: `hangar order`, provider `hangars` (`HangarConsole`).
+## The pilots fly it in the native brain (`AiContext.carrier_wing`). They are told only when something changed: a wing costs nothing a tick.
+## These wings are not the `WingDirector`'s: the player's wing keys, roster, FORM ON ME and gate jump never reach them. Console: `hangar order`.
 
 const Order = CarrierWing.Order
 ## A fighter this near its place counts as formed up, m.
@@ -130,16 +129,23 @@ func launch(index: int = -1) -> int:
 	return n
 
 
-## How wing `index` stands: `{callsign, order, target, waiting, left, aboard, launching, out, lost, resting, ready, blocked}` (`ready`: a launch sends them; `blocked`: its launch waits for a clear lane); `order` is empty
-## while it is all aboard, `target` the live one's name, `waiting` whether that is still out of the wing's reach.
+## How many of wing `w` are on their way home from a recall; of a recall a new threat broke off, those already in a bay's hands, which dock.
+func returning_of(w: CarrierWing) -> int:
+	var all: bool = w.order == Order.RECALL or hangar.recalling or hangar.launch_held
+	return w.crew.size() if all else w.crew.keys().filter(func(key: int) -> bool: return bool(hangar.held_entry(key).get("returning", false))).size()
+
+
+## How wing `index` stands. `order` is empty while it is all aboard, `target` the live one's name, `waiting` whether that is out of reach,
+## `ready` how many a launch sends, `blocked` whether that waits for a clear lane, `recalled` the `RecallCount.reading`.
 func state(index: int) -> Dictionary:
 	var w: CarrierWing = list[index]
 	var waiting: int = hangar.rules.waiting_of(index)
 	var out: int = w.crew.size()
 	var left: int = left_of(w)
 	return {"callsign": w.wing.name, "order": CarrierWing.WORDS[w.order] if out + waiting > 0 else &"",
-			"target": _name_of(w.target_id), "waiting": w.waiting, "left": left, "aboard": maxi(left - out - waiting, 0), "launching": waiting, "out": out, "lost": w.lost,
-			"resting": w.resting, "ready": ready_of(w), "blocked": waiting > 0 and hangar.lookout.is_waiting()}
+			"target": _name_of(w.target_id), "waiting": w.waiting, "left": left, "aboard": maxi(left - out - waiting, 0), "launching": waiting, "out": out,
+			"lost": w.lost, "resting": w.resting, "ready": ready_of(w), "blocked": waiting > 0 and hangar.lookout.is_waiting(),
+			"recalled": w.recall.reading(returning_of(w))}
 
 
 ## The fighters wing `w` has left, aboard and out.
@@ -226,6 +232,7 @@ func gone(key: int, lost: bool, docked: bool = false) -> void:
 		w.leave(key)
 		_seats.erase(key)
 		if docked:
+			w.recall.came_in()
 			w.resting += 1 if bool(entry["home"]) else 0
 			w.relaunch = w.relaunch or (by_order and not bool(entry["home"]) and w.order != Order.RECALL and w.order != Order.FORM_UP and not hangar.jumping)
 		else:
@@ -407,8 +414,10 @@ func _give_one(w: CarrierWing, order: Order, target: int, launches: bool = true)
 	var waiting: int = hangar.rules.waiting_of(w.index)
 	if (order == Order.FORM_UP or order == Order.RECALL) and w.crew.is_empty() and waiting == 0:
 		return "ABOARD"
-	if order == Order.RECALL and not w.crew.is_empty() and hangar.homeward_count() == 0:
-		return "NO BAY LEFT"
+	if order == Order.RECALL and not w.crew.is_empty():
+		if hangar.homeward_count() == 0:
+			return "NO BAY LEFT"
+		w.recall.start(returning_of(w))
 	_set_order(w, order, target)
 	if order == Order.RECALL:
 		hangar.call_off(w.index)
@@ -431,6 +440,8 @@ func _give_one(w: CarrierWing, order: Order, target: int, launches: bool = true)
 
 func _set_order(w: CarrierWing, order: Order, target: int) -> void:
 	w.order = order
+	if order != Order.RECALL and not w.crew.is_empty():
+		w.recall.call_off()
 	w.sent_at = target
 	w.target_id = _live_target(w)
 	w.waiting = _out_of_reach(w.target_id, false)

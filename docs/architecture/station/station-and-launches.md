@@ -56,12 +56,19 @@ native/src/surface_rows.rs       ScsSimCore.set_surface / set_surface_owner / cl
   live grid mount within its radius (`GridMountHealth.nearest`) or the `command` (bridge) or `reactor` section takes the full
   damage and the hull half; any other hit lowers its section and the hull; a lost section's hits go to the hull. The reactor at
   0 or the hull at 0 destroys the station (`Station.station_destroyed`; the destruction director draws and sets off its blast,
-  `station_damage.babylon5.blast`; the wreck stays, no break-up yet), and a mission that needs it (`MissionApi.needs_station`,
-  default true) ends lost ("station destroyed"). The command section at 0, the reactor at or below 10 % (Q78) or the hull below
+  `station_damage.babylon5.blast`; it comes apart, see "Destroyed" below), and every mission
+  ends lost ("station destroyed"). The command section at 0, the reactor at or below 10 % (Q78) or the hull below
   10 % leaves a hulk. With no power (`Station.has_power`) its grid stays off (`StationGrid.set_powered`), its lights, bay and grid
   lamps and hull glow go out, and launches, docking and civilian traffic refuse; a docking under way aborts at once (Q78: a ship
   on its way in is its pilot's again, one inside is let out off the bow, a civilian coming in, freighters too, turns away, and a liner's shuttle inside is let out off the bow). No mission flag protects it. Section kinds and the blast row are in
   `data/capitals/capitals.json` `station_damage`.
+- **Destroyed (M10-T360).** `StationDeathDirector` plays a `StationDeathPlan` (`data/station/death.json`: when the fire reaches each section, the last
+  blast, the shot) from the time since the death alone. `StationBreakup` tears the drawn sections: a scrap draws its section's mesh and its shader keeps
+  the part nearest its own seed. `StationDeathFx` is static multimeshes whose shaders know a whole life, so it costs the script next to nothing. All of
+  it is made ahead over frames. The station leaves play at once (`leave_play`), loses a section's shapes as it tears, and leaves the world
+  when the fire is out (`FarPropHost.lose_station`); a few scraps stay as `CapitalWrecks` bodies. Its shots are longer than a scenario's takes may be.
+- **The run ends with it.** `StationLoss`: in a mission, or in free flight within `SCENE_WITHIN_M` (100 km), the shot takes the picture for good
+  (`CameraRig.last_shot`), it goes black, and `Game.show_station_lost` opens the debrief with the loss alone. It outranks a win or the pilot's death.
 - **Marker.** `BABYLON 5`, `earth_alliance`, kind `PROP`, broadcasting to 1 000 km (the AI hears it, M3-T17).
 - **Cost.** Jolt's physics stage with a fighter in the tunnel, along the spine and along the drum: +11 to +31 us a tick on a quiet
   machine (one and six core threads), +43 to +91 us under load (`test_station_jolt_cost`, slow).
@@ -213,6 +220,8 @@ data/scenarios/station_launch.json  the player on Alpha 3 with three wingmen
   `ally_starfury` profile, the station's velocity (`WorldFrame.anchored_velocity`, so a wing launched while the console moved the
   frame still leaves the drum right, M7-T71) and a wing (§20.4, "Station wings"); its ripple is seeded from the wing and the sim
   time. `launch wing all` launches the four (`LaunchDirector.launch_all_wings`, one line a wing; M7-T58).
+  Every fighter under AI first flies `WAY_OUT_M` (900 m) straight on along its release path, then forms up or does what its wing does
+  (Q728): a flight with nowhere to go used to stop where it was let go and circle among the drum's turning arms.
 - **The squadron launch (M8-T03, D81).** `LaunchDirector.launch_squadron` (console `launch squadron [wing]`, `await
   m.launch_squadron(wing, door)`) runs one `LaunchSequence` of the squadron's ships (the player's own wingmen first, then three AI
   flights of three from `launch_wing(..., as_flights)`) while the player waits stowed inside the drum; each fighter let go is held

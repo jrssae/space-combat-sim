@@ -37,7 +37,7 @@ pub(crate) fn spec_of(s: &[f64], color: Color) -> GunSpec {
         color: [color.r, color.g, color.b, color.a],
         look: (s[17] as i64).clamp(0, 255) as u8,
         toughness: (s[18] as i64).clamp(1, 255) as u8,
-        speed_up: (s[20] > 0.0).then(|| ck::SpeedUp { from_mps: s[19].max(1.0), over_s: s[20], turn_rad_s: s[21].max(0.0) }),
+        speed_up: (s[20] > 0.0).then(|| ck::SpeedUp { from_mps: s[19].max(1.0), over_s: s[20], turn_rad_s: s[21].max(0.0), straight_m: s[22].max(0.0) }),
     }
 }
 
@@ -102,7 +102,7 @@ impl RackBay {
             );
             core.bolts.set_newest_owned_hits(spec.toughness);
             rack.latest = id;
-            let (leaving, speeding) = ck::leaving(&rack.mount, &core.rows, r, rest);
+            let (leaving, speeding) = ck::leaving(&rack.mount, &core.rows, r, rest, core.rows.body_ids.iter().position(|&body| body == s.target));
             missiles.push(Missile {
                 bolt: id,
                 target: s.target,

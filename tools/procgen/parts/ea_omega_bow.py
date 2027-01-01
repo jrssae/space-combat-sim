@@ -29,6 +29,7 @@ INTERIOR_MODULES = ("bay_fore",)  # T72's interior layer (Q68): the bow's open i
 BEACON_REACH = 4.0  # a fitting this near a beacon carries it
 # The forward thrusters' mouths (the ring tanks' bores, wall and floor) dark as a cold nozzle's throat, so both read as openings
 # whichever way the light falls (review 14: the lit one read as a solid oval).
+RETRO_BELL = (0.9, 14.0)  # how the ovals' fire fills them as they brake: its floor against the mouth, and how deep it stands, m
 THROAT = {om.loft.HOLE: "bore", om.loft.HOLE_END: "bore"}
 # The name letter on the lower shield panel's outer face: the panel's top and bottom edges (y, z from, to), its tip's x, how far
 # up the panel the letter's middle sits and its z (the Agamemnon's).
@@ -92,6 +93,14 @@ def _letter_board(lo: np.ndarray, hi: np.ndarray) -> bool:
     return any(bool(np.all(lo <= p) and np.all(p <= hi)) for p in (at, at * np.array([-1.0, 1.0, 1.0])))
 
 
+def retro_point(name: str) -> cp.Hardpoint:
+    """The braking engine in one of the two ovals (``retro_r``, ``retro_l``), at its mouth: half of the ship's braking thrust."""
+    at, ahead, width, height = om.THRUSTER_MOUTHS[0 if name == "retro_r" else 1]
+    half_w, half_h = 0.5 * width, 0.5 * height
+    return cp.Hardpoint(name, cp.RETRO, at, tuple(-v for v in ahead), (0.0, 1.0, 0.0),
+                        {"share": 0.5, "radius_m": cp.slot_radius(half_w, half_h), "throat": cp.throat(half_w, half_h, *RETRO_BELL, slot=True)})
+
+
 def face_fittings(s: Style) -> list[cp.Module]:
     """The face's fittings by section, the two pill tanks (rings, measured as the shaped pieces with collision of their own) as
     parts of their own (``retro_r`` and its twin), and the masts' tips that carry the beacons; not the letter's board."""
@@ -126,7 +135,8 @@ def face_fittings(s: Style) -> list[cp.Module]:
             tris, tags = om.loft.shell_parts(table)
             name = "retro_r" if float(tris[:, :, 0].mean()) > 0.0 else "retro_l"
             shapes = [col.hull(f"{name}_{k}", g) for k, g in enumerate(om.loft.hull_groups(table)) if om._solid(g)]
-            out.append(cp.module(name, om._mesh(tris, om.PANEL, s, THROAT, tags), shapes).in_section("fuel").on_side(cp.LONE))
+            tank = cp.module(name, om._mesh(tris, om.PANEL, s, THROAT, tags), shapes).in_section("fuel").on_side(cp.LONE)
+            out.append(dataclasses.replace(tank, hardpoints=(retro_point(name),)))
     return out
 
 

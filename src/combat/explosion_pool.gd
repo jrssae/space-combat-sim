@@ -14,6 +14,8 @@ extends Node3D
 ## - pool bursts (`FxSpecs`) from the `FxPool`, thrown once at the start: a gas shell, and by the explosion's `Look` a ring of
 ##   short streaks, or sparks and embers, with a cutscene's spray and scraps.
 ##
+## A warhead's strike keeps a least size on the screen (`keep_seen`), as its round's plume does, out to `SEEN_TO_M`; then it shrinks.
+##
 ## The reduced effect (M4-T23, `ExplosionLod`): no light and only the gas shell's puffs. With every slot busy the oldest
 ## explosion gives its slot to the new one (`stolen` counts them): the newest blast is the one the eye is on.
 ##
@@ -45,6 +47,8 @@ const FIREBALL_S: float = 1.5
 const FIREBALL_GROW_S: float = 0.8
 const FIREBALL_FINAL_SCALE: float = 1.2
 const MIN_RADIUS_M: float = 0.5
+## How far from the camera an explosion keeps its least size on the screen, m: past any round's range and the farthest camera behind its ship.
+const SEEN_TO_M: float = 15000.0
 const FIREBALL_SHADER: Shader = preload("res://src/combat/explosion_fireball.gdshader")
 const GLOW_SHADER: Shader = preload("res://src/combat/explosion_glow.gdshader")
 ## The glow's radius in blast radii.
@@ -71,6 +75,7 @@ var _positions := PackedVector3Array()
 var _velocities := PackedVector3Array()
 var _radii := PackedFloat32Array()
 var _ages := PackedFloat32Array()
+var _least_px := PackedFloat32Array()
 var _seeds := PackedFloat32Array()
 var _flames := PackedColorArray()
 var _emitters: Array[LightEmitter] = []
@@ -134,6 +139,7 @@ func _init() -> void:
 	_velocities.resize(CAPACITY)
 	_radii.resize(CAPACITY)
 	_ages.resize(CAPACITY)
+	_least_px.resize(CAPACITY)
 	_seeds.resize(CAPACITY)
 	_flames.resize(CAPACITY)
 	_lit.resize(CAPACITY)
@@ -217,6 +223,7 @@ func spawn(radius_m: float, velocity: Vector3, at: Vector3, reduced: bool = fals
 	_velocities[slot] = velocity
 	_radii[slot] = maxf(radius_m, MIN_RADIUS_M)
 	_ages[slot] = 0.0
+	_least_px[slot] = 0.0
 	_seeds[slot] = fposmod(float(started) * 0.618034, 1.0)
 	_flames[slot] = flame
 	_pulls[slot].reset()
@@ -246,6 +253,20 @@ func spawn(radius_m: float, velocity: Vector3, at: Vector3, reduced: bool = fals
 	return slot
 
 
+## Draws slot `slot`'s explosion no smaller on the screen than a fireball of `px` at 1080 lines, and with its glow however it started. Its light
+## and its bits keep their true size.
+func keep_seen(slot: int, px: float) -> void:
+	_least_px[slot] = px
+
+
+# How many times its true size an explosion of `radius` at `at` (World-local) is drawn to keep `px` on the picture of `camera`.
+func _grown(radius: float, at: Vector3, px: float, camera: Camera3D) -> float:
+	if px <= 0.0 or camera == null:
+		return 1.0
+	var away: float = minf(camera.global_position.distance_to(_global(at)), SEEN_TO_M)
+	return maxf(px / ExplosionLod.fireball_px(radius, away, ExplosionLod.DEFAULT_LINES, camera.fov), 1.0)
+
+
 ## How far behind the last tick a frame `fraction` of the way through the next one draws, in sim seconds.
 static func drawn_behind_s(fraction: float) -> float:
 	return (1.0 - fraction) * SimClock.tick_s()
@@ -259,6 +280,7 @@ func advance(delta: float) -> void:
 	var fires: int = 0
 	var flashes_drawn: int = 0
 	var glows_drawn: int = 0
+	var camera: Camera3D = get_viewport().get_camera_3d() if _live > 0 and is_inside_tree() else null
 	for i: int in CAPACITY:
 		if _alive[i] == 0:
 			continue
@@ -276,14 +298,15 @@ func advance(delta: float) -> void:
 			emitter.position = _global(at)
 			if age >= LIGHT_S:
 				_put_out(i)  # the light is over; the rest is meshes
-		_write(_fire_buffer, fires, at, fireball_radius(_radii[i], age), age, _seeds[i], _flames[i])
+		var radius: float = _radii[i] * _grown(_radii[i], at, _least_px[i], camera)
+		_write(_fire_buffer, fires, at, fireball_radius(radius, age), age, _seeds[i], _flames[i])
 		fires += 1
-		if _looks[i] == Look.BATTLE and _reduced[i] == 0 and _flames[i] == Color.WHITE:
-			_write(_glow_buffer, glows_drawn, at, _radii[i] * 2.0 * GLOW_REACH * glow_size(age), glow_strength(age), 0.0, Color.WHITE)
+		if _looks[i] == Look.BATTLE and (_reduced[i] == 0 or _least_px[i] > 0.0) and _flames[i] == Color.WHITE:
+			_write(_glow_buffer, glows_drawn, at, radius * 2.0 * GLOW_REACH * glow_size(age), glow_strength(age), 0.0, Color.WHITE)
 			glows_drawn += 1
 		if age < FLASH_S:
 			var t: float = age / FLASH_S
-			_write(_flash_buffer, flashes_drawn, at, _radii[i] * lerpf(1.6, 3.2, t), 1.0 - t, 0.0, _flames[i])
+			_write(_flash_buffer, flashes_drawn, at, radius * lerpf(1.6, 3.2, t), 1.0 - t, 0.0, _flames[i])
 			flashes_drawn += 1
 	_upload(fireballs, _fire_buffer, fires)
 	_upload(flashes, _flash_buffer, flashes_drawn)

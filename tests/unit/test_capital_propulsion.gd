@@ -128,3 +128,51 @@ func test_the_live_engines_keep_their_thrust_as_built_when_one_side_is_lost() ->
 	var none: Dictionary = CapitalPropulsion.live_layout(hardpoints, PackedStringArray())
 	assert_false((none["layout"] as ThrusterLayout).valid, "no live engine")
 	assert_eq(none["nozzle_scale"], 0.0)
+
+
+# `hardpoints` with braking engines of its own below its bow: {name: [x, share, section]}.
+func _with_retros(hardpoints: Dictionary, retros: Dictionary) -> Dictionary:
+	var out: Dictionary = hardpoints.duplicate()
+	out[RetroEngines.KEY] = retros.keys().map(func(name: String) -> Dictionary:
+		return {"name": name, "section": retros[name][2], "position": [retros[name][0], -60.0, -400.0], "thrust": [0.0, 0.0, 1.0],
+				"exhaust": [0.0, 0.0, -1.0], "share": retros[name][1]})
+	return out
+
+
+func test_braking_engines_of_its_own_take_the_stand_ins_place() -> void:
+	var plain: Dictionary = _hardpoints([25.0, 25.0, -25.0, -25.0])
+	var layout: ThrusterLayout = CapitalPropulsion.layout(_with_retros(plain, {"r": [14.0, 0.5, "chin"], "l": [-14.0, 0.5, "chin"]}))
+	assert_true(layout.valid, layout.error)
+	for i: int in 4:
+		assert_eq(layout.nozzle_positions[i], CapitalPropulsion.layout(plain).nozzle_positions[i], "the mains stay")
+		assert_eq(layout.nozzle_positions[i + 4], Vector3(14.0 * signf(layout.nozzle_positions[i].x), -60.0, -400.0), "each side brakes on its own")
+		assert_eq(layout.nozzle_exhausts[i + 4], Vector3.FORWARD)
+	assert_almost_eq(layout.thrust_axis(ThrusterLayout.Group.R_RETRO).z, 2.0, 1e-6)
+
+
+func test_unequal_sides_push_from_the_middle_of_all_their_retros() -> void:
+	var places: Dictionary = RetroEngines.places(_with_retros(_hardpoints([25.0, -25.0]), {"r": [12.0, 0.75, "chin"], "l": [-12.0, 0.25, "chin"]}))
+	assert_eq(places["right"], places["left"])
+	assert_almost_eq(float(places["right"]["position"][0]), 6.0, 1e-6, "nearer the stronger one")
+	var one: Dictionary = RetroEngines.places(_with_retros(_hardpoints([25.0, -25.0]), {"l": [-12.0, 0.5, "chin"]}))
+	assert_almost_eq(float(one["right"]["position"][0]), -12.0, 1e-6, "one left: both sides of the step push from it")
+	assert_eq(RetroEngines.places(_hardpoints([25.0, -25.0])), {}, "a hull without any has its stand-ins")
+
+
+func test_a_refit_brakes_on_the_retros_whose_sections_stand() -> void:
+	var hardpoints: Dictionary = _with_retros(_hardpoints([25.0, 25.0, -25.0, -25.0]), {"r": [14.0, 0.5, "chin_r"], "l": [-14.0, 0.5, "chin_l"]})
+	var box: Dictionary = {"kind": "structure", "hull_share": 0.1, "aabb_min": [-20.0, -90.0, -400.0], "aabb_max": [20.0, -30.0, -300.0]}
+	var damage: CapitalDamage = CapitalDamage.from_entries({"chin_r": box, "chin_l": box}, hardpoints, 1.0e6)
+	var spec: ShipSpec = _spec(CapitalPropulsion.REACTION, 3.0e6)
+	var drive := CapitalPropulsion.new()
+	drive.full_layout = CapitalPropulsion.layout(hardpoints)
+	var braking := func() -> float:
+		var fitted: Dictionary = drive.refit(hardpoints, damage, HulkStages.from_rules(1), spec)
+		return float(CapitalPropulsion.main_count(fitted["layout"])) * (fitted["flight_spec"] as ShipSpec).pod_retro_thrust / drive.fitted_power
+	assert_almost_eq(float(braking.call()), 4.0 * 3.0e6, 1.0)
+	damage.hit_part("engine:engine_0", 1e9)
+	assert_almost_eq(float(braking.call()), 4.0 * 3.0e6, 1.0, "a main engine lost costs no braking")
+	damage.hit_part("chin_r", 1e9)
+	assert_almost_eq(float(braking.call()), 2.0 * 3.0e6, 1.0, "one retro left: half")
+	damage.hit_part("chin_l", 1e9)
+	assert_eq(float(braking.call()), 0.0, "none left")

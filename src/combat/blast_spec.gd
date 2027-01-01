@@ -30,6 +30,8 @@ var core_m: float = 0.0
 ## N s/m^2: the push's impulse per square metre of the hull's face at the centre.
 var impulse: float = 0.0
 var flash_j_per_d0: float = FLASH_J_PER_D0
+## Drawn no smaller than this on the screen, its fireball's radius at its largest, px at 1080 lines; 0: its true size. Looks alone.
+var least_px: float = 0.0
 var push_cap_mps: float = PUSH_CAP_MPS
 
 

@@ -286,6 +286,15 @@ class OmegaBuildTests(unittest.TestCase):
         port = next(light for light in self.hp["lights"] if light["role"] == "port")
         self.assertLess(port["position"][0], 0.0, "red to port")
 
+    def test_its_two_ovals_are_its_braking_engines(self) -> None:
+        self.assertEqual([r["name"] for r in sorted(self.hp["retros"], key=lambda r: -r["position"][0])], ["retro_r", "retro_l"])
+        for retro, (at, ahead, width, height) in zip(sorted(self.hp["retros"], key=lambda r: -r["position"][0]), eo.om.THRUSTER_MOUTHS, strict=True):
+            np.testing.assert_allclose(self.authored(retro["position"]), at, atol=1e-3)
+            np.testing.assert_allclose(retro["exhaust"], ahead, atol=1e-6)
+            self.assertEqual((retro["section"], retro["share"]), ("fuel", 0.5))
+            np.testing.assert_allclose(retro["throat"]["half_m"], (0.5 * width, 0.5 * height))
+            self.assertTrue(retro["throat"]["slot"])
+
     def test_each_shield_wears_the_name_letter_on_its_lower_panel(self) -> None:
         marks = {m["name"]: m for m in self.hp["marks"]}
         stickers = [f"mark_sticker_{block}_{side}" for block in ("aft", "fore") for side in ("l", "r")]

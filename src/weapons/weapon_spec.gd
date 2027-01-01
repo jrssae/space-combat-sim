@@ -135,10 +135,13 @@ extends Resource
 @export var missile_turn_rad_s: float = 0.6
 @export var toughness: int = 1
 ## A round that speeds up: it leaves its tube at `launch_speed_mps`, turning `launch_turn_rad_s` at most, and reaches
-## `muzzle_speed_mps` and its usual turn evenly over `speed_up_s`. 0 s: at its full speed from the start.
+## `muzzle_speed_mps` and its usual turn evenly over `speed_up_s`. 0 s: at its full speed from the start. It comes straight out of its tube for
+## a tenth of the way to its target, `launch_straight_m` at the most, and turns then. Only a ship's tubes launch so; a fighter's rack lets go at
+## full speed.
 @export var speed_up_s: float = 0.0
 @export var launch_speed_mps: float = 0.0
 @export var launch_turn_rad_s: float = 0.0
+@export var launch_straight_m: float = 0.0
 ## The launchers of this weapon on one ship fire one after the other: a captain's a round every `launch_apart_s` seconds, a pilot's one a
 ## press, no sooner than `press_apart_s` after the last. 0: each whenever it is ready.
 @export var launch_apart_s: float = 0.0

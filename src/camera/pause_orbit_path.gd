@@ -16,6 +16,8 @@ const HEIGHT_FRACTION: float = 0.36
 const LEAD_FRACTION: float = 0.12
 ## How far the aim is pushed to the camera's left so the ship sits in the right half of the frame, as a fraction of the radius.
 const FRAME_SHIFT_FRACTION: float = 0.22
+## Seconds the loop takes to blend in from the player's view.
+const BLEND_S: float = 1.0
 
 var radius_m: float = 12.0
 
@@ -61,3 +63,9 @@ func nearest_phase(point: Vector3, samples: int = 360) -> float:
 			best_d = d
 			best_phase = phase
 	return best_phase
+
+
+## The view `age_s` after the loop began, on its way from the player's view `from` to the loop's own, `goal`.
+static func blended(from: Transform3D, goal: Transform3D, age_s: float) -> Transform3D:
+	var w: float = smoothstep(0.0, 1.0, age_s / BLEND_S)
+	return Transform3D(from.basis.orthonormalized().slerp(goal.basis.orthonormalized(), w).orthonormalized(), from.origin.lerp(goal.origin, w))

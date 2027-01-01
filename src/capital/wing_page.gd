@@ -38,7 +38,8 @@ static func states(ship: CapitalShip) -> Array[Dictionary]:
 	var wings: CarrierWings = ship.hangar.wings
 	for w: CarrierWing in wings.list:
 		var state: Dictionary = wings.state(w.index)
-		if int(state["left"]) + int(state["lost"]) == 0:
+		# A wing just docked is neither out nor counted aboard until the hangar's next decision: its recall still reads to the end.
+		if int(state["left"]) + int(state["lost"]) == 0 and (state["recalled"] as Vector2i).y == 0:
 			continue
 		state["index"] = w.index
 		state["full"] = int(ship.hangar.options["wings"][w.index])
@@ -150,12 +151,26 @@ static func _order_entry(ship: CapitalShip, index: int, order: Order, sub: Strin
 
 
 static func _out_line(left: Array[Dictionary]) -> String:
+	if not all_recalled_text(left).is_empty():
+		return all_recalled_text(left).to_lower()
 	return "%d of %d out" % [left.filter(is_out).size(), left.size()]
+
+
+## How many of a recalled wing are home, "RECALLED 3 OF 11"; "" for one that is not recalled.
+static func recalled_text(state: Dictionary) -> String:
+	return RecallCount.text(state.get("recalled", Vector2i.ZERO), bool(state.get("joined", false)))
+
+
+## The same for several wings together.
+static func all_recalled_text(wings: Array[Dictionary]) -> String:
+	return RecallCount.text(RecallCount.sum(wings.map(func(w: Dictionary) -> Vector2i: return w.get("recalled", Vector2i.ZERO))))
 
 
 # What a wing is doing, for the line under its name.
 static func _doing(state: Dictionary) -> String:
 	var pieces: bool = bool(state.get("joined", false))
+	if not recalled_text(state).is_empty():
+		return recalled_text(state).to_lower()
 	if not is_out(state):
 		return "joined" if pieces else "aboard"
 	if bool(state.get("blocked", false)):

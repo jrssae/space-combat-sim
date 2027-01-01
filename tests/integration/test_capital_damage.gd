@@ -125,8 +125,9 @@ func test_engines_lost_take_their_nozzles_a_lost_bridge_leaves_a_drifting_hulk_a
 	assert_eq(cap.damage.sections["engine_r"].state, CapitalSection.State.DISABLED)
 	var thrust: float = CapitalPropulsion.main_count(cap.layout) * cap.flight_spec.pod_main_thrust
 	assert_almost_eq(thrust, 2.0 * cap.spec.pod_main_thrust, 1.0, "the two port nacelles' thrust, as built, on the flight step")
-	for i: int in cap.layout.nozzle_positions.size():
-		assert_lt(cap.layout.nozzle_positions[i].x, 0.0, "every nozzle at a port nacelle")
+	for group: ThrusterLayout.Group in [ThrusterLayout.Group.R_MAIN, ThrusterLayout.Group.L_MAIN]:
+		for i: int in cap.layout.nozzles_in_group(group):
+			assert_lt(cap.layout.nozzle_positions[i].x, 0.0, "every main nozzle at a port nacelle")
 	assert_gte(cap.flight_slot, 0, "flown again")
 	assert_false(cap.mount_works("interceptor_stern_r"), "the engine's interceptor went with it")
 	assert_true(cap.mount_works("interceptor_stern_l"))

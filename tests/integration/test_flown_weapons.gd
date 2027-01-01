@@ -429,7 +429,7 @@ func test_missiles_fly_ahead_with_nothing_selected() -> void:
 	await _ticks(20)
 	assert_eq(_guns().missiles_launched, 2, "one from each side")
 	assert_eq(seat.weapons.tubes(), Vector3i(2, 4, 38))
-	await _ticks(100)
+	await _ticks(300)  # out of the tubes in the sides, then round to the bow
 	var rounds: PackedVector3Array = _rounds(seat)
 	assert_eq(rounds.size(), 2)
 	for at: Vector3 in rounds:

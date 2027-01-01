@@ -9,7 +9,14 @@ extends RefCounted
 ## leads when the scenario gives the player only its own flight (`wings[].flight`): two of the launched ships fill it, the others
 ## fly in flights from 2 on.
 
+## How long a recalled Starfury is made ready in the hangar before it can launch again, s.
+const MADE_READY_S: float = 4.0
+
 var services: GameServices = null
+# How many of each wing (lower case) are home since it was recalled.
+var _recalls: Dictionary[String, RecallCount] = {}
+# When each fighter that came home is ready to launch, by its wing (lower case), sim time.
+var _ready_at: Dictionary[String, PackedFloat64Array] = {}
 ## Each wing launched (its name, lower case) -> the Starfuries it sent as `{combatant, name}`, so the station knows which wing is
 ## still out and how strong it is.
 var _wing_ships: Dictionary = {}
@@ -30,16 +37,63 @@ func has_flown(wing: String) -> bool:
 	return _wing_ships.has(wing.to_lower())
 
 
-## How many of wing `wing`'s launched Starfuries still fly for it: in play, not shot down and not handed to someone else.
+## How many of wing `wing`'s launched Starfuries still fly for it: in play, not shot down, not handed to someone else and not called home.
 func strength(wing: String) -> int:
 	var n: int = 0
 	var in_play: Array[Combatant] = services.ships.alive(ShipPool.ALLY_TYPE)
 	for entry: Dictionary in _wing_ships.get(wing.to_lower(), []):
 		var c: Combatant = entry["combatant"]
 		if is_instance_valid(c) and is_instance_valid(c.ship) and c.display_name == entry["name"] and in_play.has(c) \
-				and WingDirector.is_in_play(c):
+				and WingDirector.is_in_play(c) and (services.docking == null or not services.docking.passage.is_recalled(c)):
 			n += 1
 	return n
+
+
+## A recalled fighter of wing `wing` is in the hangar: it can launch again in `MADE_READY_S`.
+func came_home(wing: String) -> void:
+	if LaunchDirector.WINGS.has(wing):
+		var times: PackedFloat64Array = _ready_at.get(wing, PackedFloat64Array())
+		times.append(SimClock.now() + MADE_READY_S)
+		_ready_at[wing] = times
+		if _recalls.has(wing):
+			_recalls[wing].came_in()
+
+
+## Wing `wing` is called home.
+func recalled(wing: String) -> void:
+	if LaunchDirector.WINGS.has(wing):
+		(_recalls.get_or_add(wing, RecallCount.new()) as RecallCount).start(returning(wing))
+
+
+## How many of wing `wing` are on their way home from a recall, those still on their launch racks among them.
+func returning(wing: String) -> int:
+	return services.docking.returning(wing.to_lower()) if services.docking != null else 0
+
+
+## Wing `wing` as a carrier's wing stands (`CarrierWings.state`), from the same numbers as `tally`.
+func state(wing: String) -> Dictionary:
+	var racked: int = 0
+	for launch: Dictionary in services.launches.launches:
+		if launch["wing"] == wing:
+			racked += (launch["ships"] as Dictionary).values().filter(func(c: Combatant) -> bool:
+				return is_instance_valid(c) and is_instance_valid(c.ship) and not c.is_player and c.ship.clamped and not services.docking.is_returning(c)).size()
+	var where: Dictionary[String, int] = tally(wing)
+	return {"callsign": wing, "order": &"", "target": "", "left": LaunchDirector.WING_SIZE, "full": LaunchDirector.WING_SIZE, "out": maxi(where["out"] - racked, 0),
+			"launching": racked, "recalled": _recalls[wing].reading(where["docking"]) if _recalls.has(wing) else Vector2i.ZERO}
+
+
+## How many of wing `wing` are being made ready in the hangar.
+func arming(wing: String) -> int:
+	return Array(_ready_at.get(wing.to_lower(), PackedFloat64Array())).filter(func(at: float) -> bool: return at > SimClock.now()).size()
+
+
+## Where wing `wing`'s twelve Starfuries are, the player's own ship among them when he leads it: `{out, docking, arming, ready}`. A lost one
+## has its successor aboard, so they always add up to the whole wing.
+func tally(wing: String) -> Dictionary[String, int]:
+	var docking: int = returning(wing)
+	var ready: int = aboard(wing)
+	var being_armed: int = arming(wing)
+	return {"out": maxi(LaunchDirector.WING_SIZE - ready - being_armed - docking, 0), "docking": docking, "arming": being_armed, "ready": ready}
 
 
 ## A launched ship now goes by `now` instead of `was`: it still counts for its wing.
@@ -61,8 +115,14 @@ func left(wing: String) -> int:
 	return 0 if services.launches.is_launching(wing) else aboard(wing)
 
 
-## How many of wing `wing` are not in play, the player's own ship not counted.
+## How many of wing `wing` hang in the hangar ready to launch, the player's own ship not counted.
 func aboard(wing: String) -> int:
+	var loose: int = services.docking.passage.recalled(wing.to_lower(), true) if services.docking != null else 0
+	return maxi(_not_in_play(wing) - arming(wing) - loose, 0)
+
+
+# How many of wing `wing` fly in none of its flights.
+func _not_in_play(wing: String) -> int:
 	var led: Wing = led_by_player(wing.to_upper())
 	if led == null or led.flight > 0:
 		return LaunchDirector.WING_SIZE - (services.wings.flight_strength(wing.to_upper()) if services.wings != null else 0)
@@ -94,6 +154,9 @@ func launch(wing: String, count: int, extra: Array[Combatant], as_flights: bool,
 	else:
 		count = mini(count, slots.size())
 	count = mini(count, LaunchDirector.WING_SIZE - extra.size())
+	if count > 0 and aboard(wing) <= 0:
+		return "wing %s has nobody ready to launch" % prefix
+	count = mini(count, aboard(wing))
 	if count <= 0:
 		return "wing %s is full: every %s is flown" % [prefix, "slot of the player's wing" if led != null and not own_flight
 				else "place of its flights"]
@@ -154,6 +217,8 @@ func launch(wing: String, count: int, extra: Array[Combatant], as_flights: bool,
 	_wing_ships[wing.to_lower()] = sent
 	if services.wings != null:
 		services.wings.sent_home.erase(wing.to_lower())
+	if _recalls.has(wing.to_lower()) and returning(wing) == 0:
+		_recalls[wing.to_lower()].call_off()  # all home and out again
 	return ""
 
 

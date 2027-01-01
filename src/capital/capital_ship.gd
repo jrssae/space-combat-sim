@@ -463,7 +463,7 @@ func _build(loaded: ShipSpec, display_name: String) -> bool:
 	hulk_stages = HulkStages.from_rules(hash(display_name))
 	damage.disabled.connect(_on_disabled)  # before the signal, so its listeners see the wind-down started
 	damage.disabled.connect(ship_disabled.emit)
-	damage.drive_changed.connect(_refit_drive)
+	RetroEngines.follow(self, _refit_drive)
 	damageable.hit_router = route_hit
 	damageable.restored.connect(_on_restored)
 	CapitalWreckPart.load_meshes(self)

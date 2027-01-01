@@ -1,7 +1,7 @@
 //! Missile and torpedo launchers: an AI's launch at its target, a pilot's launch on the trigger, and the guidance of every round
 //! in flight. A pilot's launcher fires whatever lies ahead and wherever its target is: the round leaves clear of its own hull, turns
-//! onto its target (none: along the bow) and only then flies as every other round does. So does any round that speeds up: it uses
-//! its sharp turn while it is slow. A round at a stealthy ship flies straight on while its side has no lock, and homes again with
+//! onto its target (none: along the bow) and only then flies as every other round does. So does any round that speeds up: it comes
+//! straight out of its tube, along the tube's own axis, clears the hull, and then uses its sharp turn while it is slow. A round at a stealthy ship flies straight on while its side has no lock, and homes again with
 //! one, or once it is near (`stealth::guides`).
 
 use godot::builtin::{Basis, Vector3};
@@ -32,6 +32,8 @@ const ASIDE_MIN: f64 = 0.1;
 pub struct Leaving {
     pub bow: Option<Vector3>,
     pub base: Vector3,
+    /// How far it still flies straight out of its tube, m.
+    pub straight_m: f64,
 }
 
 /// A round still speeding up, `age_s` after its launch: its speed is its own on top of `base`, the ship's velocity at launch
@@ -43,13 +45,15 @@ pub struct Speeding {
     pub base: Vector3,
 }
 
-/// How a round just fired by launcher `m` of the ship at row `r` leaves: whether it comes about first, and whether it speeds up.
-pub fn leaving(m: &Mount, rows: &Rows, r: usize, rest: Vector3) -> (Option<Leaving>, Option<Speeding>) {
+/// How a round just fired by launcher `m` of the ship at row `r` at row `target` leaves: whether it comes about first, and whether it
+/// speeds up.
+pub fn leaving(m: &Mount, rows: &Rows, r: usize, rest: Vector3, target: Option<usize>) -> (Option<Leaving>, Option<Speeding>) {
     let base = sub(rows.velocities[r], rest);
     let pace = m.spec.pace();
     let bow = m.trigger.map(|_| bow_of(&rows.bases[r]));
+    let straight_m = m.spec.straight_m(target.map(|j| f64::from(length(sub(rows.positions[j], rows.positions[r])))));
     (
-        (bow.is_some() || pace.speeds_up()).then_some(Leaving { bow, base }),
+        (bow.is_some() || pace.speeds_up()).then_some(Leaving { bow, base, straight_m }),
         pace.speeds_up().then_some(Speeding { pace, age_s: 0.0, base }),
     )
 }
@@ -92,7 +96,7 @@ pub(super) fn launch<F: Fn(i64) -> Option<usize>>(
         return;
     }
     m.wait.fired();
-    release(m, i, mouth(m, basis, pivot), rows.velocities[r], cell, out, rows.body_ids[j], now_s, shots);
+    release(m, i, mouth(m, basis, pivot), rows.velocities[r], (cell, across(m, basis, cell)), out, rows.body_ids[j], now_s, shots);
 }
 
 /// The way (World, unit) a round of launcher `m` at `pivot` would meet row `j`.
@@ -113,8 +117,8 @@ pub(super) fn mouth(m: &Mount, basis: &Basis, pivot: Vector3) -> Vector3 {
     m.battery.muzzle_at(&m.frame_at(basis, pivot), m.azimuth, m.elevation, next)
 }
 
-/// The way (World, unit) a round of launcher `m` at `pivot` leaves for row `j`: between its cell's own axis and the target's lead,
-/// so its guidance has a line to turn on.
+/// The way (World, unit) a round of launcher `m` at `pivot` leaves for row `j`: one that speeds up straight out of its cell, any other between
+/// the cell's own axis and the target's lead, so its guidance has a line to turn on.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn way_out<F: Fn(i64) -> Option<usize>>(
     m: &Mount,
@@ -126,6 +130,9 @@ pub(super) fn way_out<F: Fn(i64) -> Option<usize>>(
     j: usize,
 ) -> Vector3 {
     let cell = m.cell_way(basis);
+    if m.spec.speed_up.is_some() {
+        return cell;
+    }
     let toward = toward(m, owner, world, r, pivot, j);
     if m.perch.is_some() {
         return m.off_perch(cell, toward);
@@ -137,14 +144,15 @@ pub(super) fn way_out<F: Fn(i64) -> Option<usize>>(
     normalized(out)
 }
 
-// Fires launcher `m` from `from` along `out` (World, unit; its cell's own axis is `cell`) at body `target`, 0 none.
+// Fires launcher `m` from `from` along `out` (World, unit; its cell's own axis is `cell`, `across` a way across its cells) at body `target`,
+// 0 none.
 #[allow(clippy::too_many_arguments)]
 fn release(
     m: &mut Mount,
     i: usize,
     from: Vector3,
     ship_velocity: Vector3,
-    cell: Vector3,
+    (cell, across): (Vector3, Vector3),
     out: Vector3,
     target: i64,
     now_s: f64,
@@ -162,7 +170,10 @@ fn release(
         m.ready_at = now_s + (next - now_s) / m.rate;
     }
     m.shots += 1;
-    let side = normalized(cross(cell, out));
+    let mut side = normalized(cross(cell, out));
+    if f64::from(length(side)) < 0.5 {
+        side = across;
+    }
     for barrel in 0..m.spec.barrels.max(1) {
         // A salvo's rounds leave side by side across the launcher, a cell apart.
         let offset = (f64::from(barrel) - 0.5 * f64::from(m.spec.barrels.max(1) - 1)) * CELL_CLEAR_M;
@@ -179,8 +190,14 @@ fn release(
     }
 }
 
+// A way (World, unit) across the cells of launcher `m`, which point along `cell`.
+fn across(m: &Mount, basis: &Basis, cell: Vector3) -> Vector3 {
+    normalized(cross(cell, xform(basis, if m.arc.is_some() { m.axis } else { m.zero })))
+}
+
 /// The trigger's launch: with an enemy selected (row `selected`) the round is guided at it, wherever it lies; otherwise it flies
-/// ahead along the bow. It leaves half way from its cell to its way, or straight out where its own hull lies in between.
+/// ahead along the bow. One that speeds up leaves straight out of its cell; any other half way from there to its way, or straight out where its
+/// own hull lies in between.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn launch_piloted<F: Fn(i64) -> Option<usize>>(
     m: &mut Mount,
@@ -205,17 +222,19 @@ pub(super) fn launch_piloted<F: Fn(i64) -> Option<usize>>(
     let mut out = turned_toward(cell, way, LEAVE_MAX_RAD.min(0.5 * f64::from(angle_to(cell, way))));
     let from = mouth(m, basis, pivot);
     let clear = add(from, scale(cell, CELL_CLEAR_M as f32));
-    if own_hull_blocks(world, owner, NO_BODY, clear, add(clear, scale(out, 2.0 * rows.radii[r] as f32))) {
+    if m.spec.speed_up.is_some() || own_hull_blocks(world, owner, NO_BODY, clear, add(clear, scale(out, 2.0 * rows.radii[r] as f32))) {
         out = cell;
     }
-    release(m, i, from, ship_velocity, cell, out, mark.map_or(0, |j| rows.body_ids[j]), now_s, shots);
+    release(m, i, from, ship_velocity, (cell, across(m, basis, cell)), out, mark.map_or(0, |j| rows.body_ids[j]), now_s, shots);
 }
 
 /// Where a round at `at`, fired by body `shooter`, flies for on row `j` (World): on a station where its ship attacks it, else the skin
-/// nearest the round; a ship's middle.
+/// nearest the round; a ship's middle, or the skin nearest that where the middle is open space (a Hyperion's truss), which a round would fly
+/// through without touching her.
 pub fn mark_on(rows: &Rows, j: usize, owners: &[Owner], shooter: i64, at: Vector3) -> Vector3 {
     if !is_station(rows, j) {
-        return rows.positions[j];
+        let middle = rows.positions[j];
+        return skin(rows, j, middle).filter(|&(_, off)| off > 0.0).map_or(middle, |(local, _)| add(middle, xform(&rows.bases[j], local)));
     }
     let told = owners.iter().find(|o| o.body == shooter && o.attacks_station(rows, j)).and_then(|o| o.order_aim);
     place(rows, j, told.or_else(|| skin(rows, j, at).map(|(local, _)| local)))
@@ -246,7 +265,7 @@ fn guided<F: Fn(i64) -> Option<usize>>(i: usize, bolts: &Bolts, world: &GunWorld
         || stealth::guides(world.rows, (world.row_of)(bolts.shooters[i]), bolts.faction_ix[i], bolts.positions[i], j)
 }
 
-// A round turning onto its way at its turn rate, round its own hull where that lies in between: the lead on its target, or a pilot's
+// A round turning onto its way at its turn rate once it is clear of its tube, round its own hull where that lies in between: the lead on its target, or a pilot's
 // bow. Once on it the round is any other: guided, or straight on. Its new velocity; `None` while its target cannot be read.
 fn come_about<F: Fn(i64) -> Option<usize>>(
     missile: &mut Missile,
@@ -272,6 +291,10 @@ fn come_about<F: Fn(i64) -> Option<usize>>(
     if speed < 1e-6 {
         missile.leaving = None;
         return None;
+    }
+    if l.straight_m > 0.0 {
+        missile.leaving = Some(Leaving { straight_m: l.straight_m - speed * dt, ..l });
+        return None; // still coming out of its tube
     }
     let at = bolts.positions[i];
     let steady = Pace { launch_mps: speed, top_mps: speed, ..Pace::default() };
