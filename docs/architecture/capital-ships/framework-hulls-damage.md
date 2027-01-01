@@ -121,7 +121,7 @@ src/capital/capital_lights.gd      CapitalLights: the switch of its outside ligh
   the same (`StationDamage`, §20.1 "Babylon 5's damage"). Effects: an engine lost or a power stage refits the drive
   (`CapitalPropulsion.live_layout`: the live engines' nozzles at their thrust as built, an engine left alone on one side listed
   on both, scaled by the power). The side thrusters and the turning are fed by the engines too: with all of them lost a hull has no push ahead or
-  back and a fifth of the rest (`THRUSTERS_ALONE`), with some lost in between, whoever flies it; a far ship's row is told at once
+  back and a fifth of the rest (`THRUSTERS_ALONE`), some lost in between; a civilian drifts (Q724); a far ship's row is told at once
   (`capital_tier_helm`, `test_engines_lost`). A hull that is its own drive keeps it. `mount_works`, `bay_works`, `damage.fire_rate()`, `damage.is_disabled` (the one source of
   disabled status) and the signals `section_changed`, `mount_lost`, `part_lost`, `disabled`, `blew` tell
   the rest of the game. All of it runs per event in GDScript (about 6 us a hit); the native change is the sweep's volume column.

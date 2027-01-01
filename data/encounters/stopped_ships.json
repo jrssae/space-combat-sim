@@ -1,5 +1,5 @@
 {
-  "_doc": "A civilian ship raiders have shot the engines out of. near_m: a raider this near keeps it from being free. lost_after_s: stopped this long with raiders near, it counts as lost, as a destroyed ship does, and stays stopped: in free flight it is taken off the scene once the player is far from it, beyond far_m, or beyond aside_m while more than kept_most of them lie about. freed_after_s: this long with no raider near, its crew gets the drive going at engines_back of its points and it flies on. heard_m: how far off the player hears it call. lines: what it says as its engines stop; wreck_lines: what the crew of a wreck says, whose engines may be whole; under_way_lines: what it says once it flies on. {NAME} is filled in, one line is picked by the ship. Every line must be true of the ship that says it.",
+  "_doc": "A civilian ship raiders have shot the engines out of. near_m: a raider this near keeps it from being free. lost_after_s: stopped this long with raiders near, it counts as lost, as a destroyed ship does, its crew too, and stays stopped until it is mended and towed: in free flight it is taken off the scene once the player is far from it, beyond far_m, or beyond aside_m while more than kept_most of them lie about. freed_after_s: this long with no raider near, its crew gets the drive going at engines_back of its points and it flies on. heard_m: how far off the player hears it call. lines: what it says as its engines stop; wreck_lines: what the crew of a wreck says, whose engines may be whole; under_way_lines: what it says once it flies on; mended_lines: the same when a tender has mended it. home_m, home_mps: a lost ship in tow is home this near Babylon 5's hull and this slow. {NAME} is filled in, one line is picked by the ship. Every line must be true of the ship that says it.",
   "near_m": 5000,
   "lost_after_s": 60,
   "freed_after_s": 30,
@@ -8,6 +8,8 @@
   "aside_m": 9000,
   "kept_most": 2,
   "heard_m": 30000,
+  "home_m": 3000,
+  "home_mps": 15,
   "lines": [
     "Mayday, mayday. This is {NAME}. Our engines are dead. We are adrift.",
     "This is {NAME}. Our engines are shot out. We cannot move.",
@@ -20,5 +22,9 @@
   "under_way_lines": [
     "This is {NAME}. Our engines are running again. We are under way.",
     "{NAME} to all ships. We have engines again and are moving."
+  ],
+  "mended_lines": [
+    "This is {NAME}. Our engines are running again. Thank you, tender. We are on our way.",
+    "{NAME} to the tender. She flies again, thanks to you. We are under way."
   ]
 }

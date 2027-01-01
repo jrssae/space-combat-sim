@@ -36,6 +36,18 @@ native/src/damage_store/mending.rs     mending a hull or a section from outside
   - *The bots* go on as before, but a part has one worker: while the tender mends it and 3 s after (`BotRepairAreas.leave_to_tender`) no bot is
     sent there and one already there stands back.
   - It has the bar of a ship, and each hurt part on the frame one with its name: a section from 10 km, a mount from 1.5 km.
+- **A stopped civilian** (Q724, [civilians-and-encounters.md](../world/civilians-and-encounters.md) "Stopped ships") drifts, so the autopilot has only her speed and her turning to match.
+  - *Her turning.* Up to `FAST_SPIN` (14 degrees/s, as fast as a freighter turns) it goes to the nearest place and round with her. A small ship that spins faster it takes at the nearer end of the
+    axis she spins on, round outside all she sweeps (`HullWay.along_spin`): held in 30 s at up to 47 degrees/s. From about 70 on it can fail, and says so.
+  - *Her engines.* A small craft's drive comes back when the hull is whole. The engines shot off a civilian capital come back with the section they hang on, at its pace
+    (`EngineMending`); a warship's stay lost.
+  - *Her crew aboard.* They thank the tender, lie still until it lets go, and fly on. If they get the drive going first, she lies still for the tender all the same.
+  - *Her crew lost* (raiders held her too long). She is whole, and nobody flies her: REPAIRED. The hold of X grapples her though nothing is left to weld, at the place under the tool.
+  - *The tow.* No tender can push a freighter of 10 000 t, so while it holds a mended ship its pilot flies her on her own engines, in his own directions (`TenderGrapple.lead`, applied by
+    `PatientHold`): thrust ahead pushes along the tender's nose, the stick turns both, the brake stops both. How hard each way goes is her drive's, so she goes fastest with the tender at
+    her stern, where its nose and hers point the same way.
+  - *Home.* Within `home_m` (3 km) of Babylon 5's hull and under `home_mps` (15 m/s) she has arrived: Control says so and the flight's tally counts her. Let go, a hull that fits the docking bay is
+    flown in by the station's people (`DockingWingmen`); a bigger one lies where she is.
 - **Healing's limit** ([§22.26](../capital-ships/healing.md)) does not bind it: like any repair it lifts the lowest hull the ship remembers.
 - **The bars.** Only the tender's pilot sees them: one under each damaged ship within `seen_m` (10 km), just below its outline, by the same `ShipLife` as every
   hull bar ([§15.17](fight-readouts.md)). Gray: the welder can do nothing for it. Within 1.5 km of a capital each hurt section has its own
@@ -61,6 +73,6 @@ native/src/damage_store/mending.rs     mending a hull or a section from outside
 - **The bar below the crosshair.** While the ship at hand is too near for its own bar and name to be on the window, they stand below the crosshair, in both
   views (`RepairMarks`, `HudFrame.at_hand`); its other bar is then off.
 
-**Tests.** `test_tender_grapple` (there and back, a targeted docking port, a moving hull, round a capital, a turning section, the station), `test_repair_marks_at_hand`. Rust `damage_store::tests::mending`; `test_weld_work`, `test_repair_marks`, `test_tender_welder` (in the world: pace, reach, an enemy, a
+**Tests.** `test_tender_grapple` (there and back, a targeted docking port, a moving hull, round a capital, a turning section, the station), `test_tender_rescue` (stopped civilians of every size, spins, the tow, the tender's flight), `test_repair_marks_at_hand`. Rust `damage_store::tests::mending`; `test_weld_work`, `test_repair_marks`, `test_tender_welder` (in the world: pace, reach, an enemy, a
 capital's section, a ship that waits, a nudge, the brake, who sees the bars); `test_sfx_picks.py` (the sounds). Babylon 5:
 `test_tender_station` (every mount in reach, pace, lost parts, the drum), `test_station_damage`, `test_bot_crew`, Rust `surface::tests` (the skin).

@@ -125,7 +125,7 @@ func step(delta: float) -> void:
 	if autopilot == null and not tree.paused:
 		autopilot = services.launches.step_player(delta)  # a launched fighter's engines light as it clears the arm
 	if autopilot == null and not tree.paused:
-		autopilot = services.welder.grapple.step_player(delta)  # or the tender to a hull, and rests on it
+		autopilot = services.welder.grapple.step_player(delta, pc.flight)  # or the tender to a hull, and rests on it
 	if not tree.paused:
 		hold_view.step(camera_rig, services.own_ship.flown() if services.player_alive else null, pc)
 	if autopilot != null:

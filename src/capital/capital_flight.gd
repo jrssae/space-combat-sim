@@ -155,6 +155,9 @@ func _physics_process(delta: float) -> void:
 		elif ship.needs_hulk_command():
 			var shaped: FlightCommand = ship.hulk_command(_unpack(scalars, vectors, flags, row))
 			FlightBatch.pack_command(shaped, Vector3.ZERO, ship.flight_assist(), FlightModel.Drive.FULL, scalars, vectors, flags, row)
+		elif ship.drive.towed != null:
+			FlightBatch.pack_command(ship.drive.towed, Vector3.ZERO, true, FlightModel.Drive.FULL, scalars, vectors, flags, row)
+			ship.cruise_velocity = ship.linear_velocity
 		elif ship.pilot != null and ship.in_shock:
 			ship.cruise_velocity = ship.linear_velocity  # the row as the core left it: no command, no assist
 		elif ship.pilot != null:

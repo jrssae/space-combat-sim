@@ -28,6 +28,10 @@ var full_layout: ThrusterLayout = null
 var drive_power: float = 1.0
 ## The power the last refit gave the drive: what its engines burn with at full thrust (0 cold or destroyed).
 var fitted_power: float = 1.0
+## A civilian ship's crew is lost: she drifts, her engines mended or not, but while a tender that holds her flies her by `towed`, in the
+## helm's place.
+var crew_lost: bool = false
+var towed: FlightCommand = null
 
 
 ## The engines as the flight step's nozzles, about the hardpoints' centre of mass: each engine a main, with a stand-in retro
@@ -139,14 +143,35 @@ static func main_count(layout: ThrusterLayout) -> int:
 	return layout.nozzles_in_group(ThrusterLayout.Group.R_MAIN).size() + layout.nozzles_in_group(ThrusterLayout.Group.L_MAIN).size()
 
 
+## Whether nobody is there to fly her: her crew is lost, and no tender has her in tow.
+func has_no_helm() -> bool:
+	return crew_lost and towed == null
+
+
+func set_crew_lost(on: bool, damage: CapitalDamage) -> void:
+	if crew_lost != on:
+		crew_lost = on
+		damage.drive_changed.emit()
+
+
+## The tender's `command` for her this tick, null once it lets go.
+func set_towed(command: FlightCommand, damage: CapitalDamage) -> void:
+	var before: bool = has_no_helm()
+	towed = command
+	if has_no_helm() != before:
+		damage.drive_changed.emit()
+
+
 ## The layout and flight spec for the engines `damage` leaves live: `{layout, flight_spec}`. With none left it has no thrust ahead or
-## back, and turns and nudges sideways at `THRUSTERS_ALONE` of what it did.
-func refit(hardpoints: Dictionary, damage: CapitalDamage, hulk_stages: HulkStages, spec: ShipSpec) -> Dictionary:
+## back, and turns and nudges sideways at `THRUSTERS_ALONE` of what it did. A `drifter` (a civilian the player does not
+## fly) gives nothing at all then, nor with nobody at its helm.
+func refit(hardpoints: Dictionary, damage: CapitalDamage, hulk_stages: HulkStages, spec: ShipSpec, drifter: bool = false) -> Dictionary:
 	var live: Dictionary = {"layout": full_layout, "nozzle_scale": 1.0} if is_own_drive(hardpoints, spec) \
 			else live_layout(hardpoints, damage.live_engines())
 	var fitted: ThrusterLayout = live["layout"] if (live["layout"] as ThrusterLayout).valid else full_layout
 	var base: ShipSpec = flight_spec(spec, main_count(full_layout))
-	var power: float = _power_for_drive(damage, hulk_stages)
+	var dead: bool = drifter and (damage.engine_share() <= 0.0 or has_no_helm())
+	var power: float = _power_for_drive(damage, hulk_stages) if not dead else 0.0
 	fitted_power = power
 	var per_nozzle: float = power * float(live["nozzle_scale"])
 	var scaled: ShipSpec = base.duplicate() as ShipSpec

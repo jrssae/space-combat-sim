@@ -535,7 +535,7 @@ func _on_hits_landed(summary: HitSummary) -> void:
 # An engine lost or the reactor's power changed: the flight step flies the live engines' nozzles, each at the thrust it had as
 # built, scaled by the power left (every engine's nozzles at no thrust with none left), the helm keeping its course.
 func _refit_drive() -> void:
-	var refit: Dictionary = drive.refit(_hardpoints, damage, hulk_stages, spec)
+	var refit: Dictionary = drive.refit(_hardpoints, damage, hulk_stages, spec, civilian and pilot == null)
 	layout = refit["layout"]
 	flight_spec = refit["flight_spec"]
 	var brains: CapitalBrains = CapitalBrains.of(_world_signals) if _world_signals != null else null

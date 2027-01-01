@@ -504,12 +504,13 @@ impl Brain {
             out.fire = fire;
         }
         self.ram.remember_pick(&tick, &self.ctx);
-        // With its main engines shot out a crew does nothing but stop, whatever it was about; a dock's or gate's lane still leads it.
-        let brakes = tick.is_adrift()
-            && !(self.current_kind() == i32::from(KIND_FOLLOW_PATH) && self.ctx.route.as_ref().is_some_and(|r| r.precise));
-        if brakes {
+        // A craft that cannot move asks nothing of its drive: it neither brakes nor keeps clear of whatever comes near.
+        if tick.is_adrift() {
             out.flight = FlightCmd::default();
             self.has_desired_velocity = false;
+            self.avoiding = false;
+            self.avoiding_urgent = false;
+            return out;
         }
         // `AiPilotDriver._avoid`: the brain's wish through the avoidance filter, re-sought when it changed.
         // Flying round a hull is avoiding it, whether or not the filter below changes anything more.
@@ -707,7 +708,6 @@ impl Brain {
             if let Some((v_des, urgent)) = keep_out::steer(inputs.keep_outs, inputs.origin, &ship, wish) {
                 self.avoiding = true;
                 self.avoiding_urgent |= urgent;
-                steered = Some(v_des);
                 out.flight.brake = false;
                 let horizon = if urgent { URGENT_SEEK_HORIZON_S } else { brain_maths::HORIZON_S };
                 brain_maths::apply_seek(&mut out.flight, &brain_maths::seek(p.velocity, v_des, &p.basis, cap, horizon, true));
@@ -718,10 +718,6 @@ impl Brain {
                     }
                 }
             }
-        }
-        if brakes {
-            let aside = steered.map_or(Vector3::ZERO, |v| sub(v, p.velocity));
-            out.flight = idle::brake_on_thrusters(&p, &self.ship, aside);
         }
         out
     }

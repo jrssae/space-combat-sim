@@ -700,3 +700,16 @@ fn one_part_in_sight_shows_the_whole_hull() {
     assert_eq!(seen(&[1, 9]), [1, 8, 9]);
     assert_eq!(seen(&[0, 5]), [0, 5]);
 }
+
+#[test]
+fn a_dead_drive_neither_pushes_nor_turns_whatever_is_asked() {
+    for cmd in [brake(), flight::Cmd { levels: [1.0; flight::GROUPS], strafe: Vector3::ONE, rot: Vector3::ONE, ..brake() }] {
+        for assist_on in [false, true] {
+            let mut pod_yaw = 0.0;
+            let out = flight::compute(&flight_body(), &mut pod_yaw, &flight::Cmd { brake: assist_on, ..cmd }, Vector3::new(5.0, 0.0, 20.0),
+                Vector3::new(0.3, 0.2, 0.1), Vector3::ZERO, assist_on, 1.0 / 60.0, flight::Drive::Dead);
+            assert_eq!((out.pod_force, out.rcs_force), (Vector3::ZERO, Vector3::ZERO));
+            assert_eq!((out.tau_pods, out.tau_rcs), (Vector3::ZERO, Vector3::ZERO), "it turns on as it did");
+        }
+    }
+}

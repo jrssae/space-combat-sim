@@ -29,7 +29,7 @@ static func drop_far_hulks(wrecks: Array[CapitalShip], services: GameServices) -
 		var hulk: Variant = wrecks[i]
 		if not is_instance_valid(hulk) or JumpCapability.is_destroyed(hulk as Node):
 			wrecks.remove_at(i)
-		elif TierDirector.flying_position(hulk as CapitalShip).distance_to(services.ship.global_position) > HULK_FAR_M:
+		elif TierDirector.flying_position(hulk as CapitalShip).distance_to(services.ship.global_position) > (StoppedShips.MENDED_FAR_M if StoppedShips.can_be_towed(hulk as Node) else HULK_FAR_M):
 			free_ship(hulk as CapitalShip)
 			wrecks.remove_at(i)
 
