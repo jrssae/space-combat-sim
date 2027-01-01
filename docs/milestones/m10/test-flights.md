@@ -8,18 +8,18 @@ Ten flights of about 20 minutes each settle every M10 task that waits for your O
 - **The ids in parentheses** at the end of a check are the tasks your OK closes.
 - **The console** opens with the ` key. Commands are written `like this`.
 
-| Flight | About | Minutes |
-|---|---|---|
-| [1](test-flights/flights-1-to-4.md#flight-1-menus-settings-and-the-hud-20-minutes) | Menus, settings, and the HUD | 20 |
-| [2](test-flights/flights-1-to-4.md#flight-2-the-tutorial-and-the-escort-20-minutes) | The tutorial and the escort | 20 |
-| [3](test-flights/flights-1-to-4.md#flight-3-free-flight-in-a-thunderbolt-20-minutes) | Free flight in a Thunderbolt | 20 |
-| [4](test-flights/flights-1-to-4.md#flight-4-docking-the-jumpgate-and-babylon-5-20-minutes) | Docking, the jumpgate, and Babylon 5 | 20 |
-| [5](test-flights/flights-5-to-7.md#flight-5-an-omega-and-her-wings-20-minutes) | An Omega and her wings | 20 |
-| [6](test-flights/flights-5-to-7.md#flight-6-other-big-ships-and-raids-on-them-20-minutes) | Other big ships, and raids on them | 20 |
-| [7](test-flights/flights-5-to-7.md#flight-7-fleet-battles-20-minutes) | Fleet battles | 20 |
-| [8](test-flights/flights-8-to-10.md#flight-8-minbari-shadows-drakh-and-exiles-20-minutes) | Minbari, Shadows, Drakh, and Exiles | 20 |
-| [9](test-flights/flights-8-to-10.md#flight-9-work-ships-and-the-ship-line-up-20-minutes) | Work ships and the ship line-up | 20 |
-| [10](test-flights/flights-8-to-10.md#flight-10-encounters-asteroids-and-sounds-20-minutes) | Encounters, asteroids, and sounds | 20 |
+| Flight | About | Minutes | Flown |
+|---|---|---|---|
+| [1](test-flights/flights-1-to-4.md#flight-1-menus-settings-and-the-hud-20-minutes) | Menus, settings, and the HUD | 20 | yes, its notes are in [T358](T358.md) |
+| [2](test-flights/flights-1-to-4.md#flight-2-the-tutorial-and-the-escort-20-minutes) | The tutorial and the escort | 20 | yes, its notes are in [T358](T358.md) |
+| [3](test-flights/flights-1-to-4.md#flight-3-free-flight-in-a-thunderbolt-20-minutes) | Free flight in a Thunderbolt | 20 | yes, its notes are in [T358](T358.md) |
+| [4](test-flights/flights-1-to-4.md#flight-4-docking-the-jumpgate-and-babylon-5-20-minutes) | Docking, the jumpgate, and Babylon 5 | 20 | yes, its notes are in [T358](T358.md) |
+| [5](test-flights/flights-5-to-7.md#flight-5-an-omega-and-her-wings-20-minutes) | An Omega and her wings | 20 | |
+| [6](test-flights/flights-5-to-7.md#flight-6-other-big-ships-and-raids-on-them-20-minutes) | Other big ships, and raids on them | 20 | |
+| [7](test-flights/flights-5-to-7.md#flight-7-fleet-battles-20-minutes) | Fleet battles | 20 | |
+| [8](test-flights/flights-8-to-10.md#flight-8-minbari-shadows-drakh-and-exiles-20-minutes) | Minbari, Shadows, Drakh, and Exiles | 20 | |
+| [9](test-flights/flights-8-to-10.md#flight-9-work-ships-and-the-ship-line-up-20-minutes) | Work ships and the ship line-up | 20 | |
+| [10](test-flights/flights-8-to-10.md#flight-10-encounters-asteroids-and-sounds-20-minutes) | Encounters, asteroids, and sounds | 20 | |
 
 ## Keys
 
