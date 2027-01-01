@@ -295,9 +295,8 @@ func step_player(delta: float) -> FlightCommand:
 				return null
 			return FlightCommand.new() if VortexTransits.carries(services.world, ship) else _run_in()
 		Stage.HOLD:
-			var waits: bool = _leave != null and not _leave.pending().is_empty() and point.is_active() and stage_s < HOLD_MOST_S
-			waits = waits or (call.is_pending() or RackJump.of(ship).is_pending()) and stage_s < HOLD_MOST_S
-			if not waits and stage_s >= GateJump.RING_HOLD_S:
+			var waits: bool = _leave != null and not _leave.pending().is_empty() and point.is_active() or call.is_pending() or RackJump.of(ship).is_pending()
+			if stage_s >= GateJump.RING_HOLD_S and (not waits or stage_s >= HOLD_MOST_S):
 				_go_away(false)
 		Stage.AWAY:
 			if stage_s >= GateJump.AWAY_S:
@@ -441,6 +440,8 @@ func _go_away(near_too: bool) -> void:
 		wing.take_rest(_leave.crew(), ship, point, near_too)
 	RackJump.of(ship).settle(near_too)
 	call.settle(near_too)
+	if point.is_active():
+		point.sound_shut()
 	services.gates.cover = 1.0
 	_enter(Stage.AWAY)
 

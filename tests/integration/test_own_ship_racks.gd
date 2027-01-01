@@ -137,3 +137,34 @@ func test_they_attack_what_the_pilot_selects() -> void:
 	assert_eq(str(_state()["target"]), "Target", "followed live")
 	for hull: CapitalShip in racks.craft_out():
 		assert_eq(int(CapitalBrains.of(main.world).brain_state(hull).get("target", 0)), enemy.get_instance_id())
+
+
+func test_each_wing_called_home_is_counted_by_itself() -> void:
+	if racks == null:
+		return
+	for wing: int in [1, 2, 5]:
+		assert_true(main.own_ship.order_wings(cap, Order.DEFEND, wing), main.own_ship.notice_text())
+	await _fly(60.0, func() -> bool: return racks.sent == 15 and _all_out())
+	assert_true(main.own_ship.order_wings(cap, Order.RECALL, 2))
+	assert_true(main.own_ship.order_wings(cap, Order.RECALL, 5))
+	assert_eq(_recalled(), ["", "", "RECALLED 0 OF 5", "", "", "RECALLED 0 OF 5", "", ""])
+	racks.wings.ships(racks.wings.list[5])[0].damageable.kill()
+	assert_eq(_recalled()[5], "RECALLED 0 OF 4", "one lost on the way is not waited for")
+	var read: Dictionary[String, bool] = {}
+	await _fly(200.0, func() -> bool:
+		read[_recalled()[2]] = true
+		return int(_state(2)["out"]) + int(_state(5)["out"]) == 0)
+	assert_eq(read.keys().size(), 6, "one after the other: %s" % [read.keys()])
+	assert_eq(_recalled().slice(0, 2), ["", ""], "none of them counts for another wing")
+	assert_eq(CapitalStatus.wing_rows([_state(2)])[0]["state"], "RECALLED 5 OF 5", "to the end")
+	await _fly(RecallCount.SHOWN_S + 1.0, func() -> bool: return false)
+	assert_eq(_recalled(), ["", "", "", "", "", "", "", ""])
+	assert_eq(CapitalStatus.wing_rows([_state(2)])[0]["state"], "ABOARD")
+	assert_true(main.own_ship.order_wings(cap, Order.RECALL, 1))
+	assert_eq(_recalled()[1], "RECALLED 0 OF 5")
+	assert_true(main.own_ship.order_wings(cap, Order.FORM_UP, 1))
+	assert_eq(_recalled()[1], "", "another order ends the count")
+
+
+func _recalled() -> Array:
+	return WingPage.states(cap).map(WingPage.recalled_text)

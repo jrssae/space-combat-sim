@@ -5,7 +5,7 @@ accept. The lists below are generated from the doc comments of `src/mission/miss
 `MissionKit`: do not edit between the markers; run `scripts/gen_mission_api.sh` after changing any of them, and
 `test_mission_api_doc.gd` fails while the page is stale. A method is a verb when `MissionApiDoc.GROUPS` names it; the runner's own methods (`begin`, `tick`, `skip`, `goto`...)
 are listed in `MissionApiDoc.RUNNER_ONLY` and left out, and the test refuses a public method in neither list. `await` marks a
-verb that takes sim time. `m.needs_station = false` lets Babylon 5 fall without losing the mission. Scenario keys:
+verb that takes sim time. Babylon 5 destroyed loses every mission. Scenario keys:
 `scenario-schema.md`.
 
 <!-- generated:api -->

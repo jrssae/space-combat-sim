@@ -89,7 +89,8 @@ func test_the_spots_are_clear_of_the_lanes_and_the_oversize_start() -> void:
 				var stand: Vector3 = plan.mouth - inward * float(wait["out_m"]) \
 						+ side * s * (float(wait["side_m"]) + float(wait["spacing_m"]) * k) + below * float(wait["below_m"])
 				assert_gt(spot.distance_to(stand), need, "%s clear of wing stand-off %d" % [spot, k])
-			var entry: Vector3 = far - inward * (float(wingman["entry_out_m"]) + float(wingman["queue_spacing_m"]) * k) \
-					+ below * float(priority["wait_off_m"])
-			assert_gt(spot.distance_to(entry), need, "%s clear of fighter entry point %d" % [spot, k])
+		var holds: Array[Vector3] = DockingLane.hold_directions(float(wingman["hold_radius_m"]), float(wingman["hold_spacing_m"]))
+		for k: int in holds.size():
+			var entry: Vector3 = far + (-inward * holds[k].x + below * holds[k].y + (-inward).cross(below) * holds[k].z) * float(wingman["hold_radius_m"])
+			assert_gt(spot.distance_to(entry), need, "%s clear of fighter holding place %d" % [spot, k])
 	assert_gt(area.spots[0].distance_to(area.spots[1]), 2.0 * area.room_m, "two liners never share room")

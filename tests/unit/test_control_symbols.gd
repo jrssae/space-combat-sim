@@ -115,7 +115,9 @@ func test_a_check_shows_its_buttons_together_or_as_a_choice() -> void:
 func test_what_goes_with_a_held_button_is_joined_to_it() -> void:
 	var look: Dictionary = {"actions": [&"camera_look"], "press": &"hold", "held": true, "pad": "R STICK", "keys": "MOUSE"}
 	assert_eq(_check(look, PAD), "HOLD [pad:l3] + [pad:rs]")
-	assert_eq(_check(look, KEYS), "HOLD [key:ALT] / [mouse:3] + [mouse:move]")
+	# A Mac's Alt key is its Option key, and the engine names it so there.
+	var alt: String = OS.get_keycode_string(KEY_ALT).to_upper()
+	assert_eq(_check(look, KEYS), "HOLD [key:%s] / [mouse:3] + [mouse:move]" % alt)
 
 
 func test_every_check_of_the_tutorial_has_symbols_it_knows() -> void:

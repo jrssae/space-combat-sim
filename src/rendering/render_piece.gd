@@ -231,6 +231,17 @@ func hide_when_far() -> void:
 			(child as Node3D).visibility_parent = (child as Node3D).get_path_to(far_nodes[0])
 
 
+## Has the piece drawn by its own mesh or sections at any distance from now on, its far levels and shadow gone: a hull that comes apart.
+func drop_far() -> void:
+	set_hull_shadows(HullShadows.NONE)
+	for child: Node in get_children():
+		if is_far_level(child):
+			FarSwaps.drop(child.get_instance_id())  # else the next change of lens would show it again
+			(child as Node3D).visible = false
+		elif child is Node3D and not far_nodes.is_empty():
+			(child as Node3D).visibility_parent = NodePath()
+
+
 ## Draws the damage wireframe from the meshes of `mesh_entry`, files under `dir`, whatever the piece is drawn with: a ship some of
 ## which flies by itself shows what it still has, what it lost in its place.
 func wire_from(dir: String, mesh_entry: Dictionary) -> void:

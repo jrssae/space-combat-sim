@@ -167,7 +167,8 @@ func state(w: RackWing) -> Dictionary:
 	var now: Dictionary = {"callsign": callsign(w), "order": CarrierWing.WORDS[w.order] if hulls.size() + w.waiting > 0 else &"",
 			"target": marker.display_name if marker != null else "", "waiting": false, "left": hang + hulls.size(), "aboard": hang - w.waiting,
 			"launching": w.waiting + leaving, "out": hulls.size() - leaving, "lost": w.lost, "resting": 0,
-			"ready": clampi(_racks.room(), 0, hang - w.waiting), "index": w.index, "full": w.racks.size()}
+			"ready": clampi(_racks.room(), 0, hang - w.waiting), "index": w.index, "full": w.racks.size(),
+			"recalled": w.recall.reading(hulls.size() if w.order == Order.RECALL else 0)}
 	if w.order == Order.FORM_UP:
 		now["formed"] = _racks.formed(hulls)
 	return now

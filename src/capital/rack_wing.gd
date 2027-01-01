@@ -7,13 +7,19 @@ const Order = CarrierWing.Order
 var index: int = 0
 ## Its racks, from port to starboard.
 var racks := PackedInt32Array()
-var order: Order = Order.AT_WILL
+var order: Order = Order.AT_WILL:
+	set(wanted):
+		order = wanted
+		if wanted != Order.RECALL:
+			recall.call_off()
 ## What it was told before its ship called a jump, should that stay.
 var order_before: Order = Order.AT_WILL
 ## The `Targetable` id it was sent at where nothing else names one, and the one it goes for now; 0 for none.
 var sent_at: int = 0
 var target_id: int = 0
 var waiting: int = 0
+## How many are home since it was recalled.
+var recall: RecallCount = RecallCount.new()
 var lost: int = 0
 
 

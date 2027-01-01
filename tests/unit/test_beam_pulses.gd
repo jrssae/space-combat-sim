@@ -53,10 +53,9 @@ func test_a_pod_fires_the_raiders_kind_of_beam_as_strong_as_the_bolts_before_it(
 	for what: StringName in [&"beam_kind", &"bolt_color", &"beam_core_color", &"beam_flash_color", &"beam_pulse_m", &"beam_pulse_mps"]:
 		assert_eq(pod.get(what), raider.get(what), what)
 	assert_gt(pod.beam_width_m, raider.beam_width_m, "two barrels of a bigger gun")
-	var bolts := load("res://assets/weapons/drakh_pulse.tres") as WeaponSpec
-	assert_eq([pod.role, pod.beam_range_m, pod.turret_traverse_deg_s], [bolts.role, bolts.turret_range_m, bolts.turret_traverse_deg_s])
+	assert_eq([pod.role, pod.beam_range_m, pod.turret_traverse_deg_s], [&"dual", 4000.0, 25.0], "as the bolts")
 	var per_s: float = pod.beam_dps * pod.beam_on_s / (pod.shot_interval_s + pod.beam_charge_s)
-	assert_almost_eq(per_s, bolts.damage * bolts.barrels / bolts.shot_interval_s, 0.1, "hull points a second")
+	assert_almost_eq(per_s, 4.0 * 2.0 / 0.9, 0.1, "the bolts' hull points a second")
 
 
 func test_two_to_four_pulses_are_under_way_at_any_range_it_fires_at() -> void:

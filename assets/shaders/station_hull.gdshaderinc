@@ -41,8 +41,12 @@ uniform vec4 flood_pos[MAX_FLOODS];
 uniform vec4 flood_dir[MAX_FLOODS];
 uniform vec4 flood_col[MAX_FLOODS];
 
+#ifdef STATION_BREAKS
+#include "res://assets/shaders/station_break.gdshaderinc"
+#else
 // Where this mesh's origin lies in its piece (a section's origin), so the tiles run on unbroken across the section joints.
 instance uniform vec3 piece_offset = vec3(0.0);
+#endif
 // A tint for one mesh drawn with its section's material (the docking bay's inner doors, as dark as the tunnel's walls).
 instance uniform vec3 albedo_tint = vec3(1.0);
 
@@ -120,6 +124,14 @@ vec3 planar_detail(sampler2D colour_map, sampler2D normal_map_, float tile_m, ui
 
 void fragment() {
 	vec3 p = v_pos;
+#ifdef STATION_BREAKS
+	// First: a scrap is drawn from its whole section, most of which is not its own and must cost next to nothing.
+	float rim = break_rim(p);
+	float frame = rim < 0.0 ? -1.0 : break_frame(p, v_nrm);
+	if (frame < 0.0) {
+		discard;
+	}
+#endif
 	vec3 dpx = dFdx(p);
 	vec3 dpy = dFdy(p);
 	vec3 w = pow(abs(normalize(v_nrm)), vec3(triplanar_sharpness));
@@ -198,5 +210,8 @@ void fragment() {
 			discard;
 		}
 	}
+#endif
+#ifdef STATION_BREAKS
+	break_dress(p, rim, frame, FRONT_FACING, ALBEDO, ROUGHNESS, METALLIC, CLEARCOAT, SPECULAR, EMISSION);
 #endif
 }

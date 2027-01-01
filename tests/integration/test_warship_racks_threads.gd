@@ -70,7 +70,7 @@ func _battle(threads: int) -> Dictionary:
 			racks.auto = false
 			racks.recall()
 		brains.append(int(sim.core.capital_digest()))
-		var text: String = "%s %s" % [cap.global_position, racks.describe()]
+		var text: String = "%s %s" % [cap.global_position, RackConsole.describe(racks)]
 		for hull: CapitalShip in racks.craft_out():
 			text += "%s %s" % [hull.global_transform, hull.damageable.hull.hp]
 		for c: Combatant in ships:
@@ -78,6 +78,6 @@ func _battle(threads: int) -> Dictionary:
 				text += str(c.ship.global_position)
 		places.append(text.hash())
 	var out: Dictionary = {"brains": brains, "places": places, "sent": racks.sent, "home": racks.recoveries}
-	gut.p("%d threads: %s" % [threads, racks.describe()])
+	gut.p("%d threads: %s" % [threads, RackConsole.describe(racks)])
 	await SeededBattle.finish(fight)
 	return out

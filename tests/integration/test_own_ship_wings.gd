@@ -134,13 +134,23 @@ func test_the_wing_keys_order_all_that_are_out_and_only_those() -> void:
 	for unused: StringName in [InputAdapter.WING_FORM_HOLD, InputAdapter.WING_HOLD]:
 		await _press(unused)
 	assert_eq(_orders(), [&"attack", &""], "7 and 8 do nothing here")
-	await _fly(40.0, func() -> bool: return int(wings.state(0)["out"]) >= 2)
+	await _fly(40.0, func() -> bool: return int(wings.state(0)["out"]) >= 4)
 	await _press(InputAdapter.WING_DOCK)
 	assert_eq(_orders()[0], &"recall", "6 calls them home")
-	assert_eq(_rows()["DELTA 12"], "RECALLED")
+	var called: int = cap.hangar.out_count()
+	assert_eq(_rows()["DELTA 12"], "RECALLED 0 OF %d" % called)
+	(wings.list[0].crew.values()[0]["combatant"] as Combatant).damageable.kill()
+	await _ticks(20)
+	assert_eq(_rows()["DELTA 11"], "RECALLED 0 OF %d" % (called - 1), "one lost on the way is not waited for")
+	await _fly(120.0, func() -> bool: return cap.hangar.recoveries > 0)
+	await _ticks(20)
+	assert_eq(_rows()["DELTA 11"], "RECALLED %d OF %d" % [called - 1 - cap.hangar.out_count(), called - 1], "it counts up as they dock")
 	await _fly(120.0, func() -> bool: return cap.hangar.out_count() == 0)
 	await _ticks(20)
-	assert_eq(_rows()["DELTA 12"], "ABOARD")
+	assert_eq(_rows()["DELTA 11"], "RECALLED %d OF %d" % [called - 1, called - 1])
+	await _fly(RecallCount.SHOWN_S + 2.0, func() -> bool: return false)
+	await _ticks(20)
+	assert_eq(_rows()["DELTA 11"], "ABOARD")
 
 
 func test_an_attack_goes_for_the_selected_hostile_and_one_wing_needs_no_ring() -> void:

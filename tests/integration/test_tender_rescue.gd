@@ -281,6 +281,54 @@ func test_a_liner_gets_her_engines_back_by_the_welder() -> void:
 	assert_gt((_velocity(body) - DRIFT).dot(main.ship.global_basis.y), 0.5, "but in tow she goes where she is told")
 
 
+# From 60 m off her hull on any side there is a way to take hold, beside a turning drum and off an edge too.
+func test_there_is_a_way_from_every_side(type: StringName = use_parameters([&"ea_asimov", &"saturn_8_transport"])) -> void:
+	var body: RigidBody3D = await _stopped(type, false, main.ship.global_position + Vector3(0.0, 6000.0, -9000.0))
+	var parts: CraftParts = _parts(body) if body is Ship else null
+	var tool: Vector3 = WeldWork.tool_of(TENDER)
+	for i: int in 27:
+		if i == 13:
+			continue
+		var out := Vector3(i % 3 - 1, i / 3 % 3 - 1, i / 9 - 1).normalized()
+		var far: Vector3 = body.global_position + body.global_basis * out * 2000.0
+		var on: WeldWork = WeldWork.nearest_on(body, far)
+		var skin: Vector3 = on.piece.global_transform * on.point
+		var away: Vector3 = (far - skin).normalized()
+		var from := Transform3D(Basis.looking_at(-away, Vector3.UP if absf(away.y) < 0.9 else Vector3.RIGHT), skin + away * 60.0)
+		assert_not_null(HullWay.find(body, WeldWork.nearest_on(body, from * tool), parts, from, tool, TenderGrapple.GAP_M), "%s from %s" % [type, out])
+
+
+# Raiders shoot her reactor away while the tender has her: she explodes, and the tender is beside it.
+func test_a_ship_whose_reactor_goes_explodes_in_the_tenders_grip(towed: bool = use_parameters([false, true])) -> void:
+	var body: RigidBody3D = await _stopped(&"ea_asimov", towed, main.ship.global_position + Vector3(0.0, 6000.0, -9000.0))
+	var cap := body as CapitalShip
+	if towed:
+		for section: String in cap.damage.sections:
+			EngineMending.mend(cap, section, 1.1)
+		rule.check(0.5)
+	await _come_up(body, Vector3.UP, 40.0)
+	await _take_hold(200.0)
+	assert_eq(grapple.is_towing(), towed)
+	var deaths: Array[Node] = []
+	main.director.capital_destroyed.connect(func(lost: CapitalBody, _info: HitInfo) -> void: deaths.append(lost))
+	var tender: HullHealth = main.services.combatant.damageable.hull
+	var before: float = tender.hp
+	DebugConsole.flags.invulnerable = false
+	for section: CapitalSection in cap.damage.sections.values():
+		if section.kind == CapitalSection.REACTOR:
+			var info := HitInfo.new(cap.get_instance_id(), 0, &"raiders", section.max_hp, cap.global_transform * section.box.get_center())
+			info.set_meta(CapitalShip.SECTION_META, section.name)
+			info.set_meta(CapitalShip.REST_POINT_META, section.box.get_center())
+			cap.damageable.apply_hit(info)
+	assert_eq(deaths, [cap] as Array[Node], "never a wreck lying there")
+	for i: int in 600:
+		await _ticks(1)
+		if tender.hp < before:
+			break
+	assert_lt(tender.hp, before, "the blast takes the tender like anything near")
+	assert_eq(grapple.state, TenderGrapple.State.NONE, "and it has let go")
+
+
 func test_a_warships_engines_stay_shot_off() -> void:
 	var cap: CapitalShip = CapitalShip.create(&"ea_nova", &"earth_alliance", "NOVA", Vector3.ZERO)
 	main.world.spawn(cap, main.world.to_universe(main.ship.global_position + Vector3(0.0, 6000.0, 0.0)))

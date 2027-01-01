@@ -10,6 +10,8 @@ extends RefCounted
 
 ## A ship this near a turning point flies on to the one after it, metres.
 const ARRIVE_M: float = 20.0
+## A ship slower than this has no course worth keeping on its way out, m/s.
+const OUTWARD_MPS: float = 20.0
 const EPS: float = 0.001
 
 var boxes: Array[AABB] = []
@@ -107,12 +109,48 @@ func inside(point: Vector3) -> int:
 	return -1
 
 
+## Where a ship at `from`, between the parts of a box's solid (the drum's arms), flies straight on to be clear of every box: along
+## `velocity` if that leads outward, as a fighter just let go does, else away from the box's long axis, past any other box beside it.
+func way_clear(from: Vector3, velocity: Vector3) -> Vector3:
+	var held: int = inside(from)
+	if held < 0:
+		return from
+	var out: Vector3 = from - boxes[held].get_center()
+	out.z = 0.0
+	out = out.normalized() if out.length() > 1.0 else Vector3.DOWN
+	var ways: Array[Vector3] = []
+	if velocity.length() > OUTWARD_MPS and velocity.normalized().dot(out) > 0.5:
+		ways.append(velocity.normalized())
+	for turn_deg: float in [0.0, 20.0, -20.0, 40.0, -40.0, 60.0, -60.0, 80.0, -80.0]:
+		ways.append(out.rotated(Vector3.BACK, deg_to_rad(turn_deg)))
+	for way_out: Vector3 in ways:
+		var to: Vector3 = _leaves_at(from, way_out)
+		if not _meets_another(from, to):
+			return to
+	return _leaves_at(from, out)
+
+
 ## Whether the straight line from `a` to `b` meets a grown box.
 func blocked(a: Vector3, b: Vector3) -> bool:
 	for box: AABB in _grown:
 		if _segment_meets(a, b, box):
 			return true
 	return false
+
+
+# The first place along `way_out` that is clear of every box by the turning points' distance.
+func _leaves_at(from: Vector3, way_out: Vector3) -> Vector3:
+	var at: Vector3 = from
+	for _step: int in 200:
+		at += way_out * via_m
+		if inside(at) < 0:
+			break
+	return at
+
+
+# Whether the line from `a` to `b` meets a grown box that `a` does not lie in.
+func _meets_another(a: Vector3, b: Vector3) -> bool:
+	return _grown.any(func(box: AABB) -> bool: return not box.has_point(a) and _segment_meets(a, b, box))
 
 
 # The corners of the boxes grown by `via_m` that lie in the open.

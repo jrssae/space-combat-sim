@@ -10,6 +10,9 @@ extends GutTest
 const ROOTS: PackedStringArray = ["res://data", "res://tests/fixtures/missions"]
 ## The mission lint's fixtures, which break the rule on purpose (`test_mission_lint.gd`).
 const BROKEN_DIR: String = "broken"
+## The end of Babylon 5 is the "long explosion" the maintainer asked for (Q719): its views may run on, the longest as long as this, s.
+const STATION_DEATH: String = "res://data/station/death.json"
+const STATION_DEATH_MAX_S: float = 17.0
 
 
 func test_every_shot_in_the_data_keeps_each_angle_under_three_seconds() -> void:
@@ -25,7 +28,7 @@ func test_every_shot_in_the_data_keeps_each_angle_under_three_seconds() -> void:
 				longest = maxf(longest, length)
 				assert_gte(length, CinematicShot.MIN_TAKE_S, "%s: an angle lasts only %.2f s" % [found["where"], length])
 				if bool(found["feature"]):
-					assert_lte(length, CinematicShot.MAX_FEATURE_S, "%s (feature): an angle lasts %.1f s" % [found["where"], length])
+					assert_lte(length, STATION_DEATH_MAX_S if path == STATION_DEATH else CinematicShot.MAX_FEATURE_S, "%s (feature): an angle lasts %.1f s" % [found["where"], length])
 				else:
 					assert_lt(length, CinematicShot.MAX_TAKE_S, "%s: an angle lasts %.1f s (flag it a feature if it earns it)" % [
 							found["where"], length])

@@ -277,6 +277,9 @@ func recall_all() -> int:
 		wings.give(-1, CarrierWing.Order.RECALL)
 		call_off(-1)  # and the shuttles not out yet
 	else:
+		for w: CarrierWing in wings.list:
+			if not w.crew.is_empty():
+				w.recall.start(wings.returning_of(w))
 		recalling = true
 	var n: int = 0
 	for entry: Dictionary in _out.values():
@@ -287,9 +290,12 @@ func recall_all() -> int:
 
 ## The player's recall (M10-T77, Q101): `recall_all`, and none of its own launches until a new threat comes within reach.
 func recall_and_hold() -> int:
+	for w: CarrierWing in wings.list:
+		call_off(w.index)  # those still waiting to launch stay aboard
+	var called: int = recall_all()
 	launch_held = true
 	_held_floor = Vector2i(threat_fighters, threat_warships)
-	return recall_all()
+	return called
 
 
 ## Craft out that a bay can still take home.
@@ -503,6 +509,8 @@ func _ask_launch(types: Array[StringName], label: String, wing: int = -1) -> int
 		entries.append({"type": type, "bay": best, "label": String(type), "wing": wing})
 	if not entries.is_empty():
 		rules.ask_launches(entries, label)
+		if wing >= 0 and wings.list[wing].crew.is_empty():
+			wings.list[wing].recall.call_off()  # all home and out again
 	return entries.size()
 
 

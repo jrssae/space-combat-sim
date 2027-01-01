@@ -10,8 +10,8 @@ words (partly generated). This page does not repeat them.
 The rest of §18 and §21 is on topic pages, headings unchanged:
 
 - [M5's decisions and layout](missions/m5-decisions.md): §18, §18.1, §18.2, §18.9.
-- [The front end, menus, debrief and sound](missions/front-end.md): §18.3, §18.4, §18.6, §18.7, §18.27, §18.28, §18.31, §18.32,
-  §18.34.
+- [The front end, menus, and debrief](missions/front-end.md): §18.3, §18.4, §18.6, §18.7, §18.27, §18.28, §18.31, §18.34.
+- [The sound](missions/sound.md): §18.32.
 - [The M8 tutorial slice](missions/m8-tutorial-slice.md): §21, §21.4.
 - [Civilians, encounters and asteroids](world/civilians-and-encounters.md): §18.11 to §18.14, §18.16.
 - [Turrets, the target menu and the radial menus](combat/turrets-and-target-menu.md): §18.10, §18.19 to §18.22.
@@ -90,7 +90,7 @@ stage finds ships through a name map `ShipPool.acquired` keeps current, never a 
   `MissionWaits._spinning` counts waits that return in one skip; past `SKIP_SPIN_LIMIT` (1 000) it reports the step and waits a
   tick at a time.
 - **Result.** `_check_result` ends the mission as lost on a failed primary, as won when every primary is done; the runner
-  adds `player destroyed` and `station destroyed` (unless `needs_station` is false). `end` builds `result`, stops the
+  adds `player destroyed` and `station destroyed` (whatever else the script says, even after a win not yet shown; `StationLoss`). `end` builds `result`, stops the
   sequencer, triggers and checks, cuts the comms, says the closing line for the result and emits `ended`. After it a step that
   waits never resumes and world changes are ignored (each helper checks `has_ended`).
 - **Journal.** `MissionApi.journal` lists every world change in order; `mission journal` prints the tail. Tests compare a

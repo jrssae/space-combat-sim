@@ -10,7 +10,7 @@ static func run(racks: WarshipRacks, action: StringName, what: String, how: Stri
 	var label: String = (racks.get_parent() as CapitalShip).targetable.display_name
 	match action:
 		&"info":
-			return ConsoleResult.line("%s: %s" % [label, racks.describe()])
+			return ConsoleResult.line("%s: %s" % [label, describe(racks)])
 		&"stock":
 			racks.restock()
 			return ConsoleResult.line("%s: %d hang on its racks" % [label, racks.aboard()])

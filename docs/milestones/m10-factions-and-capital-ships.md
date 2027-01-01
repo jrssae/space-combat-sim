@@ -1,7 +1,7 @@
 # Milestone 10: Factions and capital ships
 
 **Status:** in progress, frozen (Q695); started 2026-11-20.
-Branch `m10`. Check M7 and M8 as built.
+Branch `m10`.
 
 Read first: the end of the [hull-task checklist](m10/hull-task-checklist.md).
 
@@ -36,11 +36,11 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 
 ## Working rules for M10
 
-- **Tracks** (the table's column): inside a track the order holds; T47 and T48 come last.
+- **Tracks**: inside a track the order holds; T47 and T48 come last.
 - **Before a hull starts:** T62 (the section measure) for every hull; T61 (the catalogue), T05 (the framework) and T07
   (capitals in the game) for the capitals and big civilians, with T06 for the organic ones; T61 and T03 for the fighters.
 - **Building a fighter: read `docs/howto-faction-fighter.md` first** (T91): the maintainer confirms its section 0 before the build and the
-  result at the end; only then does its row become `done`.
+  result at the end.
 - **Design calls** (weapons, balance, the ancients) are the maintainer's.
 - **Tests.** Each task runs the Python and GUT files it touched and its new tests; every push passes the local gate
   first (`docs/agent-workflow.md`, "Before a push (local CI)"), and the full suite runs again in T48.
@@ -381,6 +381,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T357](m10/T357.md) | A | Hyperion shots | T353 | Opus | in progress |
 | [T358](m10/T358.md) | A | Test flight fixes | T48 | Opus | in progress |
 | [T359](m10/T359.md) | A | Button symbols | T358 | Opus | in progress |
+| [T360](m10/T360.md) | A | Babylon 5 comes apart | - | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |

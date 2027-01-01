@@ -93,3 +93,9 @@
 9. Pause, change to an Omega, and jump through the gate again while freighters use it. Ships go one group at a time in the order they asked, the way is free once you are cleared, and nobody rams
    you. (T217)
 10. Test scenarios, Babylon 5 in season 1: the station has twin guns and interceptors only, all of their usual size, where today's guns stand. (T346)
+11. Try again: in a Thunderbolt launch part of the wing, change to another wing's livery and back to Alpha's, and meet a raider. On FORM ON ME your wingmen shoot as soon as it is
+   in their range, also before they are back beside you, and do not leave you to chase it. (T358)
+12. In free flight call Babylon 5, launch all wings, and recall them all a minute later. Everyone docks one behind the other, in about four minutes; top left each
+    wing counts up, "RECALLED 3 OF 11", as it does in a carrier of your own for its wings; each of your wingmen leaves the list with
+    "DOCKED", and none reads down. Ask for the sitrep while they come in: it counts each wing's fighters out, docking, and ready. A few seconds after the first have docked, launch some of
+    your wing again: they form up on you. (T358)

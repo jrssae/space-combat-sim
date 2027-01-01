@@ -51,7 +51,7 @@
      "mine": "", "battle_mine": "", "marking": ""},
     {"id": "drakh", "name": "Drakh",
      "style": "drakh", "fighters": [],
-     "weapons": ["drakh_pulse", "drakh_beam", "drakh_pod_beam", "drakh_light", "drakh_raider_beam"],
+     "weapons": ["drakh_beam", "drakh_pod_beam", "drakh_light", "drakh_raider_beam"],
      "mine": "", "battle_mine": "", "marking": "", "hunts": true},
     {"id": "exiles", "name": "Exiles",
      "style": "exile", "fighters": [],

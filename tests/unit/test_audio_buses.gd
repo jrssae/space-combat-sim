@@ -4,6 +4,7 @@ extends GutTest
 
 func test_the_four_buses_and_their_settings() -> void:
 	assert_eq(AudioBuses.NAMES, [&"Master", &"SFX", &"UI", &"Comms"] as Array[StringName])
+	assert_false(AudioBuses.SETTINGS.has(AudioBuses.WORLD), "the World's bus follows the SFX setting")
 	assert_eq(AudioBuses.setting_of(&"Master"), &"master_volume")
 	assert_eq(AudioBuses.setting_of(&"SFX"), &"sfx_volume")
 	assert_eq(AudioBuses.setting_of(&"UI"), &"ui_volume")

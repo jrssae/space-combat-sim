@@ -4,6 +4,8 @@ extends Control
 ## offers what comes next (`DebriefModel.options`): the mission list, the same scenario and seed again, the main menu, or a lost
 ## mission's checkpoint. `Game.show_debrief` puts it up after a mission; it is pad-first like every menu.
 ##
+## When Babylon 5 was destroyed, in a mission or in free flight, the sky stays black and the page tells of that alone.
+##
 ## B does nothing here: the debrief is not something to skip by accident.
 
 const GameScript := preload("res://src/autoload/game.gd")
@@ -22,6 +24,8 @@ var _age_s: float = 0.0
 
 @onready var _frame: MenuFrame = %Frame
 @onready var _camera: Camera3D = %Camera
+@onready var _sky: Node3D = $Sky
+@onready var _dark: ColorRect = %Dark
 @onready var _audio: AudioDirector = %Audio
 
 
@@ -39,6 +43,9 @@ func _ready() -> void:
 		if game != null:
 			game.show_front_end()
 		return
+	if model.station_lost:
+		_sky.visible = false
+		_dark.visible = true
 	_frame.set_root(_page())
 
 

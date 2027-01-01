@@ -10,7 +10,7 @@ extends RefCounted
 ## (`off_hull.rs`); their captains keep out of its sweep. Only a ship on its rack, dropping or being drawn in may touch it.
 
 signal released(hull: CapitalShip)
-signal docked(hull: CapitalShip)
+signal docked(hull: CapitalShip, wing: int)
 
 ## AWAY: in a funnel, or gone through it.
 enum Stage { LEAVING, OUT, HOMING, DRAWN_IN, FORMING, AWAY }
@@ -275,7 +275,7 @@ func _on_event(key: int, event: int) -> void:
 			_keep_off(hull, false)
 			cradles.set_state(int(entry["rack"]), CarrierCradles.State.DOCKED)
 			hull.remove_collision_exception_with(_carrier)
-			docked.emit(hull)
+			docked.emit(hull, int(entry["wing"]))
 
 
 func _free(entry: Dictionary) -> void:

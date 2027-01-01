@@ -21,6 +21,6 @@ whose `faction` is the row's (`docs/catalogue/ships.md` has their roles and size
 | `isa` | Interstellar Alliance | isa | - | `isa_whitestar`, `isa_victory` | 7 | - | raiders, shadows, drakh | - |
 | `shadows` | Shadows | shadow | `shadow_fighter` | `shadow_battlecrab`, `shadow_battlecrab_1500`, `shadow_battlecrab_2000`, `shadow_scout` | 3 | - | earth_alliance, renegades, raiders, narn, centauri, minbari, drazi, brakiri, vree, isa, vorlons, exiles, neutral | drakh |
 | `vorlons` | Vorlons | vorlon | `vorlon_fighter` | `vorlon_destroyer`, `vorlon_heavy_cruiser` | 3 | - | raiders, shadows, drakh | - |
-| `drakh` | Drakh | drakh | - | `drakh_raider`, `drakh_carrier` | 5 | - | earth_alliance, renegades, raiders, narn, centauri, minbari, drazi, brakiri, vree, isa, vorlons, exiles, neutral | shadows |
+| `drakh` | Drakh | drakh | - | `drakh_raider`, `drakh_carrier` | 4 | - | earth_alliance, renegades, raiders, narn, centauri, minbari, drazi, brakiri, vree, isa, vorlons, exiles, neutral | shadows |
 | `exiles` | Exiles | exile | - | `varn_exile`, `varn_exile_corner`, `varn_exile_bridge` | 2 | - | raiders, shadows, drakh | - |
 | `neutral` | Neutral | - | - | - | 0 | - | shadows, drakh | - |

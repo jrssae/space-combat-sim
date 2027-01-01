@@ -213,6 +213,23 @@ class CapitalFrameworkTests(unittest.TestCase):
                                           "exhaust": [0.0, 0.0, 1.0], "radius_m": 0.9}])
         self.assertEqual(lists["weapons"][0]["more_tips"], [[3.0, 4.0, -50.0], [-3.0, 4.0, -50.0]])
 
+    def test_braking_engines_are_listed_in_the_body_frame_only_where_a_hull_has_them(self) -> None:
+        spec = small_spec()
+        offset = np.array([0.0, 1.0, 30.0])
+        self.assertNotIn("retros", cap.hardpoint_lists(cap.all_modules(spec), offset), "a hull without retros writes what it always did")
+        body = spec.modules[0]
+        mouth = {"share": 0.5, "radius_m": cp.slot_radius(4.0, 20.0), "throat": cp.throat(4.0, 20.0, 0.9, 6.0, slot=True)}
+        retro = cp.Hardpoint("retro_r", cp.RETRO, (4.0, -2.0, 0.0), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0), mouth)
+        lists = cap.hardpoint_lists((dataclasses.replace(body, hardpoints=(*body.hardpoints, retro)), *spec.modules[1:]), offset)
+        self.assertEqual(lists["retros"], [{"name": "retro_r", "section": body.section, "position": [4.0, -3.0, -30.0], "thrust": [0.0, 0.0, 1.0],
+                                            "exhaust": [0.0, 0.0, -1.0], "share": 0.5, "radius_m": 9.87,
+                                            "throat": {"half_m": [4.0, 20.0], "floor": 0.9, "depth_m": 6.0, "slot": True}}])
+        self.assertEqual([e["name"] for e in lists["engines"]], ["engine_r"], "they are no main engines")
+
+    def test_a_slots_radius_is_the_round_mouths_as_large(self) -> None:
+        self.assertEqual(cp.slot_radius(5.0, 5.0), 5.0)
+        self.assertAlmostEqual(np.pi * cp.slot_radius(4.0, 20.0) ** 2, np.pi * 16.0 + 8.0 * 32.0, delta=0.5)
+
     def test_the_sample_spacing_follows_the_length(self) -> None:
         self.assertEqual([cap.default_spacing(length) for length in (60.0, 300.0, 600.0, 3000.0)], [0.5, 1.0, 2.0, 4.0])
 

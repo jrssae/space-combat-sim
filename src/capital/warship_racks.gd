@@ -205,6 +205,7 @@ func recall(index: int = ALL) -> int:
 		return 0
 	var n: int = 0
 	for w: RackWing in called:
+		w.recall.start(wings.out(w) if w.order == Order.RECALL else 0)
 		w.order = Order.RECALL
 		for hull: CapitalShip in wings.ships(w):
 			n += 1 if _flights.call_home(hull) or _flights.stage_of(hull) == RackFlights.Stage.LEAVING else 0
@@ -262,7 +263,7 @@ func states() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for w: RackWing in wings.list:
 		var now: Dictionary = wings.state(w)
-		if int(now["left"]) + int(now["lost"]) > 0:
+		if int(now["left"]) + int(now["lost"]) > 0 or (now["recalled"] as Vector2i).y > 0:
 			out.append(now)
 	return out
 
@@ -347,9 +348,10 @@ func take_in_all() -> void:
 ## `hull` is on its rack at once.
 func take_in(hull: CapitalShip) -> void:
 	var index: int = _flights.rack_of(hull)
+	var wing: int = _flights.wing_of(hull)
 	_forget(hull)
 	cradles.set_state(index, CarrierCradles.State.DOCKED)
-	_on_docked(hull)
+	_on_docked(hull, wing)
 
 
 ## `hull` is out of its funnel, or never went in: it has its orders again.
@@ -396,8 +398,9 @@ func _on_released(hull: CapitalShip) -> void:
 	launched.emit(hull)
 
 
-func _on_docked(hull: CapitalShip) -> void:
+func _on_docked(hull: CapitalShip, wing: int) -> void:
 	recoveries += 1
+	wings.list[maxi(wing, 0)].recall.came_in()
 	_charge(hull, false)
 	_hulls.put_away(hull)
 	_show()

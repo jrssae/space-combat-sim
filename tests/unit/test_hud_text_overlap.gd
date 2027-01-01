@@ -410,3 +410,24 @@ func test_an_autopilots_lines_read_above_its_abort_prompt_never_under_it() -> vo
 				assert_false(notice_rect.grow(1.5).intersects(other.grow(1.5)), "%s clear of the other lines at %s" % [text, view])
 		# The opening's skip keeps the interaction prompt's place: only an autopilot's abort moves down.
 		assert_eq(HudStatusLayout.prompt_frame(view, "HOLD X: SKIP", 0.0).ack_pos, hud.ack_pos)
+
+
+func test_the_wings_called_home_are_counted_over_a_full_roster() -> void:
+	var states: Array[Dictionary] = []
+	for wing: String in LaunchDirector.WINGS:
+		states.append({"callsign": wing, "order": &"", "target": "", "left": 12, "full": 12, "out": 11, "launching": 1, "recalled": Vector2i(10, 12)})
+	for view: Vector2 in VIEWS:
+		for own: bool in [false, true]:
+			var input: HudInput = _in_a_capital(view) if own else _hud_input(view, false)
+			if own:
+				input.ship_rows.resize(6)  # its guns and its own four wings
+			else:
+				input.roster = []
+				for i: int in 11:
+					input.roster.append({"callsign": "ALPHA %d" % (i + 2), "behaviour": "docking", "hull": 1.0})
+			var rows: Array[Dictionary] = CapitalStatus.called_rows({Station.DISPLAY_NAME: states}, own)
+			input.ship_rows.append_array(rows)
+			var frame: HudFrame = HudLayout.compute(input)
+			var boxes: Array[Dictionary] = await _painted(frame, frame)
+			assert_eq(boxes.filter(func(b: Dictionary) -> bool: return b["text"] == rows[0]["state"]).size(), 4, "all are drawn at %s" % view)
+			assert_eq(_clashes(boxes, _gauges(frame), frame), PackedStringArray(), "%s at %s" % ["a capital" if own else "a fighter", view])

@@ -223,6 +223,15 @@ class NovaBuildTests(unittest.TestCase):
         self.assertTrue(hull.HALL_Z[0] < lift[2] < hull.HALL_Z[1] and abs(lift[1] - hull.DECK_Y) < 0.01, "a lift in its deck")
         bay_interiors.check(self, self.dir, self.manifest, self.hp, 1)
 
+    def test_its_two_ovals_are_its_braking_engines(self) -> None:
+        self.assertEqual(sorted(r["name"] for r in self.hp["retros"]), ["retro_l", "retro_r"])
+        for retro in self.hp["retros"]:
+            side = 1.0 if retro["name"] == "retro_r" else -1.0
+            np.testing.assert_allclose(self.authored(retro["position"]), (side * hull.RETRO_XY[0], hull.RETRO_XY[1], hull.RETRO_FACE_Z), atol=1e-3)
+            np.testing.assert_allclose(retro["exhaust"], (0.0, 0.0, -1.0), atol=1e-6)
+            self.assertEqual((retro["section"], retro["share"]), ("fuel", 0.5))
+            np.testing.assert_allclose(retro["throat"]["half_m"], (hull.RETRO_MOUTH_R, hull.RETRO_RUN_M + hull.RETRO_MOUTH_R))
+
     def test_engines_lights_and_marks(self) -> None:
         self.assertEqual(sorted(e["name"] for e in self.hp["engines"]), sorted(hull.ENGINES))
         self.assertAlmostEqual(sum(e["share"] for e in self.hp["engines"]), 1.0)

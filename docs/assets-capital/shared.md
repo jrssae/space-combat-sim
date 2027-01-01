@@ -101,7 +101,7 @@ tools/procgen/assets/capital_test_cruiser.py   the test hull: one of every part,
     `barrel_m`, `barrels`; `arc_deg`, `aperture_m`; `radius_m`; `cells`, `cell_m`; `mouth_m`);
   - `bays[]`: `kind` (`bay` or `tube`), `position` (where a craft starts), `forward` (its nose and the way out), `up`,
     `exit` (the mouth's centre) and `mouth_m`, `depth_m` or `radius_m`, `length_m`;
-  - `engines[]`: `thrust` (the push on the ship), `exhaust`, `share` (of the ship's thrust; they add up to 1), `radius_m`;
+  - `engines[]`: `thrust` (the push on the ship), `exhaust`, `share` (1 in all), `radius_m`; `retros[]`, braking, alike;
   - `rotors[]`: `piece`, `pivot`, `axis`, `spin_rad_s`, `sections`;
   - `lights[]`: `direction`, `role` (`port`, `starboard`, `top`, `beacon`, `flood`), `colour` (linear RGB), `range_m`; or `tip` with
     `radius_m` (`tip_light`, `CapitalTipLights`), blinking with `blink`;
@@ -563,7 +563,7 @@ The numbers are in `loadouts.json`: `weapons`, a hull's `tubes` (its `_doc`).
 | Brakiri | Pulse lasers and interceptor lasers only (Q56, no push beams): `brakiri_pulse_laser_heavy` (bolt_heavy 3 x 37.5 / 5 s, fore 90 deg), `brakiri_pulse_laser` (bolt_medium 6 / 0.6 s), `brakiri_interceptor`, `brakiri_mine` |
 | Vree | `vree_antimatter` (bolt_medium 3 / 0.2 s, 5.5 km, straight down; 15 muzzles of one weapon, `one_weapon`) |
 | ISA | `isa_neutron_laser` (the White Star's; beam_pulsed 361 / 6 s, bow), `isa_neutron_cannon` (8 / 0.5 s, ahead), `isa_fusion_cannon` (2 x 8 / 0.5 s, in turn), `isa_fusion_beam` (Victory; 250 dps, 5 s on, 24 s), `isa_turret_beam` (8 / 1.4 s, 3 km), `isa_main_gun` (100 000), `isa_interceptor` (twin) |
-| Drakh | `drakh_beam` (beam_sustained 150), `drakh_pod_beam` (19.5), `drakh_pulse`, `drakh_light` |
+| Drakh | `drakh_beam` (beam_sustained 150), `drakh_pod_beam` (19.5), `drakh_light` |
 | Exiles | `exile_plasma` (bolt_heavy 250 / 5 s, 1 200 m/s, 6 km, toughness 12, bow, crossing at a point), `exile_light_gun` (bolt_light 30 / 0.5 s, 2 500 m/s, 4 km, hoods +/-60 deg) |
 | Shadows | `shadow_scout_bolt` (light, 8.8 / 0.1 s, 4 km) |
 | Ancients (placeholders) | `ancient_slicer` (875 dps, 4 s on, 10 s), `ancient_lance` (2 500 / 8 s, 12 km), `ancient_lance_small` (1 250) |

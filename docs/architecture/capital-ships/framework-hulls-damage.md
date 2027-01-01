@@ -78,10 +78,11 @@ src/capital/capital_lights.gd      CapitalLights: the switch of its outside ligh
   damping (`DAMP_MODE_REPLACE`), the hull piece's sections as `CollisionShape3D`s on the one body (Jolt's compound), drawn as
   the hull piece (`RenderPiece`). `Targetable` of kind capital, heard as far as it broadcasts by its friends ([§15.17](../combat/fight-readouts.md); `CapitalData`,
   a warship 100 km, a civilian hull 25 km); its hull points are its sections' (T08, below).
-- **Flight.** The hardpoints' `engines[]` become the step's mains with a stand-in retro at each main's place, pointing the other
-  way (`CapitalPropulsion.layout`; an engine on the centre line counts on both sides). A `reaction` spec flies as written: its
-  `pod_retro_thrust` is its retros (0: none, and the helm flips it: it turns toward the change, burns, turns back; under 3 m/s it
-  coasts). A `gravitic` spec flies a copy whose retros and RCS give `gravitic_fraction` of the forward thrust (aside,
+- **Flight.** The hardpoints' `engines[]` become the step's mains, each with a stand-in retro at its place
+  (`CapitalPropulsion.layout`; one on the centre line counts for both sides). A `reaction` spec flies as written: its
+  `pod_retro_thrust` is its retros (0: the helm flips it to burn; under 3 m/s it coasts). Braking engines
+  of the model's own (`retros[]`, `RetroEngines`) replace them (Q731).
+  A `gravitic` spec flies a copy whose retros and RCS give `gravitic_fraction` of the forward thrust (aside,
   `gravitic_side_fraction`), so the helm pushes along every axis with the bow held. A gravitic hull with no `engines[]` (the Shadows') is
   its own drive (`HULL_DRIVE`), weakened only with its reactors. `CapitalFlight` packs each ship's helm
   command and calls `step_core` once a tick on its own `ScsFlightStep`; forces are re-applied every tick, the core adds the frame's pull.
@@ -321,9 +322,9 @@ src/ai/tier_director.gd             a disabled capital demoted as a hulk row; ma
   build): about 0.9 us more while live, 2 us while winding down, and less than before once cold.
 - **Console.** `capital disable` (shuts the focused ship's reactors down), `capital scuttle`, `capital hulks`; provider fields `hulk` and
   `hulks` (`info.md`).
-- **Tests.** `test_hulk_stages` (unit: the stages, the wind-down, the lights, the roster, the ancients' flag); `test_capital_hulks` (the
-  main scene, on the Omega); `test_hulk_threads` (1 vs 6 threads); `test_capital_damage` (the reactor's loss
-  winds down before it drifts); Rust `tier::tests` (a hulk row drifts and falls).
+- **Tests.** `test_hulk_stages` (unit); `test_capital_hulks` (the
+  Omega); `test_hulk_threads` (1 vs 6 threads); `test_capital_damage` (the reactor's loss
+  winds down before it drifts); `test_reactor_lost` (every hull); Rust `tier::tests` (a hulk row drifts and falls).
 - **Known gaps.** Fighters have no sections, so nothing disables one yet. A near
   hulk's body row carries no `FLAG_HULK` (only tier rows do), so a near brain still sees it as a ship. A hulk demoted mid-wind-down
   skips the rest of its few seconds of thrust.

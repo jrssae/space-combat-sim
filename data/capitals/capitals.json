@@ -224,7 +224,7 @@
   }
  },
  "blasts": {
-  "_doc": "M10-T09 (D12.6, Q18, Q53; docs/assets-capital.md 'Sections, mounts and blasts'): every explosion is a falloff blast, damage d0 x f(d) and push dv = impulse x f(d) x A / m (A the mean face area of the hull's box, capped at push_cap_mps), f(d) = (1 - x^2)^2, x the share of the way from the skin of the hull that blew (full strength as far as that) to the reach R, d measured to the hull's nearest hit volume. One number is how large a blast is drawn and how far it hurts: its fireball's radius, m, and R is fireball.reach times that (a row's own reach first: the warheads and mines are drawn at their reach). sources: d0 (hull points at the centre), fireball_m, impulse (N s/m^2) by source; with by_hull the fireball is fireball.per_hull times the longest side of the hull that dies instead. sections: per blast class, [d0, fireball_m] by section kind and one impulse. A capital's reactor has a fireball of fireball.per_hull times the hull's longest side (its row's number serves a blast with no hull, and the station); no hull's or section's is larger than the station's own (station_damage); any other section's is fireball.per_box times its box's half diagonal, at least its row's; a capital's death is the blast of the section that blew (its reactor's without one). classes: a capital class with no row of its own -> the row it takes; factions: a side whose capitals take a row of their own (the ancients: T04's placeholder). scaling: a capital's death is its class row times (hull points / reference_hull of its class)^size_exp x damage_scale^power_exp (hull and damage_scale from loadouts.json), so the rows are the reference hulls' own blasts; fireball (but a reactor's) and impulse take that factor^radius_exp; a faction row (the ancients) is not scaled. A pooled hull's death: hulls (asset id -> source) first, else small_craft_death for a hull the loadouts class as small craft, else by_role from the catalogue's role; cargo (asset id -> kind) scales its damage and push by cargo_scale (placeholders until the maintainer sets them). flash_j_per_d0: a blast's energy for the far flashes.",
+  "_doc": "M10-T09 (D12.6, Q18, Q53; docs/assets-capital.md 'Sections, mounts and blasts'): every explosion is a falloff blast, damage d0 x f(d) and push dv = impulse x f(d) x A / m (A the mean face area of the hull's box, capped at push_cap_mps), f(d) = (1 - x^2)^2, x the share of the way from the skin of the hull that blew (full strength as far as that) to the reach R, d measured to the hull's nearest hit volume. One number is how large a blast is drawn and how far it hurts: its fireball's radius, m, and R is fireball.reach times that (a row's own reach first: the warheads and mines are drawn at their reach). sources: d0 (hull points at the centre), fireball_m, impulse (N s/m^2) by source; least_px (optional): the fireball is drawn no smaller than this on the screen, px at 1080 lines, looks alone; with by_hull the fireball is fireball.per_hull times the longest side of the hull that dies instead. sections: per blast class, [d0, fireball_m] by section kind and one impulse. A capital's reactor has a fireball of fireball.per_hull times the hull's longest side (its row's number serves a blast with no hull, and the station); no hull's or section's is larger than the station's own (station_damage); any other section's is fireball.per_box times its box's half diagonal, at least its row's; a capital's death is the blast of the section that blew (its reactor's without one). classes: a capital class with no row of its own -> the row it takes; factions: a side whose capitals take a row of their own (the ancients: T04's placeholder). scaling: a capital's death is its class row times (hull points / reference_hull of its class)^size_exp x damage_scale^power_exp (hull and damage_scale from loadouts.json), so the rows are the reference hulls' own blasts; fireball (but a reactor's) and impulse take that factor^radius_exp; a faction row (the ancients) is not scaled. A pooled hull's death: hulls (asset id -> source) first, else small_craft_death for a hull the loadouts class as small craft, else by_role from the catalogue's role; cargo (asset id -> kind) scales its damage and push by cargo_scale (placeholders until the maintainer sets them). flash_j_per_d0: a blast's energy for the far flashes.",
   "flash_j_per_d0": 5000000.0,
   "push_cap_mps": 50.0,
   "fireball": {"reach": 1.2, "per_hull": 0.5, "per_box": 0.72},
@@ -260,12 +260,14 @@
     "d0": 20.0,
     "fireball_m": 20.0,
     "reach": 1.0,
+    "least_px": 14.0,
     "impulse": 500.0
    },
    "torpedo": {
     "d0": 100.0,
     "fireball_m": 60.0,
     "reach": 1.0,
+    "least_px": 30.0,
     "impulse": 1500.0
    },
    "mine_prox": {

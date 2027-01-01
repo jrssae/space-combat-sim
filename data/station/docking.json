@@ -19,8 +19,10 @@
   "auto": true,
   "hull_below": 0.25,
   "cruise_mps": 120.0,
-  "entry_out_m": 500.0,
-  "queue_spacing_m": 250.0,
+  "hold_radius_m": 700.0,
+  "hold_spacing_m": 130.0,
+  "inner_mps": 30.0,
+  "follow_gap_m": 60.0,
   "peel_above_mps": 50.0,
   "peel_out_m": 250.0,
   "peel_ahead_s": 3.0

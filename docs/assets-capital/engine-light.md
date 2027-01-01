@@ -57,6 +57,13 @@ the maintenance bot fly set paths, with no engine to follow: `MotionDriveLight` 
 hold them back while they brake (`BotMover.nose_speed_mps`). A new hull with nozzles is checked from its first build, unless the catalogue has it
 in a fleet.
 
+## Braking engines
+
+A hull with `retros[]` (`cp.RETRO`) shows a plume at each while it brakes (`CapitalRetros`, `src/capital/capital_retros.gd`): the main engines' plume and
+bell light in the mouth's own outline, in `engine_glow_color`, as long and bright as the braking thrust on its side and never more than a main engine's at
+full. `cp.throat(..., slot=True)` is an upright mouth with straight sides and round ends; `cp.slot_radius` gives its `radius_m`. They are dark while the ship
+coasts and when their section is lost. `state capital.retros` says what burns. One draw call a ship, none while dark. Tests: `test_braking_ovals`.
+
 ## Maneuvering jets
 
 A big ship on a gravity drive may show small jets that burn as it turns (`CapitalJets`, `src/capital/capital_jets.gd`). Its build gives each nozzle a

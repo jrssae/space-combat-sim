@@ -74,5 +74,5 @@ func test_clearing_a_ship_leaves_the_ring_consistent() -> void:
 
 
 func test_the_cull_maths() -> void:
-	assert_true(ShotCull.within(Vector3.ZERO, Vector3(0.0, 0.0, 2999.0), ShotCull.SOUND_RANGE_M))
-	assert_false(ShotCull.within(Vector3.ZERO, Vector3(0.0, 0.0, 3001.0), ShotCull.SOUND_RANGE_M))
+	assert_true(ShotCull.within(Vector3.ZERO, Vector3(0.0, 0.0, 2499.0), ShotCull.FLASH_RANGE_M))
+	assert_false(ShotCull.within(Vector3.ZERO, Vector3(0.0, 0.0, 2501.0), ShotCull.FLASH_RANGE_M))

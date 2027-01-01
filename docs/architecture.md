@@ -555,7 +555,7 @@ Read [18.31 The settings and controls menus and the audio buses as built (T03, T
 
 ### 18.32 The sound pass as built (T18, T19, T28, D60)
 
-Read [18.32 The sound pass as built (T18, T19, T28, D60)](architecture/missions/front-end.md) — section 18.32.
+Read [18.32 The sound pass as built (T18, T19, T28, D60)](architecture/missions/sound.md) — section 18.32.
 
 ### 18.34 Compact menus and the pause menu's Quit as built (M7-T31)
 

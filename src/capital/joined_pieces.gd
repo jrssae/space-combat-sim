@@ -235,7 +235,7 @@ func _hand_over(index: int, hull: CapitalShip) -> void:
 	_carry_reloads(_ship, hull)
 
 
-func _on_docked(hull: CapitalShip) -> void:
+func _on_docked(hull: CapitalShip, wing: int) -> void:
 	var index: int = _parts.index_of(hull)
 	cradles.set_state(index, CarrierCradles.State.BUSY)  # not part of the ship yet: what hit the ship is shared out first
 	_settle()
@@ -244,7 +244,7 @@ func _on_docked(hull: CapitalShip) -> void:
 	_carry_reloads(hull, _ship)
 	cradles.set_state(index, CarrierCradles.State.DOCKED)
 	_refit()
-	super._on_docked(hull)
+	super._on_docked(hull, wing)
 
 
 # A gun that goes over with a piece is as far through its reload there: parting and joining give no free shot.

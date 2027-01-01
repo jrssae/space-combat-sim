@@ -102,7 +102,7 @@ func _fly(seconds: float, done: Callable = Callable()) -> void:
 # The voices playing the test's `sound`, the newest last.
 func _voices(sound: StringName) -> Array[AudioStreamPlayer3D]:
 	var found: Array[int] = []
-	for i: int in AudioDirector.VOICES:
+	for i: int in main.audio.voices.all().size():
 		if main.audio.voices._voices[i].playing and main.audio.voices._voices[i].stream == main.audio._streams[sound]:
 			found.append(i)
 	found.sort_custom(func(a: int, b: int) -> bool: return main.audio.voices._started[a] < main.audio.voices._started[b])
@@ -233,7 +233,7 @@ func test_many_launches_at_once_stay_within_the_voices_and_earshot() -> void:
 	await wait_seconds(0.3)
 	assert_eq(_voices(LAUNCH).size(), 1, "one hangar keeps one voice: its next launch fades its last")
 	var door := cap.bay_doors.values()[0] as BayDoorNode
-	door.global_position = main.ship.global_position + Vector3.RIGHT * (ShotCull.SOUND_RANGE_M + 1000.0)
+	door.global_position = main.ship.global_position + Vector3.RIGHT * (SoundReach.SILENT_M + 1000.0)
 	var culled: int = main.audio.shots_culled
 	door.set_open(true)
 	assert_eq(main.audio.times_played(DOORS), 0, "a door beyond earshot takes no voice")

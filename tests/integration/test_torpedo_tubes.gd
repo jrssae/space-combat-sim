@@ -90,7 +90,7 @@ func test_a_torpedo_leaves_slowly_and_reaches_its_top_speed_in_six_seconds() -> 
 
 func test_tubes_that_point_up_strike_a_ship_abreast_and_one_below() -> void:
 	var ends: Array = []
-	for place: Vector2 in [Vector2(700.0, 0.0), Vector2(1500.0, 0.0), Vector2(2500.0, 0.0), Vector2(1100.0, 500.0)]:
+	for place: Vector2 in [Vector2(450.0, 0.0), Vector2(700.0, 0.0), Vector2(1500.0, 0.0), Vector2(2500.0, 0.0), Vector2(1100.0, 500.0)]:
 		var pair: Array[CapitalShip] = await _pair(place.x, place.y)
 		if pair.is_empty():
 			return
