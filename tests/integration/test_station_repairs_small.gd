@@ -20,6 +20,6 @@ func test_a_light_scratch_takes_less_time() -> void:
 	var s: CapitalSection = cap.damage.sections.values()[0]
 	cap.damage.hit(s.name, s.box.get_center(), 0.1 * s.max_hp)
 	await _ask_and_come()
-	await _fly(70.0, _over)
+	await _fly(90.0, _over)
 	assert_eq(repairs.ended, &"repairs_done")
-	assert_lt(repairs.worked_s, 60.0)
+	assert_lt(repairs.worked_s, 70.0)

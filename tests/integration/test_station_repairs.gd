@@ -18,6 +18,7 @@ func test_a_badly_damaged_warlock_leaves_whole_and_full() -> void:
 	assert_true(_working())
 	var seen: Array = [[], []]
 	await _fly(140.0, _over, func() -> void:
+		_watch_craft()
 		if _working():
 			seen[0].append(repairs.work.progress())
 			seen[1].append(cap.damageable.hull.hp))
@@ -27,8 +28,10 @@ func test_a_badly_damaged_warlock_leaves_whole_and_full() -> void:
 		var sorted: Array = list.duplicate()
 		sorted.sort()
 		assert_eq(list, sorted, "it only ever rises")
-		assert_gt(float(list[list.size() / 2]), float(list[0]), "bit by bit")
-		assert_lt(float(list[list.size() / 2]), float(list[-1]), "bit by bit")
+		var steps: Dictionary = {}
+		for value: float in list:
+			steps[value] = true
+		assert_gt(steps.size(), 100, "bit by bit")
 	for s: CapitalSection in cap.damage.sections.values():
 		assert_eq([s.hp, s.state], [s.max_hp, CapitalSection.State.INTACT], s.name)
 	assert_eq(cap.damage.live_mounts().size(), cap.damage.mounts.size())
@@ -36,4 +39,9 @@ func test_a_badly_damaged_warlock_leaves_whole_and_full() -> void:
 	assert_eq(cap.damageable.hull.hp, cap.damageable.hull.max_hp)
 	assert_eq(CapitalGuns.of(cap.get_parent()).tubes.rounds(cap), full_rounds)
 	assert_eq(cap.hangar.fighters_aboard(), fighters)
+	assert_gt(most_welding, 3, "several work at once")
+	assert_gt(places_seen.size(), 8, "and move on from place to place")
+	await _fly(90.0, func() -> bool: return repairs.craft_out().is_empty(), _watch_craft)
+	assert_eq(repairs.craft_out().size(), 0, "all are home")
+	_assert_nothing_touched()
 	assert_false(main._build_hud_input().status_line.contains("REPAIR"))

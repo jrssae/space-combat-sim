@@ -5,7 +5,8 @@ extends Node
 ##
 ## - **The way there:** a marked place beside the docking bay (`RepairBerth`), selected as the pilot's target, with the distance at the
 ##   top of the HUD. The pilot has the helm the whole time.
-## - **The work** (`CapitalRepair`) begins once the ship lies still there and takes as long as the ship is badly off. The HUD shows its share.
+## - **The work** (`CapitalRepair`) begins once the ship lies still there: tenders and bots (`RepairCrew`) fly out and mend her place by
+##   place, and it takes as long as the ship is badly off. The HUD shows its share.
 ## - **The end:** the ship is whole and full, or an enemy came near or hit her (asked for again once the threat is over), or she left,
 ##   or it was called off. What was done by then stays.
 ##
@@ -20,8 +21,11 @@ const MARK: String = "REPAIR BERTH"
 const MARK_RANGE_M: float = 60000.0
 ## Enemies and a free place are looked for this often, s.
 const LOOK_S: float = 0.5
-## In the last share of the time the work goes on at a steady pace, and ends when it ends.
+## The cargo bay's doors open for the crews once the ship is this near her place, m.
+const DOORS_M: float = 1000.0
+## In the last share of the time, and after it, the work goes on at its fastest pace: all of it in so long, s.
 const CATCH_UP: float = 0.03
+const FASTEST_S: float = 12.0
 
 var services: GameServices = null
 var rule: Dictionary = {}
@@ -31,6 +35,9 @@ var ship: CapitalShip = null
 var work: CapitalRepair = null
 var berth: Vector3 = Vector3.ZERO
 var mark: NavPoint = null
+## Who works on her, and those of earlier repairs still on their way home.
+var crew: RepairCrew = null
+var leaving: Array[RepairCrew] = []
 ## How the last one ended: a key of Control's lines.
 var ended: StringName = &""
 ## Seconds since the crews were sent.
@@ -50,6 +57,8 @@ func _ready() -> void:
 		&"progress": {"get": func() -> float: return work.progress() if work != null else 0.0, "doc": "The share of the work done, 0 to 1"},
 		&"left_m": {"get": distance_m, "unit": "m", "doc": "How far the ship is from her place"},
 		&"worked_s": {"get": func() -> float: return worked_s, "unit": "s", "doc": "Time since the crews were sent"},
+		&"crew": {"get": func() -> int: return craft_out().size(), "doc": "Tenders and maintenance bots out for it, those on their way home too"},
+		&"welding": {"get": func() -> int: return crew.working() if crew != null else 0, "doc": "How many of them work on the hull now"},
 		&"ended": {"get": func() -> String: return String(ended) if ended != &"" else "none", "doc": "How the last repairs ended: repairs_done, repairs_aborted, repairs_left, repairs_off"},
 	}), self)
 
@@ -94,6 +103,12 @@ func distance_m() -> float:
 
 
 func _physics_process(delta: float) -> void:
+	for gone: RepairCrew in leaving.duplicate():
+		if _station() == null or gone.is_home():
+			gone.clear()
+			leaving.erase(gone)
+		else:
+			gone.step(delta, 0.0)
 	if not is_on():
 		return
 	var why: StringName = _why_over(delta)
@@ -101,27 +116,23 @@ func _physics_process(delta: float) -> void:
 		_end(why)
 		return
 	if state == State.COMING:
+		if distance_m() <= DOORS_M:
+			RepairCrew.open_doors(_station(), self)
 		if distance_m() <= float(rule["arrive_m"]) and _speed() <= float(rule["stop_mps"]) and _turn() <= deg_to_rad(float(rule["stop_deg_s"])):
 			_arrived()
 		return
 	worked_s += delta
-	_work(delta)
+	crew.step(delta, _pace() * delta)
 	if work.work_left() <= 0.0:
 		work.finish()
 		_end(&"repairs_done")
 
 
-# The work goes on at the pace that ends it in time.
-func _work(delta: float) -> void:
-	for job: CapitalRepair.Job in work.jobs:
-		if job.done < 1.0:
-			work.work(job, _pace() * delta)
-			return
-
-
 # How much work a second ends it in time.
 func _pace() -> float:
-	return work.work_left() / maxf(due_s() - worked_s, 0.0) if worked_s < due_s() - CATCH_UP * due_s() else work.work_all() / due_s() * 1.5
+	var most: float = work.work_all() / FASTEST_S
+	var left_s: float = due_s() - worked_s
+	return minf(work.work_left() / left_s, most) if left_s > CATCH_UP * due_s() else most
 
 
 ## How long the work on this ship takes, s.
@@ -159,6 +170,7 @@ func _begin(asked: CapitalShip) -> StringName:
 func _arrived() -> void:
 	state = State.WORKING
 	work = CapitalRepair.make(ship)
+	crew = RepairCrew.make(services, _station(), work, services.docking.tuning.boxes)
 	_say(&"repairs_begin")
 
 
@@ -191,9 +203,24 @@ func _end(why: StringName, says: bool = true) -> void:
 	if is_instance_valid(mark):
 		mark.queue_free()
 	mark = null
+	if crew != null:
+		if why == &"repairs_gone":
+			crew.lose_ship()
+		else:
+			crew.recall()
+		leaving.append(crew)
+		crew = null
 	ship = null
 	if says and why != &"repairs_gone":
 		_say(why)
+
+
+# Every craft out now.
+func craft_out() -> Array[RepairCraft]:
+	var out: Array[RepairCraft] = []
+	for each: RepairCrew in leaving + ([crew] as Array[RepairCrew] if crew != null else [] as Array[RepairCrew]):
+		out.append_array(each.craft.filter(func(c: RepairCraft) -> bool: return is_instance_valid(c) and c.visible))
+	return out
 
 
 func _say(key: StringName) -> void:

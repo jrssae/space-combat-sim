@@ -107,3 +107,42 @@ func _enemy() -> Combatant:
 	var where: UniversePos = main.world.to_universe(cap.global_position + Vector3(0.0, 4000.0, 0.0))
 	var made: Dictionary = BrainFactory.from_behaviour({"type": "idle"}, where, 3)
 	return pool.acquire("Bandit", where, Basis.IDENTITY, cap.linear_velocity, made["brain"] as PilotBrain, &"raider_fighter")
+
+
+## The nearest any craft of the repair crews came to the ship and to the station so far, less the craft's own size, m, and who it was.
+var nearest_ship: Array = [INF, ""]
+var nearest_station: Array = [INF, ""]
+var most_welding: int = 0
+var _watched: int = 0
+var places_seen: Dictionary = {}
+
+
+func _watch_craft() -> void:
+	_watched += 1
+	if _watched % 6 != 0:
+		return
+	var to_station: Transform3D = main.far_props.station.global_transform.affine_inverse()
+	for c: RepairCraft in repairs.craft_out():
+		var size: float = 5.6 if c.is_tender else 2.9
+		var text: String = "%s %s %s" % [c.name, RepairCraft.State.find_key(c.state), to_station * c.global_position]
+		if is_instance_valid(cap) and c.global_position.distance_to(cap.global_position) < cap.half_extents().length() + 50.0:
+			for hull: Damageable in WeldWork.hulls_of(cap):
+				var at: Vector3 = hull.body().global_transform.affine_inverse() * c.global_position
+				for shape: HitShape in hull.shapes:
+					var d: float = shape.nearest_point(at).distance_to(at) - size
+					if d < float(nearest_ship[0]):
+						nearest_ship = [d, text]
+		var local: Vector3 = to_station * c.global_position
+		if absf(local.x) < 1700.0 and local.z > -10600.0 and absf(local.y) < 1700.0:
+			var skin: float = main.far_props.station.nearest_hull(c.global_position).distance_to(c.global_position) - size
+			if skin < float(nearest_station[0]):
+				nearest_station = [skin, text]
+		if c.is_welding():
+			places_seen[c.spot.point] = true
+	most_welding = maxi(most_welding, repairs.crew.working() if repairs.crew != null else 0)
+
+
+func _assert_nothing_touched() -> void:
+	assert_gt(float(nearest_ship[0]), 0.0, "no craft touches the ship: %s" % [nearest_ship])
+	assert_gt(float(nearest_station[0]), 0.0, "no craft touches the station: %s" % [nearest_station])
+	gut.p("nearest to the ship %s, to the station %s; %d welding at once, %d places" % [nearest_ship, nearest_station, most_welding, places_seen.size()])
