@@ -189,8 +189,8 @@ func current_page() -> Array[Dictionary]:
 
 
 ## Control's line `key` on its own (`StationRepairs`).
-func tell(key: StringName) -> void:
-	_say(&"station_call", SPEAKER, _text(String(key)))
+func tell(key: StringName, fill: Dictionary = {}) -> void:
+	_say(&"station_call", SPEAKER, _text(String(key), fill))
 
 
 ## How each of the station's wings stands (`LaunchWings.state`).
@@ -256,7 +256,7 @@ func run(command: StringName, arg: String = "", names: PackedStringArray = Packe
 			_sitrep(said)
 		&"repairs":
 			var answer: StringName = services.repairs.ask()
-			ok = answer in [&"repairs_come", &"repairs_off"]
+			ok = StationRepairs.YES.has(answer)
 			said.append(_text(String(answer)))
 		_:
 			return {"ok": false, "lines": PackedStringArray(["no station command '%s' (%s)" % [command, ", ".join(COMMANDS)]])}

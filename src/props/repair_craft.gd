@@ -61,6 +61,7 @@ static func make(p_index: int, tender: bool, services: GameServices) -> RepairCr
 	out._arc = WeldArc.new()
 	out._arc.audio = services.audio
 	out._arc.fx = services.hits.fx if services.hits != null else null
+	out._arc.far_share = 0.03
 	out._arc.reparent_to(out, TENDER_TOOL if tender else BOT_TOOL)
 	out.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	out.visible = false

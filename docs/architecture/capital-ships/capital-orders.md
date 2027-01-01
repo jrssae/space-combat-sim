@@ -39,4 +39,4 @@ data/capitals/orders.json          the captain's lines and the sitrep's reach
   "no power" to all but the sitrep (hull and systems lost, wings out, hostile fighters and warships within 15 km).
 - **The captain** speaks on the comms panel (the mission's when one runs) as a speaker made for the ship: its name as the
   callsign, its faction's colour.
-- **Console.** `capcmd <attack|launch|recall|escort|hold|jump|sitrep|allow>`; provider `capital_orders` (`info.md`).
+- **Console.** `capcmd <attack|launch|recall|escort|hold|jump|sitrep|repairs|allow>`; provider `capital_orders` (`info.md`).

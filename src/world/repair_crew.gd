@@ -31,8 +31,10 @@ const HULL_TURN_M: float = 60.0
 const SHELL_M: float = 120.0
 const APART_M: float = 30.0
 ## How long one stays at a place, s.
-const STAY_S := Vector2(5.0, 10.0)
+const STAY_S := Vector2(8.0, 14.0)
 const LEAST_STAY_S: float = 2.5
+## The work done is booked on the ship this often, s: each time goes through her whole damage.
+const BOOK_S: float = 0.1
 ## How much the way to a place counts, a ship's length against another craft at the same job.
 const NEAR_COUNTS: float = 4.0
 
@@ -50,6 +52,8 @@ var _boxes: Array[AABB] = []
 var _trunk_end: Vector3 = Vector3.ZERO
 var _door_z: float = 0.0
 var _out_s: float = 0.0
+var _owed: float = 0.0
+var _book_in_s: float = 0.0
 
 
 ## The crew for `work`, aboard the station until it is stepped.
@@ -113,8 +117,13 @@ func step(delta: float, amount: float) -> void:
 		_step_one(c, delta)
 		if c.state == RepairCraft.State.WORKING and c.job.done < 1.0:
 			at_work.append(c)
-	for c: RepairCraft in at_work if not going_home else ([] as Array[RepairCraft]):
-		_work.work(c.job, amount / at_work.size())
+	_owed += amount
+	_book_in_s -= delta
+	if _book_in_s <= 0.0:
+		_book_in_s = BOOK_S
+		for c: RepairCraft in at_work if not going_home else ([] as Array[RepairCraft]):
+			_work.work(c.job, _owed / at_work.size())
+		_owed = 0.0
 	_tell_doors()
 
 

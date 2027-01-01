@@ -1,10 +1,11 @@
 class_name StationRepairs
 extends Node
 ## Babylon 5 repairs a capital ship alongside, the big ships' way of what the docking bay does for small ones. Main's child; asked for
-## in the comms menu (`StationCommands`), and Control says each turn of it.
+## in the comms menu (`StationCommands`), and Control says each turn of it. An allied capital near the station is repaired the same way,
+## asked for in her own menu (`CapitalOrders`): she comes and holds still by herself (`RepairHelm`). One ship at a time.
 ##
 ## - **The way there:** a marked place beside the docking bay (`RepairBerth`), selected as the pilot's target, with the distance at the
-##   top of the HUD. The pilot has the helm the whole time.
+##   top of the HUD. The pilot has the helm the whole time. To a ship with no engine left the crews come where she lies.
 ## - **The work** (`CapitalRepair`) begins once the ship lies still there: tenders and bots (`RepairCrew`) fly out and mend her place by
 ##   place, and it takes as long as the ship is badly off. The HUD shows its share.
 ## - **The end:** the ship is whole and full, or an enemy came near or hit her (asked for again once the threat is over), or she left,
@@ -16,6 +17,8 @@ enum State { NONE, COMING, WORKING }
 
 const DATA_PATH: String = "res://data/station/repairs.json"
 const PROVIDER: StringName = &"station_repairs"
+## The answers that are no refusal.
+const YES: Array[StringName] = [&"repairs_come", &"repairs_here", &"repairs_off"]
 const MARK: String = "REPAIR BERTH"
 ## The place is marked from this far, m.
 const MARK_RANGE_M: float = 60000.0
@@ -23,6 +26,10 @@ const MARK_RANGE_M: float = 60000.0
 const LOOK_S: float = 0.5
 ## The cargo bay's doors open for the crews once the ship is this near her place, m.
 const DOORS_M: float = 1000.0
+## A ship with no engine left is repaired where she lies when that is so clear of the station, m.
+const CLEAR_M: float = 150.0
+## The berths are this near the docking bay's mouth, m.
+const NEAR_M: float = 4000.0
 ## In the last share of the time, and after it, the work goes on at its fastest pace: all of it in so long, s.
 const CATCH_UP: float = 0.03
 const FASTEST_S: float = 12.0
@@ -35,6 +42,8 @@ var ship: CapitalShip = null
 var work: CapitalRepair = null
 var berth: Vector3 = Vector3.ZERO
 var mark: NavPoint = null
+## Who steers her, null for the ship the player flies.
+var helm: RepairHelm = null
 ## Who works on her, and those of earlier repairs still on their way home.
 var crew: RepairCrew = null
 var leaving: Array[RepairCrew] = []
@@ -59,7 +68,7 @@ func _ready() -> void:
 		&"worked_s": {"get": func() -> float: return worked_s, "unit": "s", "doc": "Time since the crews were sent"},
 		&"crew": {"get": func() -> int: return craft_out().size(), "doc": "Tenders and maintenance bots out for it, those on their way home too"},
 		&"welding": {"get": func() -> int: return crew.working() if crew != null else 0, "doc": "How many of them work on the hull now"},
-		&"ended": {"get": func() -> String: return String(ended) if ended != &"" else "none", "doc": "How the last repairs ended: repairs_done, repairs_aborted, repairs_left, repairs_off"},
+		&"ended": {"get": func() -> String: return String(ended) if ended != &"" else "none", "doc": "How the last repairs ended: repairs_done, repairs_aborted, repairs_left, repairs_off, repairs_stuck"},
 	}), self)
 
 
@@ -73,27 +82,62 @@ func is_on() -> bool:
 
 ## The comms menu's entry for the ship the player flies, {} in any other than a capital.
 func entry() -> Dictionary:
-	return _entry_of(_flown(), "")
+	var own: CapitalShip = _flown()
+	return {} if own == null or own.is_hulk() else {"label": "REPAIRS", "sub": "call off" if is_for(own) else "alongside", "payload": StationCommands.PAYLOAD_PREFIX + "repairs"}
 
 
-## The request from the menu or the console: it begins, or calls off what is on. The key of Control's answer.
+## The entry on the page of the allied capital `cap`, none when she is not served.
+func offers(cap: CapitalShip) -> Array[Dictionary]:
+	return [{"label": "REPAIRS", "sub": "call off" if is_for(cap) else "at Babylon 5", "payload": CapitalOrders.PAYLOAD_PREFIX + "repairs"}] if serves(cap) else []
+
+
+## Whether the allied capital `cap` may be sent alongside (or called off again): damaged, or short of rounds or fighters, and near the station.
+func serves(cap: CapitalShip) -> bool:
+	if is_for(cap):
+		return true
+	var s: Station = _station()
+	return s != null and cap != _flown() and not cap.is_hulk() and cap.global_position.distance_to(s.global_position) < float(rule["call_km"]) * 1000.0 \
+			and CapitalRepair.make(cap).is_needed()
+
+
+func is_for(cap: CapitalShip) -> bool:
+	return is_on() and ship == cap
+
+
+## The request from the menu or the console, for the ship the player flies: it begins, or calls off what is on. The key of Control's answer.
 func ask() -> StringName:
-	if is_on():
+	return ask_for(_flown())
+
+
+## The request for `asked`, the player's own ship or an allied capital.
+func ask_for(asked: CapitalShip) -> StringName:
+	if asked != null and is_for(asked):
 		_end(&"repairs_off", false)
 		return &"repairs_off"
-	return _begin(_flown())
+	return _begin(asked)
+
+
+## The request for the allied capital `cap`: the key of her captain's answer, "" when Control refused it on the air.
+func order(cap: CapitalShip) -> String:
+	var answer: StringName = ask_for(cap)
+	if YES.has(answer):
+		return "repairs" if answer == &"repairs_come" else String(answer)
+	say(answer, cap)
+	return ""
 
 
 ## The line at the top of the HUD, "" for none.
 func hud_line() -> String:
 	if not is_on() or not is_instance_valid(ship):
 		return ""
+	var left: float = distance_m()
+	var far: String = "%.1f KM" % (left / 1000.0) if left >= 1000.0 else "%d M" % roundi(left)
+	if helm != null:
+		var called: String = ship.targetable.display_name.to_upper()
+		return "%s: REPAIRS %d%%" % [called, floori(work.progress() * 100.0)] if state == State.WORKING else "%s: REPAIR BERTH IN %s" % [called, far]
 	if state == State.WORKING:
 		return "REPAIRS %d%%" % floori(work.progress() * 100.0) if work.progress() > 0.0 else "HOLD STILL FOR THE REPAIR CREWS"
-	var left: float = distance_m()
-	if left <= float(rule["arrive_m"]):
-		return "ALONGSIDE: STOP HERE"
-	return "REPAIR BERTH: %s, STOP THERE" % ("%.1f KM" % (left / 1000.0) if left >= 1000.0 else "%d M" % roundi(left))
+	return "ALONGSIDE: STOP HERE" if left <= float(rule["arrive_m"]) else "REPAIR BERTH: %s, STOP THERE" % far
 
 
 ## How far the ship's middle is from her place, m.
@@ -135,19 +179,25 @@ func _pace() -> float:
 	return minf(work.work_left() / left_s, most) if left_s > CATCH_UP * due_s() else most
 
 
-## How long the work on this ship takes, s.
+## How long the work on this ship takes, s: longer for one that lies so far out that the crews' flight alone takes long.
 func due_s() -> float:
-	return lerpf(float(rule["least_s"]), float(rule["most_s"]), work.severity)
+	var far_m: float = berth.distance_to(services.docking.lane.plan.mouth) - NEAR_M
+	return lerpf(float(rule["least_s"]), float(rule["most_s"]), work.severity) + maxf(far_m, 0.0) / RepairCrew.OPEN_MPS
 
 
 func _begin(asked: CapitalShip) -> StringName:
 	if asked == null or _station() == null or not _station().has_power():
 		return &"repairs_refused"
+	if is_on():
+		return &"repairs_busy"
 	if _threat():
 		return &"repairs_threat"
 	if not CapitalRepair.make(asked).is_needed():
 		return &"repairs_whole"
-	var at: Variant = _free_place(asked)
+	var adrift: bool = asked.damage.live_engines().is_empty()
+	if adrift and not _crews_reach(asked):
+		return &"repairs_stuck"
+	var at: Variant = _place_of(asked) if adrift else _free_place(asked)
 	if at == null:
 		return &"repairs_taken"
 	ship = asked
@@ -164,7 +214,20 @@ func _begin(asked: CapitalShip) -> StringName:
 	_station().add_child(mark)
 	if ship == _flown():
 		services.ship.targeting.select_id(mark.targetable.get_instance_id())
-	return &"repairs_come"
+	else:
+		helm = RepairHelm.take(ship, services.world, float(rule["cruise_mps"]))
+	return &"repairs_here" if adrift else &"repairs_come"
+
+
+# Where a ship with no engine left lies, the station's frame: the crews come to her there.
+func _place_of(asked: CapitalShip) -> Vector3:
+	return _station().global_transform.affine_inverse() * asked.global_position
+
+
+func _crews_reach(asked: CapitalShip) -> bool:
+	var clear_m: float = _station().nearest_hull(asked.global_position).distance_to(asked.global_position) - asked.half_extents().length()
+	return _place_of(asked).length() < float(rule["crews_km"]) * 1000.0 and clear_m > CLEAR_M \
+			and (asked.linear_velocity - services.world.anchored_velocity()).length() <= float(rule["stop_mps"])
 
 
 func _arrived() -> void:
@@ -177,7 +240,7 @@ func _arrived() -> void:
 # Why it is over now, &"" while it goes on.
 func _why_over(delta: float) -> StringName:
 	if not is_instance_valid(ship) or not ship.is_inside_tree() or ship.is_hulk() or ship.damageable.hull.destroyed \
-			or ship.pilot != null and ship != _flown():
+			or helm == null and ship != _flown():
 		return &"repairs_gone"
 	if _station() == null or not _station().has_power():
 		return &"repairs_gone"
@@ -187,6 +250,10 @@ func _why_over(delta: float) -> StringName:
 		_hit = _hit or _threat()
 	if _hit:
 		return &"repairs_aborted"
+	if helm != null and not helm.steer(_station().global_transform, berth, delta):
+		return &"repairs_off"  # she has another order by now
+	if helm != null and state == State.COMING and helm.is_stuck():
+		return &"repairs_stuck"
 	if state == State.WORKING:
 		var off: bool = distance_m() > float(rule["leave_m"]) or _speed() > float(rule["leave_mps"]) or _turn() > deg_to_rad(float(rule["leave_deg_s"]))
 		_off_s = _off_s + delta if off else 0.0
@@ -210,9 +277,12 @@ func _end(why: StringName, says: bool = true) -> void:
 			crew.recall()
 		leaving.append(crew)
 		crew = null
-	ship = null
 	if says and why != &"repairs_gone":
 		_say(why)
+	if helm != null:
+		helm.let_go()
+		helm = null
+	ship = null
 
 
 # Every craft out now.
@@ -223,8 +293,16 @@ func craft_out() -> Array[RepairCraft]:
 	return out
 
 
+## Control's line `key`, in its words for another's ship when it is about `about` (or the one repaired now) and not the player's own.
+func say(key: StringName, about: CapitalShip = null) -> void:
+	services.station_commands.tell(StringName(String(key).replace("repairs_", "repairs_ship_")), {"SHIP": about.targetable.display_name})
+
+
 func _say(key: StringName) -> void:
-	services.station_commands.tell(key)
+	if helm != null:
+		say(key, ship)
+	else:
+		services.station_commands.tell(key)
 
 
 func _on_hit(info: HitInfo, applied: float) -> void:
@@ -240,12 +318,6 @@ func _is_enemy(body_id: int) -> bool:
 func _threat() -> bool:
 	var s: Station = _station()
 	return s != null and s.grid != null and s.grid.alert != null and s.grid.alert.hostiles_within(float(rule["threat_km"]) * 1000.0) > 0
-
-
-func _entry_of(asked: CapitalShip, arg: String) -> Dictionary:
-	if asked == null or asked.is_hulk():
-		return {}
-	return {"label": "REPAIRS", "sub": "call off" if is_on() else "alongside", "payload": StationCommands.PAYLOAD_PREFIX + "repairs" + arg}
 
 
 func _flown() -> CapitalShip:
@@ -278,4 +350,7 @@ func _free_place(asked: CapitalShip) -> Variant:
 	var liners: StandoffArea = StandoffArea.station()
 	for spot: Vector3 in liners.spots:
 		others.append([spot, liners.room_m])
-	return RepairBerth.free_place(lane.plan.mouth, lane.axis(), asked.half_extents().length(), others, rule["berth"])
+	var sides: Array[float] = [1.0, -1.0]
+	if asked != _flown():  # she comes by herself: not across the docking lane
+		sides = [1.0 if (_place_of(asked) - lane.plan.mouth).dot(lane.axis().cross(Vector3.UP)) >= 0.0 else -1.0]
+	return RepairBerth.free_place(lane.plan.mouth, lane.axis(), asked.half_extents().length(), others, rule["berth"], sides)

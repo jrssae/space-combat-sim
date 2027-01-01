@@ -45,8 +45,8 @@ func _fly(seconds: float, done: Callable = Callable(), each: Callable = Callable
 	Engine.max_physics_steps_per_frame = before[2]
 
 
-# Sections hurt and lost, guns and an engine shot off, no round left, and half a wing gone.
-func _wreck() -> void:
+# Sections hurt and lost, guns shot off (and an engine section, the only one of some hulls), no round left, and half a wing gone.
+func _wreck(engine: bool = false) -> void:
 	var names: Array = cap.damage.sections.keys()
 	for k: int in names.size():
 		var s: CapitalSection = cap.damage.sections[names[k]]
@@ -54,7 +54,7 @@ func _wreck() -> void:
 			s.hp = 0.3 * s.max_hp
 			s.state = CapitalSection.State.DAMAGED
 	for s: CapitalSection in cap.damage.sections.values():
-		if s.kind == CapitalSection.ENGINE and not s.lost():
+		if engine and s.kind == CapitalSection.ENGINE and not s.lost():
 			cap.damage.hit_part(s.name, s.hp + 1.0)
 			break
 	var mounts: Array = cap.damage.mounts.keys()

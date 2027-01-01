@@ -1,5 +1,5 @@
 {
- "_doc": "Babylon 5's repairs alongside for capital ships (StationRepairs, RepairBerth). Lengths in meters, speeds in m/s, times in seconds. berth: off the docking bay's mouth in the station's frame, for a hull that reaches so far from its middle: side_m plus its reach to the side of the lane, and so far forward that its turning circle stays cobra_gap_m clear of the Cobra bays' ways out (cobra_z) and at least ahead_m off the mouth. arrive_m, stop_mps, stop_deg_s: what counts as stopped there; leave_m, leave_mps, leave_deg_s for leave_s: what counts as flying off. threat_km: a hostile this near the station's middle stops the repairs. least_s, most_s: how long the whole work takes, the crews' flight out included, for a scratch and for a badly damaged ship.",
+ "_doc": "Babylon 5's repairs alongside for capital ships (StationRepairs, RepairBerth). Lengths in meters, speeds in m/s, times in seconds. berth: off the docking bay's mouth in the station's frame, for a hull that reaches so far from its middle: side_m plus its reach to the side of the lane, and so far forward that its turning circle stays cobra_gap_m clear of the Cobra bays' ways out (cobra_z) and at least ahead_m off the mouth. arrive_m, stop_mps, stop_deg_s: what counts as stopped there; leave_m, leave_mps, leave_deg_s for leave_s: what counts as flying off. threat_km: a hostile this near the station's middle stops the repairs. call_km: an allied capital this near the station's middle may be sent alongside; cruise_mps: how fast she comes at most; crews_km: a ship with no engine left is repaired where she lies this near. least_s, most_s: how long the whole work takes, the crews' flight out included, for a scratch and for a badly damaged ship.",
  "berth": {"side_m": 1600.0, "ahead_m": 0.0, "cobra_z": -7430.0, "cobra_gap_m": 400.0},
  "arrive_m": 250.0,
  "stop_mps": 3.0,
@@ -9,6 +9,9 @@
  "leave_deg_s": 5.0,
  "leave_s": 2.0,
  "threat_km": 25.0,
+ "call_km": 30.0,
+ "cruise_mps": 200.0,
+ "crews_km": 14.0,
  "least_s": 45.0,
- "most_s": 110.0
+ "most_s": 105.0
 }

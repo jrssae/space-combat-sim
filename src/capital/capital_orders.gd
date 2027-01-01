@@ -24,7 +24,7 @@ const DATA_PATH: String = "res://data/capitals/orders.json"
 const PROVIDER: StringName = &"capital_orders"
 ## What a comms entry's payload starts with when it is a capital's order; the rest is `command[:arg]`.
 const PAYLOAD_PREFIX: String = "capital:"
-const COMMANDS: Array[StringName] = [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep", &"allow"]
+const COMMANDS: Array[StringName] = [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep", &"repairs", &"allow"]
 const LAUNCH_ALL: String = "all"
 ## What the captain of a ship made of several says instead (`JoinedPieces`).
 const PIECE_LINES: Dictionary[String, String] = {"launch": "part", "launch_out": "part_out", "launch_none": "part_refused", "launch_refused": "part_refused",
@@ -159,7 +159,9 @@ func current_page() -> Array[Dictionary]:
 			wings.append({"callsign": racks.callsign(w.index), "out": racks.wings.out(w) > 0, "joined": racks is JoinedPieces, "recalled": racks.wings.state(w)["recalled"]})
 		for k: int in cap.hangar.wing_count() if cap.hangar != null else 0:
 			wings.append({"callsign": HangarRules.callsign(cap.faction, k), "out": cap.hangar.wing_is_out(k), "recalled": cap.hangar.wings.state(k)["recalled"]})
-	return page(orders, wings, "my target")
+	var out: Array[Dictionary] = page(orders, wings, "my target")
+	out.append_array(services.repairs.offers(cap) if services.repairs != null else ([] as Array[Dictionary]))
+	return out
 
 
 ## What the attackers go for now: the player's hostile target and the kind picked on it, else the hostile nearest each.
@@ -226,6 +228,8 @@ func run(command: StringName, arg: String = "") -> Dictionary:
 				ok = _jump(cap, said)
 			&"sitrep":
 				_sitrep(cap, said)
+			&"repairs":
+				ok = _repair(cap, said)
 			_:
 				return {"ok": false, "lines": PackedStringArray(["no capital order '%s' (%s)" % [command, ", ".join(COMMANDS)]])}
 	var speaker: StringName = _captain(cap)
@@ -235,6 +239,14 @@ func run(command: StringName, arg: String = "") -> Dictionary:
 		_say(&"capital_order", speaker, text)
 	given += 1
 	return {"ok": ok, "lines": said}
+
+
+# Alongside Babylon 5 for repairs, or off again; a refusal is Control's to say.
+func _repair(cap: CapitalShip, said: PackedStringArray) -> bool:
+	var answer: String = services.repairs.order(cap)
+	if not answer.is_empty():
+		said.append(_text(answer))
+	return not answer.is_empty()
 
 
 # From now on it attacks the player's target, followed live; its helm is its brain's again.
@@ -250,7 +262,7 @@ func _attack(cap: CapitalShip, said: PackedStringArray) -> bool:
 # A disguised renegade's captain (Q101): the answer an ally would give, and nothing done. A sitrep is only talk.
 func _pretend(cap: CapitalShip, command: StringName, arg: String, said: PackedStringArray) -> bool:
 	match command:
-		&"attack", &"escort", &"hold":
+		&"attack", &"escort", &"hold", &"repairs":
 			said.append(_text(String(command)))
 		&"launch":
 			if arg == LAUNCH_ALL:
@@ -565,7 +577,7 @@ func _register_console() -> void:
 	}), self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"capcmd",
 			"Orders for the selected allied capital (M10-T77), as the comms menu gives them: attack, launch <wing number|callsign|all>, "
-			+ "recall, escort, hold, jump, sitrep (each refused when the ship cannot carry it out); allow <faction> <on|off> sets whether that faction's capitals take orders (Q100)",
+			+ "recall, escort, hold, jump, sitrep, repairs (alongside Babylon 5, or off again) (each refused when the ship cannot carry it out); allow <faction> <on|off> sets whether that faction's capitals take orders (Q100)",
 			[ConsoleArg.enum_required(&"command", COMMANDS), ConsoleArg.string_optional(&"arg", ""), ConsoleArg.string_optional(&"value", "")]),
 			_cmd, self)
 

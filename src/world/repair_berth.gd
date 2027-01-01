@@ -14,9 +14,10 @@ static func place(mouth: Vector3, inward: Vector3, reach_m: float, side: float, 
 	return mouth - inward * out + inward.cross(Vector3.UP).normalized() * side * (float(rule["side_m"]) + reach_m)
 
 
-## The first of the two places that is free of `others` (`[middle, reach]` each, the station's frame); null with both taken.
-static func free_place(mouth: Vector3, inward: Vector3, reach_m: float, others: Array[Array], rule: Dictionary) -> Variant:
-	for side: float in [1.0, -1.0]:
+## The first of the places on `sides` that is free of `others` (`[middle, reach]` each, the station's frame);
+## null with all taken.
+static func free_place(mouth: Vector3, inward: Vector3, reach_m: float, others: Array[Array], rule: Dictionary, sides: Array[float] = [1.0, -1.0]) -> Variant:
+	for side: float in sides:
 		var at: Vector3 = place(mouth, inward, reach_m, side, rule)
 		if others.all(func(other: Array) -> bool: return at.distance_to(other[0]) > reach_m + float(other[1]) + GAP_M):
 			return at
