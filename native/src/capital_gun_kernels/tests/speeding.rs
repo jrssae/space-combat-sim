@@ -1,8 +1,9 @@
 // Rounds that speed up after launch: the torpedo from a tube that points straight up, as the Hyperion's.
 use super::*;
 use crate::round_pace::lead_on;
+use crate::weapon_kernels::angle_to;
 
-const SPEEDING: SpeedUp = SpeedUp { from_mps: 50.0, over_s: 6.0, turn_rad_s: 0.4 };
+const SPEEDING: SpeedUp = SpeedUp { from_mps: 50.0, over_s: 6.0, turn_rad_s: 1.2, straight_m: 150.0 };
 
 fn torpedo() -> GunSpec {
     GunSpec {
@@ -30,7 +31,7 @@ fn fly(run: &Run, shot: &Shot, rest: Vector3, seconds: f64) -> Vec<(Vector3, Vec
     let mut bolts = Bolts::default();
     bolts.insert_owned(-1, shot.start, shot.velocity, 0, 1, 3, 3.0, 150.0, [1.0; 4], 0, 99.0, 0);
     let spec = run.mounts[0].spec;
-    let (leaving, speeding) = leaving(&run.mounts[0], &rows, 0, rest);
+    let (leaving, speeding) = leaving(&run.mounts[0], &rows, 0, rest, rows.body_ids.iter().position(|&b| b == shot.target));
     let mut missiles =
         vec![Missile { bolt: -1, target: shot.target, mount: 0, nav_gain: spec.nav_gain, turn_rad_s: spec.turn_rad_s, warhead: 2, leaving, speeding }];
     let mut track = vec![(shot.start, shot.velocity)];
@@ -99,6 +100,36 @@ fn fly_steady(run: &Run, shot: &Shot, seconds: f64) -> Vec<(Vector3, Vector3)> {
     track
 }
 
+// How far a round has come along its tube, and the way it flies then, where it has flown `m`.
+fn along_the_tube(track: &[(Vector3, Vector3)], m: f64) -> Vector3 {
+    let way = track.iter().scan((track[0].0, 0.0), |(last, flown), (at, v)| {
+        *flown += f64::from(length(sub(*at, *last)));
+        *last = *at;
+        Some((*flown, *v))
+    });
+    normalized(way.take_while(|(flown, _)| *flown <= m).last().expect("a round").1)
+}
+
+#[test]
+fn it_comes_straight_out_of_its_tube_then_curves_over_an_ai_ships_and_a_pilots_alike() {
+    for (at, straight_m) in [(v(0.0, 10.0, -500.0), 50.0), (v(0.0, 10.0, -1500.0), 150.0), (v(3000.0, -400.0, 2000.0), 150.0)] {
+        for piloted in [false, true] {
+            let mut run = tube(torpedo(), at, &[]);
+            if piloted {
+                run.mounts[0].trigger = Some(OnTrigger { held: true, target: 2, ..OnTrigger::default() });
+            }
+            let shot = launched(&mut run);
+            let track = fly(&run, &shot, Vector3::ZERO, 43.0);
+            let up = v(0.0, 1.0, 0.0);
+            assert!(f64::from(angle_to(along_the_tube(&track, straight_m - 3.0), up)) < 1e-3, "{at:?}: straight up at first");
+            assert!(f64::from(angle_to(along_the_tube(&track, straight_m + 60.0), up)) > 0.2, "{at:?}: then it turns");
+            let top = track.iter().map(|(p, _)| p.y).fold(0.0, f32::max);
+            assert!(f64::from(top) > straight_m + 50.0 && top < 450.0, "{at:?}: {top} m over the ship");
+            assert!(nearest(&track, at) < 10.0, "{at:?}: {} m off", nearest(&track, at));
+        }
+    }
+}
+
 #[test]
 fn it_leaves_at_50_mps_on_top_of_its_ships_way_and_reaches_250_in_six_seconds() {
     let mut run = tube(torpedo(), v(0.0, 300.0, -6000.0), &[]);
@@ -159,8 +190,8 @@ fn a_launch_waits_for_a_friend_on_the_bend_it_will_fly_and_no_other() {
         let mut run = tube(torpedo(), far, &friend(on_it));
         run.friendly_fire = true;
         assert!(run.first_shots(120).is_none(), "{seconds} s along, at {on_it:?}");
-        run.rows.positions[2] = add(on_it, v(0.0, 120.0, 0.0));
-        assert!(run.first_shots(2).is_some(), "over it");
+        run.rows.positions[2] = add(on_it, v(120.0, 0.0, 0.0));
+        assert!(run.first_shots(2).is_some(), "beside it");
     }
 }
 
@@ -181,12 +212,12 @@ fn a_battery_is_led_true_on_a_round_that_has_just_left_its_tube() {
     let track = fly(&run, &shot, Vector3::ZERO, 8.0);
     let from = v(300.0, 100.0, -900.0);
     let miss = |thrust: bool| {
-        let k = 240; // on its way, still speeding up
+        let k = 300; // turned onto its way, still speeding up
         let mut bolts = Bolts::default();
         bolts.insert_owned(-1, track[k].0, track[k].1, 0, 1, 3, 3.0, 150.0, [1.0; 4], 0, 99.0, 0);
         if thrust {
             let gain = 200.0 / 6.0;
-            bolts.thrusts.push(crate::rows::Thrust { bolt: -1, accel: scale(normalized(track[k].1), gain), left_s: 6.0 - 4.0 });
+            bolts.thrusts.push(crate::rows::Thrust { bolt: -1, accel: scale(normalized(track[k].1), gain), left_s: 6.0 - 5.0 });
         }
         let lead = lead_on(&bolts, 0, from, Vector3::ZERO, 0.0, 1000.0, 3.0);
         let there = track[k + (lead.t / DT).round() as usize].0;

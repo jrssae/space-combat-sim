@@ -68,7 +68,7 @@ pub(super) fn launch_waits<F: Fn(i64) -> Option<usize>>(
     let (sides, by) = (world.sides(), asker(owner, world, r, j));
     let mut crosses = |a: Vector3, b: Vector3| lane.crosses(&sides, &by, a, b, spec.hit_radius_m);
     let turned = if spec.speed_up.is_some() {
-        match along_turn(&spec.pace(), from, out, to, near, &mut crosses) {
+        match along_turn(&spec.pace(), spec.straight_m(Some(gap)), from, out, to, near, &mut crosses) {
             Some(at) => at,
             None => return true,
         }
@@ -83,26 +83,32 @@ pub(super) fn launch_waits<F: Fn(i64) -> Option<usize>>(
     crosses(turned, add(to, scale(normalized(sub(turned, to)), near.min(f64::from(length(sub(turned, to)))) as f32)))
 }
 
-// The bend a round that speeds up flies from `from`, leaving along `out`, until it faces `to` or is within `near` of it, asked for
-// friends piece by piece (`crosses`): where it ends, `None` when a friend is on it.
-fn along_turn(pace: &Pace, from: Vector3, out: Vector3, to: Vector3, near: f64, mut crosses: impl FnMut(Vector3, Vector3) -> bool) -> Option<Vector3> {
+// The way a round that speeds up flies from `from`, straight along `out` for `straight_m` and then bending, until it faces `to` or is
+// within `near` of it, asked for friends piece by piece (`crosses`): where it ends, `None` when a friend is on it.
+#[allow(clippy::too_many_arguments)]
+fn along_turn(pace: &Pace, straight_m: f64, from: Vector3, out: Vector3, to: Vector3, near: f64, mut crosses: impl FnMut(Vector3, Vector3) -> bool) -> Option<Vector3> {
     let (mut at, mut way, mut age_s) = (from, out, 0.0);
     for _ in 0..MOST_PIECES {
         let line = sub(to, at);
         let wish = normalized(line);
-        if way == wish || f64::from(length(line)) <= near {
+        let left = straight_m - pace.flown_m(age_s);
+        let straight = left > 1e-3;
+        if !straight && way == wish || f64::from(length(line)) <= near {
             break;
         }
+        // The straight way out ends on its own piece, however short.
+        let whole = pace.flown_m(age_s + PIECE_S) - pace.flown_m(age_s);
+        let piece_s = if straight { PIECE_S * (left / whole).min(1.0) } else { PIECE_S };
         // Turned half the piece's turn before its straight and half after: the chord of its arc.
-        let half = 0.5 * PIECE_S * pace.turn_at(age_s + 0.5 * PIECE_S);
+        let half = if straight { 0.0 } else { 0.5 * piece_s * pace.turn_at(age_s + 0.5 * piece_s) };
         way = turned_toward(way, wish, half);
-        let next = add(at, scale(way, (pace.flown_m(age_s + PIECE_S) - pace.flown_m(age_s)) as f32));
+        let next = add(at, scale(way, (pace.flown_m(age_s + piece_s) - pace.flown_m(age_s)) as f32));
         way = turned_toward(way, wish, half);
         if crosses(at, next) {
             return None;
         }
         at = next;
-        age_s += PIECE_S;
+        age_s += piece_s;
     }
     Some(at)
 }

@@ -25,6 +25,7 @@ missile_turn_rad_s = 0.15
 launch_speed_mps = 50.0
 speed_up_s = 6.0
 launch_turn_rad_s = 1.2
+launch_straight_m = 60.0
 toughness = 2
 launch_apart_s = 3.0
 press_apart_s = 0.25

@@ -99,7 +99,7 @@ fn a_round_flies_straight_without_a_lock_and_homes_with_one_or_from_near() {
     assert_eq!(steered(&run, &mut flying, v(0.0, 0.0, -6000.0 + 200.0)), None, "past the hull's reach");
     assert!(steered(&run, &mut flying, v(0.0, 0.0, -6500.0)).is_some_and(|w| w.x > 0.0), "within a kilometer of the hull");
     // One just fired by a pilot turns onto the bow's way and keeps its target.
-    let mut fresh = vec![round(Some(Leaving { bow: Some(v(0.0, 0.0, -1.0)), base: Vector3::ZERO }))];
+    let mut fresh = vec![round(Some(Leaving { bow: Some(v(0.0, 0.0, -1.0)), base: Vector3::ZERO, straight_m: 0.0 }))];
     steered(&run, &mut fresh, v(0.0, 0.0, -300.0));
     assert_eq!((fresh[0].target, fresh[0].leaving), (2, None), "on its way, for when a lock comes");
     // The ship that fired it is gone: only its side's lock counts.
