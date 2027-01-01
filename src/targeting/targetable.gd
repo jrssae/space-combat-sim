@@ -252,7 +252,7 @@ func to_target_info() -> TargetInfo:
 		info.skin = (get_parent() as Station).nearest_hull
 	elif shown_mooring(self) != null:
 		info.skin = shown_mooring(self).nearest_hull
-	info.disabled = StoppedShips.cannot_move(get_parent())
+	info.condition = StoppedShips.word_of(get_parent())
 	info.interaction_kind = interaction.kind if interaction != null else &""
 	if damageable != null:
 		var parent: Node = get_parent()

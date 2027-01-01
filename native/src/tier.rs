@@ -412,7 +412,7 @@ fn beat(
         rest,
         t.assist_on[i],
         dt_beat,
-        if t.adrift[i] { Drive::Thrusters } else { Drive::Full },
+        if t.adrift[i] { Drive::Dead } else { Drive::Full },
         scratch,
     );
     t.pod_yaw[i] = pod_yaw;

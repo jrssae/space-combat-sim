@@ -118,6 +118,8 @@ static func contact(info: TargetInfo, own_position: Vector3, own_velocity: Vecto
 		out.hull_id = drawn(facts)
 		if out.kind == Kind.SHIP and bool(facts.get("attacking_you", false)):
 			out.flag = FLAG_ATTACKING
+		if not info.condition.is_empty():
+			out.flag = info.condition
 		if not info.warning.is_empty():
 			out.flag = info.warning
 	var values: Dictionary = {"hull": info.hull_fraction, "hull_part": info.hull_part, "range": readout.range_m, "closing": readout.closing_mps,

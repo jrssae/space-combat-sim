@@ -18,9 +18,9 @@ extends RefCounted
 ## - `FlightCommand.face_dir_b` is already a body-frame direction (no `AXIS_SIGN`): while braking, the attitude
 ##   controller turns the nose (-Z) onto it about an axis in the body XY plane, so with no roll.
 
-## What of the drive can fire: nothing without reaction mass, or all but the main engines once those are shot out. The native
-## step counts it the same (`flight::Drive`).
-enum Drive { DRY, FULL, THRUSTERS }
+## What of the drive can fire: only its turning without reaction mass, and nothing at all once it is dead (its engines shot out, or
+## nobody at its helm): then the ship drifts and turns on as it did. The native step counts it the same (`flight::Drive`).
+enum Drive { DRY, FULL, DEAD }
 
 ## Pilot axes (pitch up, yaw right, roll right) to body axes (+X, +Y, +Z) for rotations.
 const AXIS_SIGN: Vector3 = Vector3(1.0, -1.0, -1.0)
@@ -109,12 +109,9 @@ func compute(cmd: FlightCommand, v_b: Vector3, w_b: Vector3, env_accel_b: Vector
 
 	# 2b. No reaction mass: nothing that burns it can fire. Cutting the demand here, before the pod torque, means the
 	# rotation logic below sees the pods dead (no feed-forward, nothing to trim) and RCS torque supplies all of it.
-	if drive == Drive.DRY:
+	if drive != Drive.FULL:
 		levels.fill(0.0)
 		rcs_force = Vector3.ZERO
-	elif drive == Drive.THRUSTERS:
-		levels[ThrusterLayout.Group.R_MAIN] = 0.0
-		levels[ThrusterLayout.Group.L_MAIN] = 0.0
 
 	# 3. Pod torque about the centre of mass at the demanded levels: physics, not a yaw term.
 	var group_torque_y: PackedFloat64Array = [0.0, 0.0, 0.0, 0.0]
@@ -129,7 +126,9 @@ func compute(cmd: FlightCommand, v_b: Vector3, w_b: Vector3, env_accel_b: Vector
 		# 4a. Pod steering: the side difference becomes a yaw-rate command (pilot terms), smoothed and capped. While
 		# braking the difference reads zero, so the command decays and is not applied.
 		assist.update_pod_yaw(cmd, dt)
-	if cmd.brake:
+	if drive == Drive.DEAD:
+		tau_rcs = Vector3.ZERO  # it goes on turning as it did
+	elif cmd.brake:
 		# 4c. Brake = all stop, assist on or off: the flight computer owns rotation too. The sticks are ignored and the
 		# rate target is zero, or with `face_dir_b` set the attitude controller's rate that swings the nose onto it.
 		# The pods are symmetric (step 2), so RCS supplies the whole rate-controller torque; nothing is trimmed.

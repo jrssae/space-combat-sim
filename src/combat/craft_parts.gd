@@ -5,8 +5,9 @@ extends RefCounted
 ## points off the part and `subsystem_hull_share` of them off the hull; any other shot goes to the hull whole. A part shot out
 ## still shields the hull so: bolts on their way as the drive dies do no more than those before. What a heavy round has over the
 ## part's points goes on into the hull whole. A turret at 0 is silent;
-## with its drive at 0 the craft is adrift (`Ship.adrift`): its crew stops it on the thrusters it has left. Only bolts look for parts: a
-## ram, a blast or the console hurts the whole hull.
+## with its drive at 0 the craft is adrift (`Ship.adrift`): it goes on as it was going, and nobody aboard can do anything about it. One
+## whose crew is lost is adrift too, its drive mended or not, but while a tender has its helm. Only bolts look for parts: a ram, a blast or
+## the console hurts the whole hull.
 ##
 ## The core is told which parts work whenever that changes, so raiders pick what to shoot at (`native/src/prey.rs`).
 
@@ -18,6 +19,16 @@ const INBOARD_SHARE: float = 0.75
 ## The points left in the drive, and in each turret, in `turrets`' order.
 var engine_hp: float = 0.0
 var gun_hp := PackedFloat64Array()
+## Nobody is left aboard to fly it; and a tender flies it meanwhile.
+var crew_lost: bool = false:
+	set(value):
+		crew_lost = value
+		_tell()
+var led: bool = false:
+	set(value):
+		if led != value:
+			led = value
+			_tell()
 var engine_max: float = 0.0
 var gun_max: float = 0.0
 
@@ -149,9 +160,9 @@ func tell() -> void:
 
 # The ship and the core know which parts work.
 func _tell() -> void:
-	_ship.set_adrift(is_adrift())
+	_ship.set_adrift(is_adrift() or crew_lost and not led)
 	var guns := PackedVector3Array()
 	for i: int in _guns.size():
 		if gun_hp[i] > 0.0:
 			guns.append(_guns[i])
-	SimCore.set_craft_parts(_ship.get_instance_id(), PackedVector3Array() if is_adrift() else _nozzles, guns, _reach_m)
+	SimCore.set_craft_parts(_ship.get_instance_id(), PackedVector3Array() if _ship.adrift else _nozzles, guns, _reach_m)

@@ -3,7 +3,7 @@ extends RefCounted
 ## A tender's way to a place on a ship's hull: straight there where nothing stands between, else out of the hull's outline, round it and in
 ## again square to the skin. Built once from where the tender is; the points lie in the frame of the piece of hull the place is on, so they
 ## go with it as the ship moves and turns. Never to a section that turns by itself, whose end no tender can keep up with, nor through what
-## such a section sweeps.
+## such a section sweeps. A ship that spins fast is taken along the axis she spins on (`along_spin`).
 
 ## How far from the hull the tender's middle passes, m, and how far off the outline it goes round.
 const CLEAR_M: float = 9.0
@@ -22,6 +22,8 @@ var on: Node3D = null
 var pose: Transform3D = Transform3D.IDENTITY
 ## Where the tender's middle flies through, the last at `pose`, and how long that is, m.
 var points: PackedVector3Array = PackedVector3Array()
+## All points but the last go with the ship's center of mass and do not turn with her (World axes, from there).
+var steady: bool = false
 var length_m: float = 0.0
 
 
@@ -29,7 +31,7 @@ var length_m: float = 0.0
 ## where work gets something back; `parts` as for `WeldWork.is_open`. `near` is the place nearest the tool now. Null for no way.
 static func find(body: Node3D, near: WeldWork, parts: CraftParts, from: Transform3D, tool: Vector3, gap_m: float) -> HullWay:
 	var best: HullWay = null
-	if _is_still(near, parts) and near.distance_m > 0.01:
+	if is_still(near, parts) and near.distance_m > 0.01:
 		var place: Transform3D = near.piece.global_transform
 		best = _to(body, near.piece, near.point, (place.affine_inverse() * (from * tool) - near.point).normalized(), from, tool, gap_m, true)
 	if best != null:
@@ -45,7 +47,7 @@ static func find(body: Node3D, near: WeldWork, parts: CraftParts, from: Transfor
 			if at == null:
 				continue
 			var there: WeldWork = WeldWork.nearest_on(body, body.global_transform * ((at as Vector3) + out * 0.5))
-			if there == null or there.piece != body or not there.is_open(parts):
+			if there == null or there.piece != body or not is_still(there, parts):
 				continue
 			var way: HullWay = _to(body, body, at, out, from, tool, gap_m)
 			if way != null and (best == null or way.length_m < best.length_m):
@@ -53,14 +55,45 @@ static func find(body: Node3D, near: WeldWork, parts: CraftParts, from: Transfor
 	return best
 
 
+## The way to a ship `hull` that spins too fast for a place on her side: round what she sweeps to the nearer end of the axis she spins on,
+## and in along it, where her hull turns but goes nowhere. The rest as for `find`.
+static func along_spin(hull: RigidBody3D, parts: CraftParts, from: Transform3D, tool: Vector3, gap_m: float) -> HullWay:
+	var middle: Vector3 = hull.global_transform * hull.center_of_mass
+	var aside: Vector3 = from.origin - middle
+	var axis: Vector3 = hull.angular_velocity.normalized()
+	if aside.dot(axis) < 0.0:
+		axis = -axis
+	var box: AABB = _outline(hull)
+	var sweep_m: float = 0.0
+	for i: int in 8:
+		sweep_m = maxf(sweep_m, box.get_endpoint(i).distance_to(hull.center_of_mass))
+	var clear_m: float = sweep_m + ROUND_M
+	var there: WeldWork = WeldWork.nearest_on(hull, middle + axis * clear_m)
+	if there == null or not is_still(there, parts):
+		return null
+	var way := HullWay.new()
+	way.on = there.piece
+	way.steady = true
+	way.pose = _pose_at(there.piece, there.point, there.piece.global_basis.orthonormalized().transposed() * axis, from, tool, gap_m)
+	if _off(hull, there.piece.global_transform.orthonormalized() * way.pose.origin) < FITS_M:
+		return null
+	if aside.length() < clear_m:
+		way.points.append(aside.normalized() * clear_m)
+	way.points.append((aside.normalized() + axis).normalized() * clear_m)
+	way.points.append(axis * clear_m)
+	way.points.append(way.pose.origin)
+	return way
+
+
 ## Whether anything on `body` wants work that a tender can be flown to.
 static func has_place(body: Node3D, near: WeldWork, parts: CraftParts) -> bool:
-	return _is_still(near, parts) or not _places(body).is_empty()
+	return is_still(near, parts) or not _places(body).is_empty()
 
 
-static func _is_still(near: WeldWork, parts: CraftParts) -> bool:
+## Whether a tender may take hold at `near`: there is work, or the ship is to be towed, and the hull there does not turn by itself.
+static func is_still(near: WeldWork, parts: CraftParts) -> bool:
 	var rotor := near.piece as CapitalRotor
-	return near.is_open(parts) and not near.is_turning() and (rotor == null or not rotor.turns())
+	return (near.is_open(parts) or StoppedShips.can_be_towed(near.ship)) and not near.is_turning() and (rotor == null or not rotor.turns())
 
 
 ## Whether the hull of `body` comes nearer than `clear_m` to the line from `a` to `b` (World).
@@ -76,14 +109,9 @@ static func is_clear(body: Node3D, a: Vector3, b: Vector3) -> bool:
 # The way to the skin's `point` in the frame of `piece`, `out` square off it; null when the tender does not fit there or cannot get there.
 static func _to(body: Node3D, piece: Node3D, point: Vector3, out: Vector3, from: Transform3D, tool: Vector3, gap_m: float, straight: bool = false) -> HullWay:
 	var frame: Transform3D = piece.global_transform.orthonormalized()
-	var up: Vector3 = frame.basis.transposed() * from.basis.y
-	up -= out * up.dot(out)
-	if up.length_squared() < 1e-3:
-		up = out.cross(Vector3.RIGHT if absf(out.x) < 0.9 else Vector3.UP)
 	var way := HullWay.new()
 	way.on = piece
-	var basis := Basis.looking_at(-out, up)
-	way.pose = Transform3D(basis, point + out * gap_m - basis * tool)
+	way.pose = _pose_at(piece, point, out, from, tool, gap_m)
 	var goal: Vector3 = frame * way.pose.origin
 	if is_clear(body, from.origin, goal):
 		way.points = [way.pose.origin]
@@ -100,6 +128,16 @@ static func _to(body: Node3D, piece: Node3D, point: Vector3, out: Vector3, from:
 		way.length_m += at.distance_to(p)
 		at = p
 	return way
+
+
+# The tender's pose in the frame of `piece`, its tool `gap_m` off the skin's `point` along `out`, its nose at it and turned as little as can be.
+static func _pose_at(piece: Node3D, point: Vector3, out: Vector3, from: Transform3D, tool: Vector3, gap_m: float) -> Transform3D:
+	var up: Vector3 = piece.global_basis.orthonormalized().transposed() * from.basis.y
+	up -= out * up.dot(out)
+	if up.length_squared() < 1e-3:
+		up = out.cross(Vector3.RIGHT if absf(out.x) < 0.9 else Vector3.UP)
+	var basis := Basis.looking_at(-out, up)
+	return Transform3D(basis, point + out * gap_m - basis * tool)
 
 
 # Out of the outline, round it and in along `out`, in the body's frame; empty when the hull is in the way in or out.
@@ -138,13 +176,13 @@ static func _leave(box: AABB, p: Vector3, out: Vector3) -> Vector3:
 	return to
 
 
-# The places on the hull that want work: `[box, the ways off the skin there]`, in the body's frame. Never one that turns.
+# The places on the hull that want work, or all of a ship that is to be towed: `[box, the ways off the skin there]`, in the body's frame. Never one that turns.
 static func _places(body: Node3D) -> Array[Array]:
 	var out: Array[Array] = []
 	var cap := body as CapitalShip
 	if cap != null:
 		for s: CapitalSection in cap.damage.sections.values():
-			if s.piece == CapitalSections.HULL and cap.damage.mendable(s.name):
+			if s.piece == CapitalSections.HULL and (EngineMending.mendable(cap, s.name) or StoppedShips.can_be_towed(cap)):
 				out.append([s.box, AXES])
 	var station := body as Station
 	if station != null:

@@ -13,6 +13,7 @@ const RAID_MORE: StringName = &"raid_more"
 const RAID_OVER: StringName = &"raid_over"
 const WELCOME: StringName = &"welcome"
 const LOSS: StringName = &"loss"
+const TOW: StringName = &"tow"
 ## He has the controls this long before Control speaks to him.
 const WELCOME_S: float = 2.0
 
@@ -33,6 +34,10 @@ static func create(p_services: GameServices, p_events: FreeFlightEvents) -> Free
 	p_events.grew.connect(made._on_grew)
 	p_services.flight_started.connect(made._on_flight_started)
 	p_services.player_died.connect(made._on_player_died)
+	if p_services.stopped_ships != null:
+		p_services.stopped_ships.mended.connect(func(ship: Targetable) -> void: made._about_tow(ship, "mended"))
+		p_services.stopped_ships.brought_home.connect(func(ship: Targetable, takes_in: bool) -> void:
+			made._about_tow(ship, "home" if takes_in else "home_outside"))
 	return made
 
 
@@ -138,6 +143,12 @@ func _on_grew(_event: FreeFlightEvent, how: StringName) -> void:
 	if is_on_air():
 		_say(RAID_MORE, SPEAKER, _line("more", String(how), {"you": services.standing.his_name()}))
 		queue.hurry(String(RAID_MORE))
+
+
+# The ship they were too late for: he has mended her, or has brought her home.
+func _about_tow(ship: Targetable, what: String) -> void:
+	if is_on_air():
+		_say(TOW, SPEAKER, _line("tow", what, {"you": services.standing.his_name(), "ship": StandingCalls.named(ship.display_name)}))
 
 
 # How a raid ended; when it was the player himself they shot down, his loss has its own call.

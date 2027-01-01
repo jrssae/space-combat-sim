@@ -57,21 +57,21 @@ pub struct Applied {
     pub out_scalars: [f64; 12],
 }
 
-/// What of a ship's drive can fire, as `FlightModel.Drive` counts it: nothing without reaction mass, or all but the main engines
-/// once those are shot out.
+/// What of a ship's drive can fire, as `FlightModel.Drive` counts it: only its turning without reaction mass, and nothing at
+/// all once it is dead (its engines shot out, or nobody at its helm).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Drive {
     Dry,
     #[default]
     Full,
-    Thrusters,
+    Dead,
 }
 
 impl Drive {
     pub fn of(code: u8) -> Self {
         match code {
             0 => Drive::Dry,
-            2 => Drive::Thrusters,
+            2 => Drive::Dead,
             _ => Drive::Full,
         }
     }
@@ -280,12 +280,10 @@ pub fn compute(
             spec.rcs_force_max,
         );
     }
-    // 2b. No reaction mass: nothing that burns it can fire.
+    // 2b. No reaction mass, or a dead drive: nothing that burns it can fire.
     match drive {
         Drive::Full => {}
-        // Its main engines are shot out: the retros and the RCS are what it has left.
-        Drive::Thrusters => (levels[0], levels[1]) = (0.0, 0.0),
-        Drive::Dry => {
+        Drive::Dry | Drive::Dead => {
             levels = [0.0; GROUPS];
             rcs_force = Vector3::ZERO;
         }
@@ -294,7 +292,7 @@ pub fn compute(
     let mut group_torque_y = [0.0f64; GROUPS];
     let mut tau_pods = pod_torque(body, &levels, &mut group_torque_y);
     // 4. Rotation.
-    let tracking = cmd.autotrack && !cmd.brake && !is_zero_approx(cmd.track_dir_b);
+    let tracking = drive != Drive::Dead && cmd.autotrack && !cmd.brake && !is_zero_approx(cmd.track_dir_b);
     let mut lam = 1.0;
     let mut rate_target = Vector3::ZERO;
     let mut facing = false;
@@ -304,7 +302,9 @@ pub fn compute(
         update_pod_yaw(spec, pod_yaw, cmd, dt);
     }
     let tau_rcs;
-    if cmd.brake {
+    if drive == Drive::Dead {
+        tau_rcs = Vector3::ZERO; // it goes on turning as it did
+    } else if cmd.brake {
         // 4c. All stop, or the nose onto `face_dir_b`; RCS supplies the whole rate-controller torque.
         let w_face = face_rate_target(spec, cmd.face_dir_b);
         tau_rcs = clamp_cw(

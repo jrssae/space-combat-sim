@@ -60,7 +60,7 @@ func info(k: int) -> TargetInfo:
 	var out := TargetInfo.new(ids[k], names[k], factions[k], positions[k], velocities[k], hulls[k], radii[k])
 	out.broadcast_range_m = reach[k]
 	var body: Node = instance_from_id(bodies[k]) as Node if is_instance_id_valid(bodies[k]) else null
-	out.disabled = body != null and StoppedShips.cannot_move(body)
+	out.condition = StoppedShips.word_of(body) if body != null else ""
 	if body is CapitalShip:
 		Targetable.note_life(out, body)
 	return out
