@@ -62,6 +62,7 @@ func _ready() -> void:
 	# Built now, while the flight loads, not in the frame that first uses each.
 	for shader: Shader in [StationBreakup.SHADER, StationDeathFx.GLOW, StationDeathFx.FIRE, StationDeathFx.SCRAP, StationDeathFx.SHELL, StationDeathFx.RING]:
 		shader.get_rid()
+	StationDeathPlaces.load_all()
 	if services.director != null:
 		services.director.station_destroyed.connect(_on_station_destroyed)
 	_register_console()

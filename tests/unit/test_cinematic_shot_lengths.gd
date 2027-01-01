@@ -12,7 +12,7 @@ const ROOTS: PackedStringArray = ["res://data", "res://tests/fixtures/missions"]
 const BROKEN_DIR: String = "broken"
 ## The end of Babylon 5 is the "long explosion" the maintainer asked for (Q719): its views may run on, the longest as long as this, s.
 const STATION_DEATH: String = "res://data/station/death.json"
-const STATION_DEATH_MAX_S: float = 17.0
+const STATION_DEATH_MAX_S: float = 26.0
 
 
 func test_every_shot_in_the_data_keeps_each_angle_under_three_seconds() -> void:

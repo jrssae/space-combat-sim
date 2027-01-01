@@ -2,8 +2,9 @@ class_name StationDeathFx
 extends Node3D
 ## The fire, light, scraps, and dust of the station's death (`StationDeathPlan`): a handful of multimeshes whose instances hold a whole life
 ## each (place, velocity, birth, size) and shaders that draw them from one number, the time since the death. So nothing is worked out while
-## it plays, whatever it shows. `prepare` lists the work of laying them out and `step` does it, a little every frame. A child of the
-## station's look.
+## it plays, whatever it shows. All of it is born on the hull as it is at that moment, or inside it: on places of its own surface
+## (`StationDeathPlaces`), turned with the drum and carried along with a scrap that has torn off. `prepare` lists the work of laying
+## them out and `step` does it, a little every frame. A child of the station's look.
 
 const FIRE: Shader = preload("res://assets/shaders/death_fire.gdshader")
 const GLOW: Shader = preload("res://assets/shaders/death_glow.gdshader")
@@ -13,14 +14,19 @@ const RING: Shader = preload("res://assets/shaders/death_ring.gdshader")
 const NOW: StringName = &"now"
 const STRIDE: int = 20
 ## The scraps are laid out in short steps, and drawn in a few batches, so that no step of the making is long.
-const SCRAP_STEPS: int = 14
-const SCRAPS_A_STEP: int = 90
-const SCRAP_BATCHES: int = 6
+const SCRAP_STEPS: int = 28
+const SCRAPS_A_STEP: int = 45
+const SCRAP_BATCHES: int = 4
+const DRUM_SCRAP_BATCHES: int = 3
 ## The light the camera's shot brings along: plain white, so the hull keeps its own color and still shows from the side the sun does not reach.
 const SHOT_LIGHT := Color.WHITE
 const SHOT_LIGHT_OFFSET := Vector3(900.0, 1300.0, 0.0)
 const SHOT_LIGHT_ENERGY: float = 1.4
 const BAY_RED := Color(1.0, 0.08, 0.05)
+## Farther from the hull's axis than this, m, there are only the thin vanes: fire stays small there, and goes out with them.
+const THIN_FROM_M: float = 1400.0
+## How much of a torn scrap's velocity the fire born on it keeps.
+const FIRE_KEEPS: float = 0.25
 const NEVER: float = -1000.0
 ## Everything it throws stays inside this box, m.
 const REACH_M: float = 60000.0
@@ -38,7 +44,20 @@ var _plan: StationDeathPlan = null
 var _breakup: StationBreakup = null
 var _rng := RandomNumberGenerator.new()
 var _to_do: Array[Callable] = []
-var _rows: Dictionary[StringName, PackedFloat32Array] = {&"fire": PackedFloat32Array(), &"glow": PackedFloat32Array()}
+# What is born on the drum is laid out for a drum at angle 0 as the station dies, in nodes of its own, turned as far as it stood then.
+var _rows: Dictionary[StringName, PackedFloat32Array] = {
+	&"fire": PackedFloat32Array(), &"glow": PackedFloat32Array(), &"drum_fire": PackedFloat32Array(), &"drum_glow": PackedFloat32Array()}
+var _on_drum: Array[Node3D] = []
+var _turned: bool = false
+# Of every place on the hull, in the order of `StationDeathPlaces`, the scrap of its section it is on.
+var _scrap_of := PackedByteArray()
+# The places still there when the last blast begins.
+var _left := PackedInt32Array()
+# The birth last looked up (`_born_at`): its place, the way out of the hull there, and the hull's own velocity; whether it is on the drum.
+var _at := Vector3.ZERO
+var _out := Vector3.UP
+var _with := Vector3.ZERO
+var _drum: bool = false
 var _materials: Array[ShaderMaterial] = []
 var _nodes: Array[GeometryInstance3D] = []
 var _noise: NoiseTexture3D = null
@@ -58,24 +77,33 @@ func prepare(plan: StationDeathPlan, breakup: StationBreakup) -> void:
 	_plan = plan
 	_breakup = breakup
 	_rng.seed = hash(["station_death", String(plan.id)])
+	StationDeathPlaces.load_all()
 	_to_do.append(_make_noise)
+	for k: int in breakup.sections.size():
+		_to_do.append(_list_places.bind(k))
 	for f: Array in plan.flashes:
 		_to_do.append(_lay_flash.bind(f))
 	_to_do.append(_lay_bay)
 	for k: int in 16:
 		_to_do.append(_lay_bay_scraps)
-	for s: StationBreakup.Section in breakup.sections:
-		_to_do.append(_lay_section_fire.bind(s))
+	for section: int in breakup.sections.size():
+		_to_do.append(_lay_section_fire.bind(section))
 		for k: int in SCRAP_STEPS:
-			_to_do.append(_lay_section_scraps.bind(s, k))
-	_to_do.append(_lay_last_fire)
-	for k: int in 36:
-		_to_do.append(_lay_last_scraps.bind(90))
-	_to_do.append(_make_batch.bind(&"glow", GLOW))
-	_to_do.append(_make_batch.bind(&"fire", FIRE))
+			_to_do.append(_lay_section_scraps.bind(section, k))
+	for k: int in 9:
+		_to_do.append(_lay_last_fire.bind(k))
+	_to_do.append(_lay_last_glow)
+	for k: int in 72:
+		_to_do.append(_lay_last_scraps.bind(SCRAPS_A_STEP))
+	for kind: StringName in [&"glow", &"drum_glow"]:
+		_to_do.append(_make_batch.bind(kind, GLOW))
+	for kind: StringName in [&"fire", &"drum_fire"]:
+		_to_do.append(_make_batch.bind(kind, FIRE))
 	_to_do.append(_make_sheet)
 	for k: int in SCRAP_BATCHES:
 		_to_do.append(_make_batch.bind(StringName("scrap_%d" % k), SCRAP))
+	for k: int in DRUM_SCRAP_BATCHES:
+		_to_do.append(_make_batch.bind(StringName("drum_scrap_%d" % k), SCRAP))
 	_to_do.append(_make_shell)
 	if not plan.ring.is_empty():
 		_to_do.append(_make_ring)
@@ -107,15 +135,20 @@ func show_all(on: bool) -> void:
 ## Draws it `p_age_s` after the death; `to_sun` and `sun_light` are the star's, for the scraps that have gone cold.
 func advance(p_age_s: float, to_sun: Vector3 = Vector3.UP, sun_light: Color = Color.WHITE) -> void:
 	age_s = p_age_s
+	if not _turned:
+		_turned = true
+		var station: Station = _breakup.station
+		for node: Node3D in _on_drum:
+			node.rotation.z = station.drum_angle - _drum_rate() * age_s
 	for material: ShaderMaterial in _materials:
 		material.set_shader_parameter(NOW, age_s)
 	_scrap_material.set_shader_parameter(&"to_sun", to_sun)
 	_scrap_material.set_shader_parameter(&"sun_light", Vector3(sun_light.r, sun_light.g, sun_light.b))
-	var since: float = age_s - _plan.last_s
+	var since: float = (age_s - _plan.last_s) / _plan.slow
 	_shell.visible = since > 0.0
 	if since > 0.0:
 		_shell.transform = Transform3D(Basis.from_scale(Vector3.ONE * (900.0 + SHELL_MPS * since)), Vector3(0.0, 0.0, -2500.0))
-		_shell_material.set_shader_parameter(&"strength", SHELL_LIGHT * smoothstep(1.2, 4.2, since) * (1.0 - smoothstep(5.5, _plan.over_s - _plan.last_s, since)))
+		_shell_material.set_shader_parameter(&"strength", SHELL_LIGHT * smoothstep(1.2, 4.2, since) * (1.0 - smoothstep(5.5, (_plan.over_s - _plan.last_s) / _plan.slow, since)))
 	if _ring != null:
 		var share: float = (age_s - float(_plan.ring[0])) / float(_plan.ring[3])
 		_ring.visible = share > 0.0 and share < 1.0
@@ -139,76 +172,199 @@ func _exit_tree() -> void:
 
 
 # One scrap, in the batch whose turn it is; `heat`: how hot it starts.
-func _add_scrap(at: Vector3, velocity: Vector3, birth_s: float, size_m: float, life_s: float, heat: float) -> void:
-	var batch := StringName("scrap_%d" % (_scraps_laid % SCRAP_BATCHES))
+func _add_scrap(at: Vector3, own: Vector3, birth_s: float, size_m: float, life_s: float, heat: float, drum: bool = false, with := Vector3.ZERO) -> void:
+	var batch := StringName("drum_scrap_%d" % (_scraps_laid % DRUM_SCRAP_BATCHES) if drum else "scrap_%d" % (_scraps_laid % SCRAP_BATCHES))
 	_scraps_laid += 1
 	if not _rows.has(batch):
 		_rows[batch] = PackedFloat32Array()
-	_add(batch, at, velocity, birth_s, size_m, life_s, _rng.randf(), heat)
+	_add(batch, at, own, birth_s, size_m, life_s, _rng.randf(), heat, with)
 
 
-# One instance of `kind`: `size_m`, `life_s`, and two numbers its shader reads (`c`, `d`).
-func _add(kind: StringName, at: Vector3, velocity: Vector3, birth_s: float, size_m: float, life_s: float, c: float, d: float) -> void:
+# One instance of `kind`: its `own` velocity on top of that of the hull it is born `with`, `size_m`, `life_s`, and two numbers its shader
+# reads (`c`, `d`).
+func _add(kind: StringName, at: Vector3, own: Vector3, birth_s: float, size_m: float, life_s: float, c: float, d: float, with := Vector3.ZERO) -> void:
+	var velocity: Vector3 = own / _plan.slow + with
 	_rows[kind].append_array(PackedFloat32Array([1.0, 0.0, 0.0, at.x, 0.0, 1.0, 0.0, at.y, 0.0, 0.0, 1.0, at.z,
-			size_m * 0.001, life_s, c, d, velocity.x, velocity.y, velocity.z, birth_s]))
+			size_m * 0.001, life_s * _plan.slow, c, d, velocity.x, velocity.y, velocity.z, birth_s]))
 
 
 func _way() -> Vector3:
 	return Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()).normalized()
 
 
-# A place on section `s`'s outside, in the station's frame, and the way out of the hull there: `[at, out]`.
-func _place_on(s: StationBreakup.Section, deep: float = 1.0) -> Array:
-	var box: AABB = s.node.mesh.get_aabb()
-	var origin: Vector3 = s.origin + (_breakup.station.drum_origin if s.on_drum else Vector3.ZERO)
-	if absf(box.size.x / box.size.y - 1.0) < 0.05 and absf(box.get_center().y) < 0.05 * box.size.y:
-		var angle: float = _rng.randf() * TAU
-		var out := Vector3(cos(angle), sin(angle), 0.0)
-		return [origin + out * box.size.x * 0.5 * deep + Vector3(0.0, 0.0, box.get_center().z + (_rng.randf() - 0.5) * box.size.z), out]
-	var seed_at: Vector3 = s.seeds[_rng.randi() % s.seeds.size()] + (_breakup.station.drum_origin if s.on_drum else Vector3.ZERO)
-	var at: Vector3 = seed_at + _way() * minf(box.size.x, box.size.y) * 0.25
-	return [at, (at - origin - box.get_center() * 0.8 + _way() * 60.0).normalized()]
+func _drum_rate() -> float:
+	return _breakup.station.spin.rate_rad_s if _breakup.station.spinning else 0.0
+
+
+# The drum's pose, or the frame's, `at_s` after the death.
+func _piece_at(drum: bool, at_s: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.BACK, _drum_rate() * at_s), _breakup.station.drum_origin) if drum else Transform3D.IDENTITY
+
+
+# When the last of section `s` is burnt away, but for what stays of it.
+func _burnt_out_s(s: StationBreakup.Section) -> float:
+	return s.opens_s + _plan.loose_s + _plan.burn_s
+
+
+# Lists which scrap each place of section `section` is on, and whether that is still there as the last blast begins.
+func _list_places(section: int) -> void:
+	var s: StationBreakup.Section = _breakup.sections[section]
+	var there: bool = _burnt_out_s(s) > _plan.last_s - 0.7 * _plan.slow
+	for k: int in StationDeathPlaces.A_SECTION:
+		var at: Vector3 = StationDeathPlaces.at(section, k)
+		var nearest: int = 0
+		var near: float = INF
+		for j: int in s.seeds.size():
+			var far: float = at.distance_squared_to(s.seeds[j])
+			if far < near:
+				near = far
+				nearest = j
+		_scrap_of.append(nearest)
+		if there or s.scraps[nearest].stays:
+			_left.append(section * StationDeathPlaces.A_SECTION + k)
+
+
+# Looks up where place `k` of section `section` is at `at_s`: on the whole hull, or on the scrap that has flown off with it.
+func _born_at(section: int, k: int, at_s: float) -> void:
+	var s: StationBreakup.Section = _breakup.sections[section]
+	var place: Vector3 = StationDeathPlaces.at(section, k)
+	var turning: float = _drum_rate() if s.on_drum else 0.0
+	_drum = s.on_drum
+	var flown_s: float = at_s - s.opens_s - _plan.loose_s
+	var pose: Transform3D = _piece_at(_drum, minf(at_s, at_s - flown_s))
+	_with = pose.basis * Vector3(0.0, 0.0, turning).cross(place)
+	if flown_s > 0.0:
+		var scrap: StationBreakup.Scrap = s.scraps[_scrap_of[section * StationDeathPlaces.A_SECTION + k]]
+		_with = StationBreakup.carried(scrap, pose, turning)
+		var spin: Vector3 = scrap.axis * scrap.turn_rad_s
+		if scrap.stays:
+			pose = scrap.adrift(pose, _with, flown_s)
+			_with += pose.basis * scrap.thrown * StationBreakup.WRECK_THROWN
+		else:
+			pose = scrap.pose(pose, _with, flown_s, clampf(at_s - _plan.last_s, 0.0, flown_s))
+			_with += pose.basis * (spin.cross(place - scrap.pivot) + (scrap.thrown if at_s > _plan.last_s else Vector3.ZERO))
+	_at = pose * place
+	_out = pose.basis * StationDeathPlaces.way(section, k)
+
+
+# The place of section `section` nearest to `to` (the section's piece).
+func _nearest_place(section: int, to: Vector3) -> int:
+	var best: int = 0
+	var near: float = INF
+	for k: int in StationDeathPlaces.A_SECTION:
+		var far: float = StationDeathPlaces.at(section, k).distance_squared_to(to)
+		if far < near:
+			near = far
+			best = k
+	return best
+
+
+# Looks up the place on the hull nearest to `at` (the station's frame) at `at_s`, before any of it has torn off.
+func _born_near(at: Vector3, at_s: float) -> void:
+	var best := Vector2i.ZERO
+	var near: float = INF
+	for section: int in _breakup.sections.size():
+		var s: StationBreakup.Section = _breakup.sections[section]
+		var own: Vector3 = _piece_at(s.on_drum, at_s).affine_inverse() * at
+		var box: AABB = s.node.mesh.get_aabb()
+		box.position += s.origin
+		if own.distance_squared_to(own.clamp(box.position, box.end)) >= near:
+			continue
+		var k: int = _nearest_place(section, own)
+		var far: float = StationDeathPlaces.at(section, k).distance_squared_to(own)
+		if far < near:
+			near = far
+			best = Vector2i(section, k)
+	_born_at(best.x, best.y, at_s)
+
+
+# Looks up one of the places left at `at_s` in the last blast: out of `of` of them, the nearest to `z` along the hull,
+# for a great fireball (`great`) none on the vanes or on the boom before the docking sphere.
+func _born_last(at_s: float, z: float = 0.0, of: int = 1, great: bool = false) -> void:
+	var best: int = _left[0]
+	var near: float = INF
+	var seen: int = 0
+	for tried: int in 50 * of:
+		if seen == of:
+			break
+		var one: int = _left[_rng.randi() % _left.size()]
+		var s: StationBreakup.Section = _breakup.sections[one / StationDeathPlaces.A_SECTION]
+		if at_s > _burnt_out_s(s) - 0.3 and not s.scraps[_scrap_of[one]].stays:
+			continue
+		var place: Vector3 = StationDeathPlaces.at(one / StationDeathPlaces.A_SECTION, one % StationDeathPlaces.A_SECTION)
+		place.z += _piece_at(s.on_drum, 0.0).origin.z
+		if great and (Vector2(place.x, place.y).length() > THIN_FROM_M or place.z < StationDeathPlan.FACE_Z):
+			continue
+		seen += 1
+		var far: float = absf(place.z - z)
+		if far < near:
+			near = far
+			best = one
+	_born_at(best / StationDeathPlaces.A_SECTION, best % StationDeathPlaces.A_SECTION, at_s)
 
 
 # One of the first small blasts.
 func _lay_flash(f: Array) -> void:
-	var at := Vector3(float(f[1]), float(f[2]), float(f[3]))
 	var size: float = float(f[4])
+	var first: float = float(f[0])
+	_born_near(Vector3(float(f[1]), float(f[2]), float(f[3])), first)
 	for k: int in 4:
-		_add(&"fire", at + _way() * size * 0.5, _way() * size * 0.5, float(f[0]) + 0.05 * k, size * _rng.randf_range(0.6, 1.1), _rng.randf_range(0.7, 1.4),
-				_rng.randf(), 0.9)
-	_add(&"glow", at, Vector3.ZERO, float(f[0]), size * 4.5, 0.8, 0.9, 0.5)
+		_add(&"drum_fire" if _drum else &"fire", _at + _with * 0.05 * k, _way() * size * 0.5, first + 0.05 * k, size * _rng.randf_range(0.6, 1.1),
+				_rng.randf_range(0.7, 1.4), _rng.randf(), 0.9, _with)
+	_add(&"drum_glow" if _drum else &"glow", _at, Vector3.ZERO, first, size * 4.5, 0.8, 0.9, 0.5, _with)
 	for k: int in 230:
 		var big: bool = k % 5 == 0
-		_add_scrap(at, (_way() + Vector3(0.0, 0.0, -0.7)) * size * _rng.randf_range(0.5, 1.8 if big else 4.5), float(f[0]),
+		_add_scrap(_at, (_way() + Vector3(0.0, 0.0, -0.7)) * size * _rng.randf_range(0.5, 1.8 if big else 4.5), first,
 				_rng.randf_range(9.0, 34.0) if big else _rng.randf_range(0.8, 4.0), _rng.randf_range(2.6, 5.0) if big else _rng.randf_range(0.8, 3.0),
-				_rng.randf_range(0.8, 1.3))
+				_rng.randf_range(0.8, 1.3), _drum, _with)
 
 
-# The fireball out of the docking bay.
+# The fireball out of the docking bay: from inside its mouth.
 func _lay_bay() -> void:
 	var first: float = _plan.front_s(StationDeathPlan.FACE_Z)
 	var bay := Vector3(0.0, 0.0, StationDeathPlan.BAY_Z)
 	for k: int in 26:
 		var way: Vector3 = (_way() * 0.8 + Vector3.FORWARD).normalized()
-		_add(&"fire", bay + _way() * 60.0, way * _rng.randf_range(15.0, 120.0), first + _rng.randf_range(0.0, 1.2), _rng.randf_range(70.0, 190.0),
-				_rng.randf_range(1.6, 2.8), _rng.randf(), 1.0)
+		_add(&"fire", bay + _way() * 60.0, way * _rng.randf_range(15.0, 120.0), first + _rng.randf_range(0.0, 1.2) * _plan.slow,
+				_rng.randf_range(70.0, 190.0), _rng.randf_range(1.6, 2.8), _rng.randf(), 1.0)
 	_add(&"glow", bay, Vector3(0.0, 0.0, -60.0), first, 900.0, 3.0, 0.6, 0.7)
 
 
-func _lay_section_fire(s: StationBreakup.Section) -> void:
+# The fire on section `section`, and the greater fire in the middle of it.
+func _lay_section_fire(section: int) -> void:
+	var s: StationBreakup.Section = _breakup.sections[section]
 	var box: AABB = s.node.mesh.get_aabb()
 	var girth: float = clampf(minf(box.size.x, box.size.y), 300.0, 2400.0)
+	var fire: StringName = &"drum_fire" if s.on_drum else &"fire"
 	for k: int in 24:
-		var place: Array = _place_on(s, _rng.randf_range(0.75, 1.0))
-		var early: float = pow(_rng.randf(), 1.6)
-		_add(&"fire", place[0], (place[1] as Vector3) * _rng.randf_range(30.0, 150.0), s.opens_s + early * 2.6, girth * lerpf(0.06, 0.34, pow(_rng.randf(), 1.5)),
-				_rng.randf_range(2.0, 4.0), _rng.randf(), _rng.randf_range(0.3, 1.0))
-	var middle: Vector3 = _place_on(s, 0.0)[0]
-	for k: int in 3:
-		_add(&"fire", middle + _way() * girth * 0.12, _way() * 40.0, s.opens_s + 0.35 + 0.5 * k, girth * _rng.randf_range(0.4, 0.56), _rng.randf_range(3.0, 4.4),
-				_rng.randf(), 1.0)
-	_add(&"glow", middle, Vector3.ZERO, s.opens_s, girth * 1.7, 4.5, 0.3, 0.5)
+		var birth_s: float = s.opens_s + pow(_rng.randf(), 1.6) * 2.6 * _plan.slow
+		_born_at(section, _rng.randi() % StationDeathPlaces.A_SECTION, birth_s)
+		var size: float = girth * lerpf(0.06, 0.34, pow(_rng.randf(), 1.5))
+		var left_s: float = (_burnt_out_s(s) - birth_s) / _plan.slow  # no fire where its hull is long gone
+		var life_s: float = minf(_rng.randf_range(2.0, 4.0), left_s + 0.4)
+		if Vector2(_at.x, _at.y).length() > THIN_FROM_M:
+			size = minf(size, 260.0)
+			life_s = minf(life_s, left_s)
+		if birth_s > s.opens_s + _plan.loose_s:
+			_with *= FIRE_KEEPS  # left behind by the scrap it was born on, so it stays with the rest of the hull
+		_add(fire, _at, _out * _rng.randf_range(10.0, 50.0), birth_s, size, life_s, _rng.randf(), _rng.randf_range(0.3, 1.0), _with)
+	box.position += s.origin
+	# In the middle of a hull that goes round, else on it where it is nearest to its middle.
+	var round_hull: bool = StationDeathPlan.goes_round(box)
+	var middle: int = _nearest_place(section, box.get_center())
+	for k: int in 4:
+		var birth_s: float = s.opens_s + (0.35 + 0.5 * (k - 1)) * _plan.slow if k > 0 else s.opens_s
+		_born_at(section, middle, birth_s)
+		if round_hull:
+			_at = _piece_at(s.on_drum, 0.0) * box.get_center()
+			_with = Vector3.ZERO
+		if k == 0:
+			_add(&"drum_glow" if s.on_drum else &"glow", _at, Vector3.ZERO, birth_s, girth * 1.7, 4.5, 0.3, 0.5, _with)
+			continue
+		if round_hull:
+			_at += _way() * minf(girth * 0.12, box.size.z * 0.5)
+		_add(fire, _at, _way() * 20.0, birth_s, girth * _rng.randf_range(0.4, 0.56),
+				minf(_rng.randf_range(3.0, 4.4), (_burnt_out_s(s) - birth_s) / _plan.slow + 0.9), _rng.randf(), 1.0, _with)
 
 
 # What the fire in the bay throws out of the front.
@@ -217,44 +373,59 @@ func _lay_bay_scraps() -> void:
 	for k: int in 90:
 		var big: bool = k % 8 == 0
 		var way: Vector3 = (_way() * 1.1 + Vector3.FORWARD * _rng.randf()).normalized()
-		_add_scrap(Vector3(0.0, 0.0, StationDeathPlan.BAY_Z) + _way() * 120.0, way * _rng.randf_range(50.0, 260.0 if big else 620.0),
-				first + _rng.randf_range(-0.3, 1.6), _rng.randf_range(12.0, 30.0) if big else _rng.randf_range(2.0, 8.0), _rng.randf_range(3.5, 9.0),
-				_rng.randf_range(0.7, 1.3))
+		var deep: Vector3 = _way() * Vector3(95.0, 95.0, 120.0)
+		deep.z = absf(deep.z)
+		_add_scrap(Vector3(0.0, 0.0, StationDeathPlan.BAY_Z) + deep, way * _rng.randf_range(50.0, 260.0 if big else 620.0),
+				first + _rng.randf_range(-0.3, 1.2) * _plan.slow, _rng.randf_range(12.0, 30.0) if big else _rng.randf_range(2.0, 8.0),
+				_rng.randf_range(3.5, 9.0), _rng.randf_range(0.7, 1.3))
 
 
-# One step of what flies off section `s`: crumpled plates, and for every one of them a swarm of sparks that keeps close to the hull.
-func _lay_section_scraps(s: StationBreakup.Section, step_at: int) -> void:
+# One step of what flies off section `section`: crumpled plates, and for every one of them a swarm of sparks that keeps close to the hull.
+func _lay_section_scraps(section: int, step_at: int) -> void:
+	var opens_s: float = _breakup.sections[section].opens_s
 	for k: int in SCRAPS_A_STEP:
-		var place: Array = _place_on(s)
-		var way: Vector3 = ((place[1] as Vector3) + 0.7 * _way()).normalized()
+		var birth_s: float = opens_s + _rng.randf_range(-1.6, 2.2) * _plan.slow
+		_born_at(section, _rng.randi() % StationDeathPlaces.A_SECTION, birth_s)
+		var way: Vector3 = (_out + 0.7 * _way()).normalized()
 		var big: bool = (k + step_at) % 12 == 0
 		var speed: float = _rng.randf_range(25.0, 150.0) if big else 25.0 + 360.0 * pow(_rng.randf(), 2.0)
-		_add_scrap(place[0], way * speed, s.opens_s + _rng.randf_range(-1.6, 2.2), _rng.randf_range(20.0, 52.0) if big else _rng.randf_range(4.0, 17.0),
-				_rng.randf_range(4.0, 9.0), _rng.randf_range(0.55, 1.3))
+		_add_scrap(_at, way * speed, birth_s, _rng.randf_range(20.0, 52.0) if big else _rng.randf_range(4.0, 17.0), _rng.randf_range(4.0, 9.0),
+				_rng.randf_range(0.55, 1.3), _drum, _with)
 
 
-# The last blast: the whole length of the hull in one fireball that dies down toward its middle.
-func _lay_last_fire() -> void:
-	for k: int in 64:
-		var z: float = clampf(_rng.randfn(-2000.0, 4200.0), -9200.0, 9000.0)
-		var out: Vector3 = _way()
-		var middling: float = 1.0 - absf(z + 3000.0) / 12000.0
-		_add(&"fire", Vector3(0.0, 0.0, z) + out * (300.0 + 900.0 * middling), out * _rng.randf_range(40.0, 260.0), _plan.last_s + _rng.randf_range(-0.7, 0.5),
-				_rng.randf_range(1000.0, 1750.0) * (0.7 + 0.5 * middling), _rng.randf_range(2.8, 4.6) + 2.0 * middling, _rng.randf(), 1.0)
-	for k: int in 26:
-		_add(&"fire", Vector3(0.0, 0.0, _rng.randf_range(-7000.0, 1500.0)) + _way() * 500.0, _way() * _rng.randf_range(20.0, 120.0),
-				_plan.last_s + _rng.randf_range(0.2, 2.2), _rng.randf_range(900.0, 1700.0), _rng.randf_range(5.0, 7.5), _rng.randf(), 0.8)
-	_add(&"glow", Vector3(0.0, 0.0, -2800.0), Vector3.ZERO, _plan.last_s - 1.4, 9000.0, 9.5, 1.5, 0.7)
-	_add(&"glow", Vector3(0.0, 0.0, -2800.0), Vector3.ZERO, _plan.last_s - 3.5, 14000.0, 12.0, 0.22, 0.2)
+# One step of the last blast: all that is left of the hull in one fireball that dies down toward its middle.
+func _lay_last_fire(step_at: int) -> void:
+	for k: int in 10:
+		var late: bool = step_at * 10 + k >= 64
+		var birth_s: float = _plan.last_s + (_rng.randf_range(0.2, 2.2) if late else _rng.randf_range(-0.7, 0.5)) * _plan.slow
+		_born_last(birth_s, _rng.randf_range(-7000.0, 1500.0) if late else clampf(_rng.randfn(-2000.0, 4200.0), -9200.0, 9000.0), 6, true)
+		var fire: StringName = &"drum_fire" if _drum else &"fire"
+		if late:
+			_add(fire, _at, _way() * _rng.randf_range(10.0, 50.0), birth_s, _rng.randf_range(900.0, 1700.0), _rng.randf_range(5.0, 7.5), _rng.randf(),
+					0.8, _with)
+			continue
+		var middling: float = 1.0 - clampf(absf(_at.z + 3000.0) / 12000.0, 0.0, 1.0)
+		var out: Vector3 = (_way() + Vector3(_at.x, _at.y, 0.0).normalized()).normalized()
+		_add(fire, _at, out * _rng.randf_range(20.0, 120.0), birth_s, _rng.randf_range(1000.0, 1750.0) * (0.7 + 0.5 * middling),
+				_rng.randf_range(2.8, 4.6) + 2.0 * middling, _rng.randf(), 1.0, _with)
+
+
+func _lay_last_glow() -> void:
+	for glow: Array in [[-1.4, 9000.0, 9.5, 1.5, 0.7], [-3.5, 14000.0, 12.0, 0.22, 0.2]]:
+		var birth_s: float = _plan.last_s + float(glow[0]) * _plan.slow
+		_born_last(birth_s, -2800.0, 200, true)
+		_add(&"drum_glow" if _drum else &"glow", _at, Vector3.ZERO, birth_s, float(glow[1]), float(glow[2]), float(glow[3]), float(glow[4]), _with)
 
 
 func _lay_last_scraps(count: int) -> void:
 	for k: int in count:
-		var way: Vector3 = _way()
-		var big: bool = k % 15 == 0
+		var birth_s: float = _plan.last_s + _rng.randf_range(-0.2, 0.6) * _plan.slow
+		_born_last(birth_s)
+		var way: Vector3 = (_way() + (_at - Vector3(0.0, 0.0, -2800.0)) / 5200.0).normalized()
+		var big: bool = _scraps_laid % 15 == 0
 		var speed: float = _rng.randf_range(90.0, 380.0) if big else SHELL_MPS * (0.25 + 0.8 * sqrt(_rng.randf()))
-		_add_scrap(Vector3(way.x * 1500.0, way.y * 1500.0, -2800.0 + way.z * 5200.0), way * speed, _plan.last_s + _rng.randf_range(-0.2, 0.6),
-				_rng.randf_range(60.0, 190.0) if big else _rng.randf_range(6.0, 24.0), _rng.randf_range(6.5, 10.0), _rng.randf_range(0.6, 1.3))
+		_add_scrap(_at, way * speed, birth_s, _rng.randf_range(60.0, 190.0) if big else _rng.randf_range(6.0, 24.0), _rng.randf_range(6.5, 10.0),
+				_rng.randf_range(0.6, 1.3), _drum, _with)
 
 
 # --- its nodes ---------------------------------------------------------------------------------------------------
@@ -312,6 +483,8 @@ func _make_batch(kind: StringName, shader: Shader) -> void:
 	if shader == SCRAP and _scrap_material == null:
 		_scrap_material = _material(shader)
 	var material: ShaderMaterial = _scrap_material if shader == SCRAP else _material(shader)
+	if String(kind).begins_with("drum_"):
+		_on_drum.append(node)
 	_place(node, String(kind).capitalize(), material, 1 if shader == SCRAP else 2 if shader == FIRE else 0)
 
 
@@ -367,7 +540,7 @@ func _light() -> void:
 		rig.add_emitter(lamp)
 	var pose: Transform3D = global_transform
 	var z: float = _plan.front_z(age_s)
-	var on: float = smoothstep(_plan.starts_s(), _plan.starts_s() + 0.4, age_s) * (1.0 - smoothstep(_plan.last_s, _plan.last_s + 4.0, age_s))
+	var on: float = smoothstep(_plan.starts_s(), _plan.starts_s() + 0.4, age_s) * (1.0 - smoothstep(_plan.last_s, _plan.last_s + 4.0 * _plan.slow, age_s))
 	var flicker: float = 0.8 + 0.2 * sin(age_s * 23.0) * sin(age_s * 13.7)
 	_lamps[0].position = pose * Vector3(1500.0, 900.0, z - 500.0)
 	_lamps[1].position = pose * Vector3(-1500.0, -700.0, z - 900.0)
@@ -381,7 +554,7 @@ func _light() -> void:
 	_lamps[2].position = pose * Vector3(0.0, 0.0, StationDeathPlan.FACE_Z - 260.0)
 	_lamps[2].color = BAY_RED.lerp(Color(1.0, 0.62, 0.46), on)
 	_lamps[2].omni_range = lerpf(520.0, 1700.0, on)
-	_lamps[2].energy = maxf(0.5 + 1.2 * flash, 2.2 * on * (1.0 - smoothstep(5.0, 8.0, age_s)))
+	_lamps[2].energy = maxf(0.5 + 1.2 * flash, 2.2 * on * (1.0 - smoothstep(5.0 * _plan.slow, 8.0 * _plan.slow, age_s)))
 	_lamps[3].position = shot_eye + pose.basis * SHOT_LIGHT_OFFSET
 	_lamps[3].color = SHOT_LIGHT
 	_lamps[3].omni_range = 22000.0

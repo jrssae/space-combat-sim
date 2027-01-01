@@ -7,10 +7,11 @@ extends RefCounted
 ## Pure: `pose_at` is handed the actors' poses and the origin's local position by the caller, every frame, and keeps nothing
 ## between calls, so a shot is rebase-proof by construction: shift every pose and the pose moves by the same shift. The camera
 ## position runs on a Catmull-Rom curve through the keys (with their times, so uneven spacing does not kink it); the look-at
-## point and the field of view ease from key to key (smoothstep), so the aim starts and settles gently.
+## point and the field of view ease from key to key (smoothstep), so the aim starts and settles gently. In a `smooth` shot they run
+## on the same curve as the position and never rest at a key: for one long move through many keys.
 
 ## The keys of a shot, of one take, of a camera key, of a point and of a key's `up`.
-const SHOT_KEYS: Array[StringName] = [&"keys", &"takes", &"loop", &"feature"]
+const SHOT_KEYS: Array[StringName] = [&"keys", &"takes", &"loop", &"feature", &"smooth"]
 const TAKE_KEYS: Array[StringName] = [&"keys"]
 const FRAME_KEYS: Array[StringName] = [&"t", &"position", &"look_at", &"fov", &"roll", &"up"]
 const POINT_KEYS: Array[StringName] = [&"actor", &"offset", &"origin"]
@@ -68,6 +69,8 @@ var duration_s: float = 0.0
 var loop: bool = false
 ## An interesting shot allowed to run to `MAX_FEATURE_S` (data: `feature: true`).
 var feature: bool = false
+## The aim, the roll, and the field of view run on through the keys (data: `smooth: true`).
+var smooth: bool = false
 
 
 ## "" when every level of a shot's data (shot, takes, keys, points, up) holds only keys it reads, else the first stray one; the
@@ -120,6 +123,7 @@ static func from_dict(shot_id: StringName, data: Variant) -> Dictionary:
 	shot.id = shot_id
 	shot.loop = bool((data as Dictionary).get("loop", false))
 	shot.feature = bool((data as Dictionary).get("feature", false))
+	shot.smooth = bool((data as Dictionary).get("smooth", false))
 	var raw_takes: Variant = (data as Dictionary).get("takes")
 	if raw_takes == null:
 		var one: Variant = _parse_keys(shot, (data as Dictionary).get("keys"), where, 0.0)
@@ -252,17 +256,21 @@ func pose_at(t: float, actor_pose: Callable, origin_to_local: Callable) -> Pose:
 		return null
 	var span: float = b.t - a.t
 	var u: float = clampf((t - a.t) / span, 0.0, 1.0) if span > 0.0 else 0.0
-	var position: Vector3 = _curve(i, u, p1 as Vector3, p2 as Vector3, actor_pose, origin_to_local, take)
+	var position: Vector3 = _curve(i, u, p1 as Vector3, p2 as Vector3, func(k: int) -> Variant: return _place(keys[k].position, actor_pose, origin_to_local), take)
 	var eased: float = smoothstep(0.0, 1.0, u)
 	var pose := Pose.new()
 	var up: Vector3 = _up_of(a, actor_pose).lerp(_up_of(b, actor_pose), eased)
 	pose.look_at = (l1 as Vector3).lerp(l2 as Vector3, eased)
+	var lens := Vector2(lerpf(a.roll, b.roll, eased), lerpf(a.fov, b.fov, eased))
+	if smooth:
+		pose.look_at = _curve(i, u, l1 as Vector3, l2 as Vector3, func(k: int) -> Variant: return _place(keys[k].look_at, actor_pose, origin_to_local), take)
+		var run: Vector3 = _curve(i, u, _lens(i), _lens(mini(i + 1, _take_end(take) - 1)), _lens, take)
+		lens = Vector2(run.x, run.y)
 	pose.transform = _looking(position, pose.look_at, up if not up.is_zero_approx() else _up_of(a, actor_pose))
-	var roll: float = lerpf(a.roll, b.roll, eased)
-	if roll != 0.0:
+	if lens.x != 0.0:
 		# The camera turns the other way about its view axis, so the picture turns clockwise.
-		pose.transform.basis = pose.transform.basis * Basis(Vector3.BACK, deg_to_rad(roll))
-	pose.fov = lerpf(a.fov, b.fov, eased)
+		pose.transform.basis = pose.transform.basis * Basis(Vector3.BACK, deg_to_rad(lens.x))
+	pose.fov = lens.y
 	return pose
 
 
@@ -303,23 +311,28 @@ func _segment(t: float, take: int = 0) -> int:
 
 
 # Catmull-Rom through the segment's two keys, shaped by the keys either side. At the ends, or where a neighbour cannot be placed,
-# the missing neighbour mirrors the segment so the curve still runs smoothly.
-func _curve(i: int, u: float, p1: Vector3, p2: Vector3, actor_pose: Callable, origin_to_local: Callable, take: int = 0) -> Vector3:
+# the missing neighbour mirrors the segment so the curve still runs smoothly. `placed(key) -> Vector3 or null` gives what runs on it.
+func _curve(i: int, u: float, p1: Vector3, p2: Vector3, placed: Callable, take: int = 0) -> Vector3:
 	var first: int = take_starts[take]
 	var end: int = _take_end(take)
 	if end - first == 1:
 		return p1
 	var t1: float = keys[i].t
 	var t2: float = keys[i + 1].t
-	var p0: Variant = _place(keys[i - 1].position, actor_pose, origin_to_local) if i > first else null
+	var p0: Variant = placed.call(i - 1) if i > first else null
 	var t0: float = keys[i - 1].t if p0 != null else t1 - (t2 - t1)
 	if p0 == null:
 		p0 = p1 * 2.0 - p2
-	var p3: Variant = _place(keys[i + 2].position, actor_pose, origin_to_local) if i + 2 < end else null
+	var p3: Variant = placed.call(i + 2) if i + 2 < end else null
 	var t3: float = keys[i + 2].t if p3 != null else t2 + (t2 - t1)
 	if p3 == null:
 		p3 = p2 * 2.0 - p1
 	return p1.cubic_interpolate_in_time(p2, p0 as Vector3, p3 as Vector3, u, t2 - t1, t0 - t1, t3 - t1)
+
+
+# Key `k`'s roll and field of view.
+func _lens(k: int) -> Vector3:
+	return Vector3(keys[k].roll, keys[k].fov, 0.0)
 
 
 # A key's up in the World: its actor's direction, or the world's up (also when the actor is gone).

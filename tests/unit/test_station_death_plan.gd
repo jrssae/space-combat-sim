@@ -3,7 +3,7 @@ extends GutTest
 ## hull before the last blast, nothing but the wreckage is left at its end, and its shot is as long as a cut scene of it may be.
 
 const HULL_ENDS := Vector2(-10275.0, 10275.0)
-const SHOT_S := Vector2(12.0, 20.0)
+const SHOT_S := Vector2(12.0, 27.0)
 
 var _data: Dictionary = JsonFile.object_if_any(StationDeathPlan.PATH)
 
@@ -98,7 +98,7 @@ func _actors(to_planet: Vector3) -> Callable:
 
 func test_no_cut_lands_on_nearly_the_same_angle_wherever_the_planet_is() -> void:
 	for plan: StationDeathPlan in _plans():
-		assert_between(plan.shot.duration_s, 12.0, 20.0, "%s: a whole scene" % plan.id)
+		assert_between(plan.shot.duration_s, SHOT_S.x, SHOT_S.y, "%s: a whole scene" % plan.id)
 		for k: int in 72:
 			var way := Vector3(sin(TAU * k / 36.0), 0.0 if k < 36 else 0.7, cos(TAU * k / 36.0)).normalized()
 			for take: int in range(1, plan.shot.take_starts.size()):
