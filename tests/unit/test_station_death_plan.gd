@@ -50,6 +50,13 @@ func test_a_scrap_burns_up_before_the_fire_is_over_and_one_that_stays_does_not()
 		assert_lt(plan.burnt(latest, plan.over_s, true), 0.6, "%s: wreckage stays" % plan.id)
 
 
+func test_the_plating_drops_out_of_the_frame_before_the_fire_is_there() -> void:
+	for plan: StationDeathPlan in _plans():
+		assert_eq(plan.bared(5.0, 5.0 - plan.lead_of(5.0)), 0.0, "%s: whole until then" % plan.id)
+		assert_between(plan.bared(5.0, 5.0), 0.2, 0.8, "%s: a bare frame as the fire comes" % plan.id)
+		assert_between(plan.bared(5.0, 5.0 + plan.loose_s), 0.8, 1.0, "%s: little else as it tears" % plan.id)
+
+
 func test_the_wreckage_is_a_few_of_the_scraps_there_are() -> void:
 	var plan: StationDeathPlan = _plans()[0]
 	var kept: int = 0
@@ -81,3 +88,41 @@ func test_its_sounds_are_ones_the_game_has_in_the_order_they_come() -> void:
 			assert_gte(float(row[0]), last, "%s: in order" % plan.id)
 			last = float(row[0])
 			assert_true(StringName(str(row[1])) in AudioDirector.SOUND_NAMES or StringName(str(row[1])) in AudioDirector.PICK_NAMES, "%s is a sound" % row[1])
+
+
+# The poses a shot is measured by: the station at the middle, its planet along `to_planet`.
+func _actors(to_planet: Vector3) -> Callable:
+	return func(actor: String) -> Variant:
+		return Transform3D.IDENTITY if actor == StationDeathDirector.SHOT_ACTOR else StationDeathPlan.far_side(Transform3D.IDENTITY, to_planet)
+
+
+func test_no_cut_lands_on_nearly_the_same_angle_wherever_the_planet_is() -> void:
+	for plan: StationDeathPlan in _plans():
+		assert_between(plan.shot.duration_s, 12.0, 20.0, "%s: a whole scene" % plan.id)
+		for k: int in 72:
+			var way := Vector3(sin(TAU * k / 36.0), 0.0 if k < 36 else 0.7, cos(TAU * k / 36.0)).normalized()
+			for take: int in range(1, plan.shot.take_starts.size()):
+				var t: float = plan.shot.keys[plan.shot.take_starts[take]].t
+				var before: CinematicShot.Pose = plan.shot.pose_at(t - 0.001, _actors(way), Callable())
+				var after: CinematicShot.Pose = plan.shot.pose_at(t + 0.001, _actors(way), Callable())
+				assert_true(CutAngle.is_new(before.transform, after.transform, after.look_at), "%s, cut %d, planet %s: %s" % [plan.id, take, way,
+						CutAngle.describe(before.transform, after.transform, after.look_at)])
+
+
+func test_a_far_view_has_the_planet_behind_the_station() -> void:
+	var side: Transform3D = StationDeathPlan.far_side(Transform3D.IDENTITY, Vector3.RIGHT)
+	assert_almost_eq(-side.basis.z, Vector3.RIGHT, Vector3.ONE * 1e-4)
+	assert_almost_eq(side.basis.x, Vector3.FORWARD, Vector3.ONE * 1e-4, "the docking bay to the right")
+	assert_almost_eq(side.basis.determinant(), 1.0, 1e-4)
+
+
+func test_the_next_one_shown_is_never_the_last_again() -> void:
+	var seen: Dictionary = {}
+	var last: StringName = &""
+	for k: int in 60:
+		var next: StringName = StationDeathPlan.drawn(k, last)
+		assert_ne(next, last)
+		assert_eq(next, StationDeathPlan.drawn(k, last), "the same seed, the same draw")
+		seen[next] = true
+		last = next
+	assert_eq(seen.size(), StationDeathPlan.names().size(), "every one gets its turn")

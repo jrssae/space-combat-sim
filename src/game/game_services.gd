@@ -117,6 +117,8 @@ var welder: TenderWelder = null
 var tours: TourDirector = null
 ## The station's destruction: its break-up and its camera shots.
 var station_death: StationDeathDirector = null
+## The run's end when the station is lost.
+var station_loss: StationLoss = null
 ## The running mission, or null: free flight and the sandbox have none.
 var mission: MissionRunner = null
 ## The objectives the target menu, the HUD and the pause menu show: the mission's, or free flight's events'.
@@ -153,7 +155,8 @@ func control_mark(action: StringName) -> String:
 ## The running mission holds the player's controls, or a gate jump does, or the player is on a Cobra bay's rack, or it is
 ## docking: the ship flies on without them.
 func controls_locked() -> bool:
-	return (mission != null and mission.api != null and mission.api.controls_locked) or autopilot_has_ship()
+	return (mission != null and mission.api != null and mission.api.controls_locked) or autopilot_has_ship() \
+			or (station_loss != null and station_loss.on)
 
 
 ## The game flies the player's ship for him: a gate jump, a launch, a docking, a cargo visit or his own ship's jump.

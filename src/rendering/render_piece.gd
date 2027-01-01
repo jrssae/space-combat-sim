@@ -236,6 +236,7 @@ func drop_far() -> void:
 	set_hull_shadows(HullShadows.NONE)
 	for child: Node in get_children():
 		if is_far_level(child):
+			FarSwaps.drop(child.get_instance_id())  # else the next change of lens would show it again
 			(child as Node3D).visible = false
 		elif child is Node3D and not far_nodes.is_empty():
 			(child as Node3D).visibility_parent = NodePath()

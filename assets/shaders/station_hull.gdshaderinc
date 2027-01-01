@@ -127,7 +127,8 @@ void fragment() {
 #ifdef STATION_BREAKS
 	// First: a scrap is drawn from its whole section, most of which is not its own and must cost next to nothing.
 	float rim = break_rim(p);
-	if (rim < 0.0) {
+	float frame = rim < 0.0 ? -1.0 : break_frame(p, v_nrm);
+	if (frame < 0.0) {
 		discard;
 	}
 #endif
@@ -211,6 +212,6 @@ void fragment() {
 	}
 #endif
 #ifdef STATION_BREAKS
-	break_dress(p, rim, FRONT_FACING, ALBEDO, ROUGHNESS, METALLIC, CLEARCOAT, SPECULAR, EMISSION);
+	break_dress(p, rim, frame, FRONT_FACING, ALBEDO, ROUGHNESS, METALLIC, CLEARCOAT, SPECULAR, EMISSION);
 #endif
 }

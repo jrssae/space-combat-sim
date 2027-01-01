@@ -7,6 +7,9 @@ extends Node
 ##
 ## Console: command and provider `stationdeath` (`play <variant>` with its shot, `destroy` as a fight would, `status`, `restore`).
 
+## The station is lost, and its destruction has begun. Not for the console's `play`, which only shows it.
+signal lost(station: Station)
+
 const NODE_NAME: StringName = &"StationDeathDirector"
 const PROVIDER: StringName = &"stationdeath"
 const ACTIONS: Array[StringName] = [&"status", &"play", &"destroy", &"restore"]
@@ -15,9 +18,11 @@ const PREPARE_AFTER_S: float = 1.0
 const PREPARE_US: int = 1500
 ## Frames the renderer is shown everything, unseen, to make its pipelines.
 const WARM_FRAMES: int = 4
-## How long the wreckage takes to go cold, s.
-const COOLS_S: float = 45.0
+## How fast the wreckage goes dark, s (to a third of its glow).
+const COOLS_S: float = 4.5
 const SHOT_ACTOR: String = "station"
+## The actor of the far views: on the station, its -z toward the planet, so a camera on its +z side has the planet behind the fire.
+const FAR_SIDE: String = "far_side"
 ## In the shot a blast is heard from no farther than this, m: the camera stands kilometers off, and the picture is full of fire.
 const HEARD_FROM_M: float = 260.0
 
@@ -29,8 +34,13 @@ var playing: bool = false
 var age_s: float = 0.0
 ## The longest step of the making, and the first frame's cost once it plays, microseconds (readouts).
 var prepare_max_us: int = 0
+var prepare_longest: String = ""
 var start_us: int = 0
 var advance_max_us: int = 0
+
+# How many times the destruction was shown in this session, and the variant shown last: the next one is another.
+static var _times: int = 0
+static var _last_shown: StringName = &""
 
 var _station: Station = null
 var _stood_s: float = 0.0
@@ -49,6 +59,9 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	# Built now, while the flight loads, not in the frame that first uses each.
+	for shader: Shader in [StationBreakup.SHADER, StationDeathFx.GLOW, StationDeathFx.FIRE, StationDeathFx.SCRAP, StationDeathFx.SHELL, StationDeathFx.RING]:
+		shader.get_rid()
 	if services.director != null:
 		services.director.station_destroyed.connect(_on_station_destroyed)
 	_register_console()
@@ -131,10 +144,30 @@ static func far_look(station: Station) -> Node3D:
 
 
 func _on_station_destroyed(station: Station) -> void:
-	if playing or station != _station and _station != null:
+	if playing:
 		return
+	_station = station if _station == null else _station
+	if station == _station:
+		_begin(station)
+	if not _with_shot:
+		lost.emit(station)
+	elif playing:
+		film(false)
+	_with_shot = false
+
+
+## Films the destruction with its plan's shot, which nothing but clearing `CameraRig.last_shot` takes off the screen while `last`.
+func film(last: bool = true) -> void:
+	if not playing or services.camera_rig == null:
+		return
+	_times += 1
+	_last_shown = plan.id
+	services.camera_rig.play_shot(plan.shot, _actor_pose, _origin_to_local)
+	services.camera_rig.last_shot = last
+
+
+func _begin(station: Station) -> void:
 	var began: int = Time.get_ticks_usec()  # a readout only
-	_station = station
 	if plan == null:
 		_begin_making(_drawn_variant())
 	while plan != null and not _is_made():
@@ -147,10 +180,8 @@ func _on_station_destroyed(station: Station) -> void:
 	_sounds_played = 0
 	advance_max_us = 0
 	fx.show_all(true)
+	breakup.show_unseen(false)  # it may die while they are still shown to the renderer
 	leave_play(station)
-	if _with_shot:
-		services.camera_rig.play_shot(plan.shot, _actor_pose, _origin_to_local)
-	_with_shot = false
 	start_us = Time.get_ticks_usec() - began
 
 
@@ -161,6 +192,9 @@ func _draw() -> void:
 	var began: int = Time.get_ticks_usec()  # a readout only
 	var now: float = lerpf(_was_s, age_s, Engine.get_physics_interpolation_fraction())
 	breakup.advance(now)
+	fx.shot_lit = services.camera_rig != null and services.camera_rig.is_playing_shot() and services.camera_rig.playing_shot() == plan.shot
+	if fx.shot_lit:
+		fx.shot_eye = services.camera_rig.active_camera().global_position
 	var sun: DirectionalLight3D = services.space_environment.key_star if services.space_environment != null else null
 	if sun != null:
 		fx.advance(now, sun.global_basis.z, sun.light_color.srgb_to_linear() * sun.light_energy)
@@ -199,8 +233,7 @@ func _end() -> void:
 
 
 func _drawn_variant() -> StringName:
-	var all: PackedStringArray = StationDeathPlan.names()
-	return StringName(all[absi(hash([services.scenario_seed, "station_death"])) % all.size()])
+	return StationDeathPlan.drawn(hash([services.scenario_seed, _times]), _last_shown)
 
 
 func _begin_making(variant: StringName) -> void:
@@ -232,7 +265,10 @@ func _prepare_some(budget_us: int) -> void:
 				_fx_listed = true
 		else:
 			fx.step()
-		prepare_max_us = maxi(prepare_max_us, Time.get_ticks_usec() - step_began)
+		var took: int = Time.get_ticks_usec() - step_began
+		if took > prepare_max_us:
+			prepare_max_us = took
+			prepare_longest = "%s, %d left" % [fx.doing if breakup.is_ready() else breakup.doing, breakup.left() + fx.left()]
 	if _is_made() and _warm_left > 0 and not playing:
 		_warm_left -= 1
 		breakup.show_unseen(_warm_left > 0)
@@ -258,17 +294,36 @@ func _cool(delta: float) -> void:
 	if _wreckage.is_empty():
 		return
 	_wreck_age_s += delta
-	var heat: float = 0.9 * pow(1.0 - clampf(_wreck_age_s / COOLS_S, 0.0, 1.0), 3.0)
+	var heat: float = 0.9 * exp(-_wreck_age_s / COOLS_S)
 	for picture: Variant in _wreckage:
 		if is_instance_valid(picture):
 			(picture as MeshInstance3D).set_instance_shader_parameter(&"break_heat", heat)
 			(picture as MeshInstance3D).set_instance_shader_parameter(&"burn", lerpf(0.42, 0.3, heat))
-	if _wreck_age_s >= COOLS_S:
+	if _wreck_age_s >= 8.0 * COOLS_S:
 		_wreckage.clear()
 
 
 func _actor_pose(actor: String) -> Variant:
-	return _station.get_global_transform_interpolated() if actor == SHOT_ACTOR and is_instance_valid(_station) else null
+	if not is_instance_valid(_station):
+		return null
+	var home: Transform3D = _station.get_global_transform_interpolated()
+	match actor:
+		SHOT_ACTOR:
+			return home
+		FAR_SIDE:
+			return StationDeathPlan.far_side(home, _way_to_planet())
+	return null
+
+
+# The way from the station to the planet it orbits, in the World's frame.
+func _way_to_planet() -> Vector3:
+	var host: StarSystemHost = services.star_system
+	var rel: PackedFloat64Array = host.system.relative_state(StarSystemHost.CENTRE, StarSystemHost.DEFAULT_ANCHOR, services.world.system_time()) \
+			if host != null and host.system != null and host.system.is_valid() else PackedFloat64Array()
+	if rel.size() < 3:
+		return Vector3.DOWN
+	var seen: PackedFloat64Array = ScaledPlacement.to_game(rel)
+	return Vector3(seen[0], seen[1], seen[2]).normalized()
 
 
 func _origin_to_local(offset: PackedFloat64Array) -> Vector3:
@@ -289,6 +344,7 @@ func _register_console() -> void:
 		&"state": {"get": describe, "doc": "The station's destruction: which one is ready, or how far it has played"},
 		&"playing": {"get": func() -> bool: return playing, "type": TYPE_BOOL, "doc": "The station is coming apart"},
 		&"prepare_max_us": {"get": func() -> int: return prepare_max_us, "doc": "The longest single step of making it ahead, us"},
+		&"prepare_longest": {"get": func() -> String: return prepare_longest, "doc": "Which step that was"},
 		&"start_us": {"get": func() -> int: return start_us, "doc": "What starting it cost the frame the station died, us"},
 		&"advance_max_us": {"get": func() -> int: return advance_max_us, "doc": "The costliest frame of its script since, us"},
 	}), self)

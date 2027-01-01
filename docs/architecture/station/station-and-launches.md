@@ -56,8 +56,8 @@ native/src/surface_rows.rs       ScsSimCore.set_surface / set_surface_owner / cl
   live grid mount within its radius (`GridMountHealth.nearest`) or the `command` (bridge) or `reactor` section takes the full
   damage and the hull half; any other hit lowers its section and the hull; a lost section's hits go to the hull. The reactor at
   0 or the hull at 0 destroys the station (`Station.station_destroyed`; the destruction director draws and sets off its blast,
-  `station_damage.babylon5.blast`; it comes apart, see "Destroyed" below), and a mission that needs it (`MissionApi.needs_station`,
-  default true) ends lost ("station destroyed"). The command section at 0, the reactor at or below 10 % (Q78) or the hull below
+  `station_damage.babylon5.blast`; it comes apart, see "Destroyed" below), and every mission
+  ends lost ("station destroyed"). The command section at 0, the reactor at or below 10 % (Q78) or the hull below
   10 % leaves a hulk. With no power (`Station.has_power`) its grid stays off (`StationGrid.set_powered`), its lights, bay and grid
   lamps and hull glow go out, and launches, docking and civilian traffic refuse; a docking under way aborts at once (Q78: a ship
   on its way in is its pilot's again, one inside is let out off the bow, a civilian coming in, freighters too, turns away, and a liner's shuttle inside is let out off the bow). No mission flag protects it. Section kinds and the blast row are in
@@ -66,7 +66,9 @@ native/src/surface_rows.rs       ScsSimCore.set_surface / set_surface_owner / cl
   blast, the shot) from the time since the death alone. `StationBreakup` tears the drawn sections: a scrap draws its section's mesh and its shader keeps
   the part nearest its own seed. `StationDeathFx` is static multimeshes whose shaders know a whole life, so it costs the script next to nothing. All of
   it is made ahead over frames. The station leaves play at once (`leave_play`), loses a section's shapes as it tears, and leaves the world
-  when the fire is out (`FarPropHost.lose_station`); a few scraps stay as `CapitalWrecks` bodies. Its shot is longer than a scenario's takes may be.
+  when the fire is out (`FarPropHost.lose_station`); a few scraps stay as `CapitalWrecks` bodies. Its shots are longer than a scenario's takes may be.
+- **The run ends with it.** `StationLoss`: in a mission, or in free flight within `SCENE_WITHIN_M` (100 km), the shot takes the picture for good
+  (`CameraRig.last_shot`), it goes black, and `Game.show_station_lost` opens the debrief with the loss alone. It outranks a win or the pilot's death.
 - **Marker.** `BABYLON 5`, `earth_alliance`, kind `PROP`, broadcasting to 1 000 km (the AI hears it, M3-T17).
 - **Cost.** Jolt's physics stage with a fighter in the tunnel, along the spine and along the drum: +11 to +31 us a tick on a quiet
   machine (one and six core threads), +43 to +91 us under load (`test_station_jolt_cost`, slow).

@@ -53,8 +53,6 @@ const MODE_CHOICES: Array[StringName] = [&"cockpit", &"chase"]
 const CHASE_DISTANCES: Dictionary[StringName, float] = {&"nearer": 0.75, &"normal": 1.0, &"farther": 1.5}
 ## How far ahead of a fighter the chase camera looks, m.
 const LOOK_AHEAD_M: float = 40.0
-## Seconds the backdrop takes to blend in from the player's view.
-const BACKDROP_BLEND_S: float = 1.0
 const _REMOTE_NAME: StringName = &"CockpitCameraRemote"
 
 ## Chase pose tunables. `setup` replaces `offset_local` with the ship's chase anchor; `smoothing_s` follows the
@@ -100,6 +98,8 @@ var _backdrop_phase: float = 0.0
 var _backdrop_age_s: float = 0.0
 var _backdrop_from: Transform3D = Transform3D.IDENTITY
 
+## The shot on screen is the run's last: until this is false again no other takes its place, and it holds its final view.
+var last_shot: bool = false
 ## Every cut, with the views either side (M10-T100).
 var cuts: CutLog = CutLog.new()
 ## A folder the frames either side of each cut are saved in, for review sheets; "" saves none.
@@ -374,15 +374,14 @@ func advance_backdrop(delta: float) -> void:
 	_backdrop_phase = fposmod(_backdrop_phase + delta / _backdrop_loop_s, 1.0)
 	_backdrop_age_s += delta
 	var goal: Transform3D = _target.get_global_transform_interpolated() * _backdrop.transform_at(_backdrop_phase)
-	var w: float = smoothstep(0.0, 1.0, _backdrop_age_s / BACKDROP_BLEND_S)
-	var shown := Transform3D(_backdrop_from.basis.orthonormalized().slerp(goal.basis.orthonormalized(), w).orthonormalized(),
-			_backdrop_from.origin.lerp(goal.origin, w))
-	cinematic_camera.global_transform = shown
+	cinematic_camera.global_transform = PauseOrbitPath.blended(_backdrop_from, goal, _backdrop_age_s)
 
 
 ## Plays `shot` on the cinematic camera from its start, replacing any shot playing. `actor_pose(name)` and `origin_to_local(offset)`
 ## place its points every frame (`CinematicShot.pose_at`).
 func play_shot(shot: CinematicShot, actor_pose: Callable, origin_to_local: Callable) -> void:
+	if last_shot:
+		return
 	var from_id: String = CutLog.PILOT
 	var before: Transform3D = active_camera().global_transform
 	if not _leaving.is_empty() and int(_leaving["frame"]) == Engine.get_process_frames():
@@ -411,7 +410,7 @@ func play_shot(shot: CinematicShot, actor_pose: Callable, origin_to_local: Calla
 
 ## Ends the shot playing now and goes back to the mode it left. Nothing happens with no shot.
 func stop_shot() -> void:
-	if _shot == null:
+	if _shot == null or last_shot:
 		return
 	var ended: StringName = _shot.id
 	var before: Transform3D = cinematic_camera.global_transform

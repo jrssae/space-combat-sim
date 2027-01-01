@@ -8,9 +8,12 @@ extends Node3D
 ## `prepare` makes everything ahead, a little every frame, with nothing shown; `advance` plays it.
 
 const SHADER: Shader = preload("res://assets/shaders/station_hull_breaking.gdshader")
+## Each scrap draws its whole section again, most of it cut away: in the fire a coarser level of detail does.
+const SCRAP_LOD_BIAS: float = 0.2
 const BURN_CELL_M: float = 150.0
-const RIM := Color(1.0, 0.42, 0.22)
-const HIT_POINTS_MAX: int = 1500
+const RIM := Color(1.0, 0.3, 0.2)
+## How much of its plating the wreckage has lost.
+const WRECK_BARED: float = 0.25
 const WRECK_MASS_KG: float = 4.0e9
 
 
@@ -49,6 +52,8 @@ signal wrecked(picture: MeshInstance3D)
 var station: Station = null
 var plan: StationDeathPlan = null
 var sections: Array[Section] = []
+## The step of the work it last did (a readout).
+var doing: StringName = &""
 var age_s: float = 0.0
 
 var _to_do: Array[Callable] = []
@@ -73,8 +78,15 @@ func prepare(p_station: Station, p_plan: StationDeathPlan) -> void:
 ## Does one piece of the work left; whether there is more.
 func step() -> bool:
 	if not _to_do.is_empty():
-		(_to_do.pop_front() as Callable).call()
+		var work: Callable = _to_do.pop_front()
+		doing = work.get_method()
+		work.call()
 	return not _to_do.is_empty()
+
+
+## How many steps of the work are left.
+func left() -> int:
+	return _to_do.size()
 
 
 func is_ready() -> bool:
@@ -100,8 +112,9 @@ func _make_section(section_name: String, node: MeshInstance3D, on_drum: bool) ->
 	var seed_value: int = hash([section_name, String(plan.id)])
 	var box: AABB = Transform3D(Basis.IDENTITY, s.origin) * node.mesh.get_aabb()
 	s.seeds = StationDeathPlan.seeds_for(box, plan.scraps_of(section_name), seed_value)
+	var round_m: float = 0.5 * box.size.x if StationDeathPlan.goes_round(box) else 0.0
 	for i: int in node.mesh.get_surface_count():
-		s.materials.append(_breaking(node.get_active_material(i) as ShaderMaterial, s.seeds))
+		s.materials.append(_breaking(node.get_active_material(i) as ShaderMaterial, s.seeds, round_m))
 	for body: Node in [station.drum_body if on_drum else station.frame_body]:
 		for child: Node in body.get_children():
 			if child is CollisionShape3D and String(child.name).begins_with(section_name.to_pascal_case()):
@@ -112,7 +125,7 @@ func _make_section(section_name: String, node: MeshInstance3D, on_drum: bool) ->
 
 
 # The section's hull material as it burns, with the seeds it tears round; null for a surface of another kind.
-func _breaking(worn: ShaderMaterial, seeds: PackedVector3Array) -> ShaderMaterial:
+func _breaking(worn: ShaderMaterial, seeds: PackedVector3Array, round_m: float) -> ShaderMaterial:
 	if worn == null or not worn.shader in [StationHullMaterial.SHADER, StationSkinOpenings.SHADER]:
 		return null
 	var made: ShaderMaterial = StationHullMaterial.copy_of(worn)
@@ -124,6 +137,7 @@ func _breaking(worn: ShaderMaterial, seeds: PackedVector3Array) -> ShaderMateria
 	made.set_shader_parameter(&"flood_count", 0)
 	made.set_shader_parameter(&"break_count", seeds.size())
 	made.set_shader_parameter(&"break_seeds", rows)
+	made.set_shader_parameter(&"break_round_m", round_m)
 	made.set_shader_parameter(&"burn_cell_m", BURN_CELL_M)
 	made.set_shader_parameter(&"burn_rim", RIM)
 	return made
@@ -147,6 +161,7 @@ func _make_scrap(s: Section, k: int, box: AABB, seed_value: int) -> void:
 	var node := MeshInstance3D.new()
 	node.name = "%s_%d" % [s.name.to_pascal_case(), k]
 	node.mesh = s.node.mesh
+	node.lod_bias = SCRAP_LOD_BIAS
 	for i: int in s.materials.size():
 		if s.materials[i] != null:
 			node.set_surface_override_material(i, s.materials[i])
@@ -166,18 +181,32 @@ func _make_scrap(s: Section, k: int, box: AABB, seed_value: int) -> void:
 		scrap.hull = _hull_of(s, k)
 
 
-# The outermost points of scrap `k`'s part of its section's mesh, round its middle: what ships run into once it is wreckage.
+static func _corners_of(shape: Shape3D) -> PackedVector3Array:
+	if shape is ConvexPolygonShape3D:
+		return (shape as ConvexPolygonShape3D).points
+	var half := Vector3.ONE * 50.0
+	if shape is BoxShape3D:
+		half = (shape as BoxShape3D).size * 0.5
+	elif shape is CapsuleShape3D:
+		half = Vector3((shape as CapsuleShape3D).radius, (shape as CapsuleShape3D).height * 0.5, (shape as CapsuleShape3D).radius)
+	var out := PackedVector3Array()
+	for k: int in 8:
+		out.append(half * Vector3(1.0 if k & 1 else -1.0, 1.0 if k & 2 else -1.0, 1.0 if k & 4 else -1.0))
+	return out
+
+
+# The outermost points of scrap `k`'s part of its section's collision shapes, round its middle: what ships run into once it is wreckage.
 func _hull_of(s: Section, k: int) -> PackedVector3Array:
-	var vertices: PackedVector3Array = s.node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var own := PackedVector3Array()
-	for i: int in range(0, vertices.size(), maxi(vertices.size() / HIT_POINTS_MAX, 1)):
-		var at: Vector3 = vertices[i] + s.origin
-		var nearest: int = 0
-		for j: int in s.seeds.size():
-			if at.distance_squared_to(s.seeds[j]) < at.distance_squared_to(s.seeds[nearest]):
-				nearest = j
-		if nearest == k:
-			own.append(at - s.seeds[k])
+	for shape: CollisionShape3D in s.shapes:
+		for corner: Vector3 in _corners_of(shape.shape):
+			var at: Vector3 = shape.transform * corner
+			var nearest: int = 0
+			for j: int in s.seeds.size():
+				if at.distance_squared_to(s.seeds[j]) < at.distance_squared_to(s.seeds[nearest]):
+					nearest = j
+			if nearest == k:
+				own.append(at - s.seeds[k])
 	var out := PackedVector3Array()
 	for x: int in [-1, 0, 1]:
 		for y: int in [-1, 0, 1]:
@@ -230,14 +259,14 @@ func advance(p_age_s: float) -> void:
 			(gone as Node3D).visible = false
 	for s: Section in sections:
 		var since: float = age_s - s.opens_s
-		if since < 0.0:
+		if since < -plan.lead_of(s.opens_s):
 			continue
 		if s.state == 0:
 			_set_alight(s)
 		if s.state == 1 and since >= plan.loose_s:
 			_tear(s)
 		if s.state == 1:
-			_dress(s.node, plan.burnt(s.opens_s, age_s, false), clampf(since / plan.loose_s, 0.0, 1.0))
+			_dress(s.node, plan.burnt(s.opens_s, age_s, false), smoothstep(-plan.lead_of(s.opens_s), plan.loose_s, since), plan.bared(s.opens_s, age_s))
 		else:
 			_move(s, since - plan.loose_s)
 
@@ -286,12 +315,14 @@ func _move(s: Section, flown_s: float) -> void:
 		var turned := Basis(scrap.axis, scrap.turn_rad_s * flown_s)
 		scrap.node.transform = Transform3D(Basis.IDENTITY, at) * scrap.base * Transform3D(turned, scrap.pivot) \
 				* Transform3D(Basis.IDENTITY, s.origin - scrap.pivot)
-		_dress(scrap.node, burnt, heat)
+		var bared: float = plan.bared(s.opens_s, age_s)
+		_dress(scrap.node, burnt, heat, minf(bared, WRECK_BARED) if scrap.stays else bared)
 
 
-static func _dress(node: MeshInstance3D, burnt: float, heat: float) -> void:
+static func _dress(node: MeshInstance3D, burnt: float, heat: float, bared: float) -> void:
 	node.set_instance_shader_parameter(&"burn", burnt)
 	node.set_instance_shader_parameter(&"break_heat", heat)
+	node.set_instance_shader_parameter(&"break_open", bared)
 
 
 # A scrap that stays: a body in the world from now on, drifting with the station's own fall and what the fire gave it.
@@ -321,7 +352,7 @@ func _leave_as_wreckage(s: Section, scrap: Scrap) -> void:
 			chunk.mesh_instance.set_surface_override_material(i, s.materials[i])
 	chunk.mesh_instance.set_instance_shader_parameter(&"break_cell", float(s.seeds.find(scrap.pivot)))
 	chunk.mesh_instance.set_instance_shader_parameter(&"burn_lights", 0.0)
-	_dress(chunk.mesh_instance, 0.3, 1.0)
+	_dress(chunk.mesh_instance, 0.3, 1.0, WRECK_BARED)
 	wrecks.take_loose(Station.DISPLAY_NAME, [chunk] as Array[CapitalChunk])
 	var thrown: Vector3 = scrap.base.basis * scrap.thrown * 0.5
 	chunk.release(world.rest_velocity() + station.global_basis * (scrap.carried + thrown), station.global_basis * scrap.axis * scrap.turn_rad_s)

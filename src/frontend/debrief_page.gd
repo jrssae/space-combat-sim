@@ -2,7 +2,7 @@ class_name DebriefPage
 extends ChoiceListScreen
 ## The debrief's one page (architecture §18.7): one box in the middle of the window, the verdict as a banner over its width, then the mission and
 ## why it ended, the objectives with the mission's notes on the left and the results as a table on the right, and the choices in one
-## row at the bottom. A long middle scrolls and the choices stay in place.
+## row at the bottom. A long middle scrolls and the choices stay in place. After the loss of Babylon 5 the middle holds one text alone.
 
 const WON_COLOR: Color = Color(0.7, 1.0, 0.78)
 const LOST_COLOR: Color = Color(1.0, 0.5, 0.44)
@@ -30,14 +30,24 @@ func setup_debrief(model: DebriefModel) -> void:
 	_banner = VerdictBanner.new(title, model.success)
 	add_child(_banner)
 	move_child(_banner, 0)
-	var head: VBoxContainer = _column(self, PART_GAP)
-	if not model.title.is_empty():
-		_label(head, model.title, &"Headline")
-	if not model.reason_text().is_empty():
-		_label(head, model.reason_text())
-	add_child(HSeparator.new())
+	if not model.station_lost:
+		var head: VBoxContainer = _column(self, PART_GAP)
+		if not model.title.is_empty():
+			_label(head, model.title, &"Headline")
+		if not model.reason_text().is_empty():
+			_label(head, model.reason_text())
+		add_child(HSeparator.new())
 	_text = ScrollText.new()
 	add_child(_text)
+	if model.station_lost:
+		_label(_text, DebriefModel.TEXT_STATION_LOST, &"Headline").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	else:
+		_fill(model)
+	_fill_foot()
+
+
+# The middle: the objectives and notes on the left, the results on the right.
+func _fill(model: DebriefModel) -> void:
 	var columns := HBoxContainer.new()
 	columns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	columns.add_theme_constant_override(&"separation", COLUMN_GAP)
@@ -46,6 +56,10 @@ func setup_debrief(model: DebriefModel) -> void:
 	var right: VBoxContainer = _column(columns, PART_GAP)
 	right.size_flags_horizontal = Control.SIZE_FILL
 	_fill_results(right, model)
+
+
+# Under it: the scroll's hint and the choices.
+func _fill_foot() -> void:
 	_hint = SymbolLabel.new()
 	_hint.theme_type_variation = &"Small"
 	add_child(_hint)

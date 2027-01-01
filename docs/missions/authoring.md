@@ -234,7 +234,7 @@ Each rule names the code or test that holds it.
   until it is through. A fighter riding docked on its carrier (`"carrier": {"arrival": "docked"}`) is in play at once.
 - **Nothing after the end.** After `end` a step that waits never resumes and world changes are ignored.
 - **`until_objective` on a hidden objective** warns and waits until it is shown and finished: `objective_add` it first.
-- **Babylon 5 falling fails the mission** (`station destroyed`) unless the script sets `m.needs_station = false`.
+- **Babylon 5 falling loses every mission** at once (`station destroyed`), with its own cut scene and screen; no script can prevent it.
 
 ## The check
 

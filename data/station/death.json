@@ -1,18 +1,61 @@
-{"_doc": "How Babylon 5 comes apart when it is destroyed (StationDeathPlan, StationBreakup, StationDeathFx, StationDeathDirector). Times are seconds after its death, places meters in the station's frame (-z the docking bay's end). variants: the ways it is shown, each with front (when the fire reaches a place along the hull: [s, z]), apart (when it reaches a section, in place of front), last_s (its last, greatest blast), over_s (nothing of the fire is left), flashes (small blasts before the fire: [s, x, y, z, m]), shot (a camera shot, CinematicShot's data, on the actor station), and sounds ([s, sound, dB, pitch]). scraps: how many scraps a section tears into (default: any other). wreck: the scraps that stay as wreckage, by section, never burnt away.",
- "loose_s": 0.7, "burn_s": 3.4,
+{"_doc": "How Babylon 5 comes apart when it is destroyed (StationDeathPlan, StationBreakup, StationDeathFx, StationDeathDirector). Times are seconds after its death, places meters in the station's frame (-z the docking bay's end). variants: the ways it is shown, each with front (when the fire reaches a place along the hull: [s, z]), apart (when it reaches a section, in place of front), last_s (its last, greatest blast), over_s (nothing of the fire is left), flashes (small blasts before the fire: [s, x, y, z, m]), shot (a camera shot, CinematicShot's data, on the actor station), ring (a flat shock ring: [s, z, reach m, life s]), and sounds ([s, sound, dB, pitch]). scraps: how many scraps a section tears into (default: any other). wreck: the scraps that stay as wreckage, by section, never burnt away.",
+ "lead_s": 2.2, "loose_s": 0.7, "burn_s": 3.4,
  "scraps": {"default": 6, "aperture": 5, "sphere_aft": 6, "waist": 5, "bow": 5, "bow_ring": 5, "spine_sphere": 4, "ramp": 3, "radiators": 6, "cargo_1": 3, "cargo_2": 3, "cargo_3": 3, "vanes_1": 8, "vanes_2": 8, "vanes_3": 8, "hub": 4, "cone": 5, "truss": 4, "torus_shaft": 5, "reactor": 5},
  "wreck": {"sphere_fore": [0, 3], "fwd_body": [1, 4], "fwd_band": [2], "green_1": [0, 3], "green_3": [1, 5], "aft_band": [2, 4], "vanes_2": [0, 3], "bow": [1], "cone": [2], "cargo_2": [1]},
  "variants": {
   "pullback": {
    "front": [[1.7, -9094], [3.0, -8300], [4.3, -6800], [5.4, -4800], [6.5, -1800], [7.6, 3000], [8.7, 10275]],
-   "apart": {"bow": 8.4, "bow_ring": 6.9, "spine_sphere": 6.2},
+   "apart": {"bow": 7.6, "bow_ring": 6.6, "spine_sphere": 6.0},
    "last_s": 9.3, "over_s": 19.0,
    "flashes": [[0.25, 160, -190, -9043, 34], [0.6, 40, 60, -9003, 26], [0.8, -260, 330, -9023, 30], [1.05, 150, 210, -9063, 40], [1.25, -90, -320, -9043, 44], [1.4, 300, 60, -9023, 38], [1.55, 30, -60, -9093, 60]],
    "shot": {"feature": true, "keys": [
-     {"t": 0, "position": {"actor": "station", "offset": [190, -150, -9530]}, "look_at": {"actor": "station", "offset": [110, 10, -9050]}, "fov": 50, "roll": -36},
+     {"t": 0, "position": {"actor": "station", "offset": [480, -230, -9640]}, "look_at": {"actor": "station", "offset": [330, 10, -9070]}, "fov": 50, "roll": -36},
      {"t": 1.9, "position": {"actor": "station", "offset": [520, -140, -10700]}, "look_at": {"actor": "station", "offset": [70, 20, -8900]}, "fov": 50, "roll": -20},
      {"t": 4.6, "position": {"actor": "station", "offset": [1900, 2000, -13500]}, "look_at": {"actor": "station", "offset": [130, 40, -7600]}, "fov": 48, "roll": 8},
      {"t": 9.3, "position": {"actor": "station", "offset": [2700, 6500, -17200]}, "look_at": {"actor": "station", "offset": [100, 0, -3600]}, "fov": 46, "roll": 22},
      {"t": 16.5, "position": {"actor": "station", "offset": [3000, 8300, -20200]}, "look_at": {"actor": "station", "offset": [0, 0, -2200]}, "fov": 46, "roll": 30}]},
-   "sounds": [[0.25, "explosion", -10, 0.95], [0.8, "mine_detonate", -9, 0.9], [1.25, "explosion", -7, 0.85], [1.7, "explosion_capital", -2, 0.85], [2.5, "mine_detonate", -5, 0.7], [3.2, "explosion", -4, 0.65], [4.3, "explosion_capital", -3, 0.72], [5.1, "mine_detonate", -4, 0.6], [6.2, "explosion", -4, 0.55], [6.9, "explosion_capital", -3, 0.65], [7.9, "mine_detonate", -3, 0.55], [8.7, "explosion", -3, 0.5], [9.25, "explosion_capital", 2, 0.55], [9.4, "mine_detonate", 1, 0.45], [10.6, "explosion", -6, 0.42], [12.2, "explosion_capital", -9, 0.45]]}
+   "sounds": [[0.25, "explosion", -10, 0.95], [0.8, "mine_detonate", -9, 0.9], [1.25, "explosion", -7, 0.85], [1.7, "explosion_capital", -2, 0.85], [2.5, "mine_detonate", -5, 0.7], [3.2, "explosion", -4, 0.65], [4.3, "explosion_capital", -3, 0.72], [5.1, "mine_detonate", -4, 0.6], [6.2, "explosion", -4, 0.55], [6.9, "explosion_capital", -3, 0.65], [7.9, "mine_detonate", -3, 0.55], [8.7, "explosion", -3, 0.5], [9.25, "explosion_capital", 2, 0.55], [9.4, "mine_detonate", 1, 0.45], [10.6, "explosion", -6, 0.42], [12.2, "explosion_capital", -9, 0.45]]},
+   "cuts": {
+    "front": [[0.5, 10275], [2.6, 6000], [4.4, 2500], [6.6, -1800], [8.4, -5600], [10.0, -8300], [10.7, -9094]],
+    "apart": {"bow": 11.0, "bow_ring": 10.5, "spine_sphere": 10.0},
+    "last_s": 12.7, "over_s": 22.4,
+    "flashes": [[0.4, 300, 200, 9700, 150], [0.9, -250, -100, 8600, 130], [3.5, 700, 900, 1500, 120], [4.1, -400, 1100, 300, 140], [5.0, 900, 800, -900, 130], [10.0, -60, 120, -9040, 60], [10.3, 160, -80, -9050, 70]],
+    "shot": {"feature": true, "takes": [
+     {"keys": [
+       {"t": 0, "position": {"actor": "station", "offset": [-1900, 1500, -4600]}, "look_at": {"actor": "station", "offset": [-300, 300, 6500]}, "fov": 44, "roll": -8},
+       {"t": 3.1, "position": {"actor": "station", "offset": [-2500, 1900, -3800]}, "look_at": {"actor": "station", "offset": [-200, 300, 5500]}, "fov": 44, "roll": -4}]},
+     {"keys": [
+       {"t": 0, "position": {"actor": "station", "offset": [2500, 2900, -3600]}, "look_at": {"actor": "station", "offset": [100, 300, 1500]}, "fov": 50, "roll": 10},
+       {"t": 3.3, "position": {"actor": "station", "offset": [2900, 2500, -4300]}, "look_at": {"actor": "station", "offset": [0, 300, -300]}, "fov": 52, "roll": 14}]},
+     {"keys": [
+       {"t": 0, "position": {"actor": "station", "offset": [-15500, -3800, -9800]}, "look_at": {"actor": "station", "offset": [0, 200, -900]}, "fov": 46, "roll": -22},
+       {"t": 3.6, "position": {"actor": "station", "offset": [-15000, -3200, -12600]}, "look_at": {"actor": "station", "offset": [0, 200, -2300]}, "fov": 44, "roll": -26}]},
+     {"keys": [
+       {"t": 0, "position": {"actor": "station", "offset": [260, 170, -10700]}, "look_at": {"actor": "station", "offset": [40, 0, -9000]}, "fov": 56, "roll": 24},
+       {"t": 2.5, "position": {"actor": "station", "offset": [120, 90, -10050]}, "look_at": {"actor": "station", "offset": [0, 0, -9000]}, "fov": 62, "roll": 34}]},
+     {"keys": [
+       {"t": 0, "position": {"actor": "far_side", "offset": [2500, -8500, 28500]}, "look_at": {"actor": "far_side", "offset": [0, -1500, 0]}, "fov": 44},
+       {"t": 6, "position": {"actor": "far_side", "offset": [3500, -10500, 35000]}, "look_at": {"actor": "far_side", "offset": [0, -1500, 0]}, "fov": 44, "roll": 4}]}]},
+    "sounds": [[0.4, "explosion", -5, 0.75], [0.9, "mine_detonate", -5, 0.7], [1.9, "explosion_capital", -3, 0.75], [3.3, "explosion", -3, 0.7], [4.1, "mine_detonate", -4, 0.65], [5.0, "explosion_capital", -3, 0.7], [6.6, "explosion", -5, 0.55], [7.8, "explosion_capital", -4, 0.62], [9.0, "mine_detonate", -4, 0.55], [10.0, "explosion", -3, 0.8], [10.7, "explosion_capital", -1, 0.7], [11.5, "mine_detonate", -2, 0.55], [12.65, "explosion_capital", 2, 0.5], [12.9, "mine_detonate", 0, 0.42], [14.6, "explosion", -9, 0.42]]},
+   "front": {
+    "front": [[0.4, 10275], [1.9, 8200], [3.3, 5000], [4.9, 1500], [6.8, -2500], [9.6, -6500], [12.4, -8500], [13.2, -9094]],
+    "apart": {"bow": 13.2, "bow_ring": 12.6, "spine_sphere": 11.2},
+    "last_s": 14.4, "over_s": 24.1,
+    "flashes": [[0.2, -150, 100, 9900, 170], [0.7, 200, -120, 9300, 150], [2.2, 500, 700, 4200, 130], [3.0, -500, 600, 2600, 160], [3.6, 700, 900, 600, 140], [12.6, 120, -60, -9040, 50], [12.9, -160, 150, -9050, 60]],
+    "ring": [7.0, -2200, 11000, 2.2],
+    "shot": {"feature": true, "takes": [
+     {"keys": [
+       {"t": 0, "position": {"actor": "station", "offset": [-9500, 4200, 13500]}, "look_at": {"actor": "station", "offset": [0, 0, 5200]}, "fov": 46, "roll": -14},
+       {"t": 4.3, "position": {"actor": "station", "offset": [-9000, 4800, 11000]}, "look_at": {"actor": "station", "offset": [0, 100, 3200]}, "fov": 48, "roll": -10}]},
+     {"keys": [
+       {"t": 0, "position": {"actor": "station", "offset": [-1900, -700, -10300]}, "look_at": {"actor": "station", "offset": [-500, 100, -7000]}, "fov": 58, "roll": 18},
+       {"t": 2.5, "position": {"actor": "station", "offset": [-2100, -500, -10100]}, "look_at": {"actor": "station", "offset": [-400, 100, -6600]}, "fov": 56, "roll": 12}]},
+     {"keys": [
+       {"t": 0, "position": {"actor": "far_side", "offset": [-3000, -7500, 33000]}, "look_at": {"actor": "far_side", "offset": [1500, -1200, 0]}, "fov": 44},
+       {"t": 4.2, "position": {"actor": "far_side", "offset": [-1500, -4200, 17500]}, "look_at": {"actor": "far_side", "offset": [1500, -900, 0]}, "fov": 44}]},
+     {"keys": [
+       {"t": 0, "position": {"actor": "station", "offset": [0, -160, -11300]}, "look_at": {"actor": "station", "offset": [0, 0, -9000]}, "fov": 54, "roll": 6},
+       {"t": 2.6, "position": {"actor": "station", "offset": [-700, 120, -11000]}, "look_at": {"actor": "station", "offset": [-120, 20, -9000]}, "fov": 54, "roll": -6},
+       {"t": 6.8, "position": {"actor": "station", "offset": [-2600, 900, -11900]}, "look_at": {"actor": "station", "offset": [-200, 0, -8200]}, "fov": 56, "roll": -22}]}]},
+    "sounds": [[0.2, "explosion", -5, 0.7], [0.7, "mine_detonate", -4, 0.7], [1.9, "explosion_capital", -2, 0.72], [3.0, "explosion", -3, 0.62], [3.9, "mine_detonate", -4, 0.6], [4.9, "explosion_capital", -3, 0.68], [6.0, "explosion", -5, 0.55], [6.95, "explosion_capital", 1, 0.55], [8.2, "mine_detonate", -4, 0.52], [9.6, "explosion", -5, 0.5], [11.0, "explosion_capital", -4, 0.6], [12.6, "explosion", -4, 0.85], [13.2, "explosion_capital", -1, 0.65], [14.35, "explosion_capital", 2, 0.5], [14.6, "mine_detonate", 0, 0.42]]}
  }}

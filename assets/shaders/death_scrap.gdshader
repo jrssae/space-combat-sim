@@ -1,13 +1,14 @@
 // Scraps of plating thrown out by the station's death, thousands in one draw: each a small bent sheet that flies straight on from its birth
-// and tumbles, white and pink hot at first, then cooling to dark metal the sun catches. Laid out as the fire's (`death_fire.gdshader`): place;
+// and tumbles, red hot at first, then cooling to dark metal the sun catches. Laid out as the fire's (`death_fire.gdshader`): place;
 // velocity and birth; size (km), life (s), seed, how hot it starts. It never gets smaller on the picture than `min_px`, but dimmer.
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, ambient_light_disabled;
 
 uniform float now = -1000.0;
-uniform float min_px = 1.6;
+uniform float min_px = 2.2;
 uniform vec3 to_sun = vec3(0.0, 1.0, 0.0);
 uniform vec3 sun_light = vec3(1.0);
+uniform sampler3D noise_map : filter_linear, repeat_enable;
 
 varying flat vec3 v_state;  // heat, shown, seed
 varying vec3 v_normal;
@@ -42,25 +43,29 @@ void vertex() {
 		mat3 spin = turned(axis, 6.28 * rand(seed + 3.0) + age * mix(0.5, 3.5, rand(seed + 4.0)));
 		vec3 at = VERTEX * vec3(1.0, mix(0.25, 0.8, rand(seed + 5.0)), mix(0.3, 1.0, rand(seed + 6.0)));
 		vec3 local = spin * at * size * grow;
-		v_normal = spin * NORMAL;
+		v_normal = mat3(VIEW_MATRIX) * (spin * NORMAL);
 		eye.xyz += mat3(VIEW_MATRIX) * local;
 		POSITION = PROJECTION_MATRIX * eye;
 		v_at = UV;
-		float heat = COLOR.a * exp(-1.7 * t);
-		v_state = vec3(heat, (1.0 - smoothstep(0.7, 1.0, t)) / pow(grow, 1.2), seed);
+		float heat = COLOR.a * exp(-1.3 * t);
+		v_state = vec3(heat, (1.0 - smoothstep(0.7, 1.0, t)) / pow(grow, 0.75), seed);
 	}
 }
 
 void fragment() {
-	float torn = fract(sin(dot(floor(v_at * vec2(7.0, 5.0)) + v_state.z, vec2(12.9898, 78.233))) * 43758.5453);
-	if (min(min(v_at.x, 1.0 - v_at.x), min(v_at.y, 1.0 - v_at.y)) < 0.13 * torn) {
+	// Crumpled and torn: eaten in from its edges, hotter in some places than in others.
+	vec2 from_edge = min(v_at, 1.0 - v_at);
+	float torn = textureLod(noise_map, vec3(v_at * 0.45, v_state.z * 0.37), 0.0).r;
+	float bits = textureLod(noise_map, vec3(v_at * 1.5, v_state.z * 0.61), 0.0).r;
+	if (min(from_edge.x, from_edge.y) < 0.42 * smoothstep(0.3, 0.75, torn) * (0.4 + 1.2 * bits)) {
 		discard;
 	}
-	float heat = v_state.x;
-	vec3 glow = mix(vec3(0.7, 0.03, 0.05), vec3(1.0, 0.24, 0.22), smoothstep(0.1, 0.6, heat));
-	glow = mix(glow, vec3(1.0, 0.6, 0.52), smoothstep(0.85, 1.3, heat));
-	float lit = abs(dot(normalize(v_normal), to_sun));
-	vec3 metal = vec3(0.16, 0.16, 0.18) * (0.06 + lit) * sun_light;
-	ALBEDO = (metal + glow * heat * mix(0.5, 1.5, torn)) * v_state.y;
+	float heat = v_state.x * mix(0.35, 1.35, smoothstep(0.3, 0.7, bits));
+	float shade = 0.3 + 0.7 * abs(normalize(v_normal).z);
+	vec3 glow = mix(vec3(0.4, 0.01, 0.015), vec3(1.0, 0.07, 0.07), smoothstep(0.08, 0.5, heat));
+	glow = mix(glow, vec3(1.0, 0.24, 0.17), smoothstep(0.65, 1.3, heat));
+	float lit = abs(dot(normalize(v_normal), mat3(VIEW_MATRIX) * to_sun));
+	vec3 metal = vec3(0.13, 0.12, 0.13) * (0.05 + lit) * sun_light;
+	ALBEDO = (metal + glow * heat * 1.25 * shade) * v_state.y;
 	ALPHA = v_state.y;
 }

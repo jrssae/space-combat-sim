@@ -5,7 +5,7 @@ accept. The lists below are generated from the doc comments of `src/mission/miss
 `MissionKit`: do not edit between the markers; run `scripts/gen_mission_api.sh` after changing any of them, and
 `test_mission_api_doc.gd` fails while the page is stale. A method is a verb when `MissionApiDoc.GROUPS` names it; the runner's own methods (`begin`, `tick`, `skip`, `goto`...)
 are listed in `MissionApiDoc.RUNNER_ONLY` and left out, and the test refuses a public method in neither list. `await` marks a
-verb that takes sim time. `m.needs_station = false` lets Babylon 5 fall without losing the mission. Scenario keys:
+verb that takes sim time. Babylon 5 destroyed loses every mission. Scenario keys:
 `scenario-schema.md`.
 
 <!-- generated:api -->
@@ -55,7 +55,7 @@ verb that takes sim time. `m.needs_station = false` lets Babylon 5 fall without 
 - `m.objective_fail(id: StringName) -> bool`: Fails objective `id`.
 - `m.waypoint(target: Variant)`: Marks an actor with the HUD's waypoint (its name), or clears it (null or "").
 - `m.show_hull(ship_name: String)`: Puts `ship_name`'s name and hull on the HUD as a bar while the mission runs (the ship being escorted).
-- `m.clock_start(best_s: float, good_s: float)`: Starts a timed run on the HUD: the time to the millisecond, with the best mark up to `best_s` seconds, the good one up to `good_s` and a plain one past it.
+- `m.clock_start(best_s: float, good_s: float)`: Starts a timed run on the HUD: the time to the hundredth of a second, with the best mark up to `best_s` seconds, the good one up to `good_s` and a plain one past it.
 - `m.clock_strike()`: The timed run is spoiled: a red cross stands beside its time from now on, also while the stopped time is held.
 - `m.clock_stop() -> float`: Stops the timed run and returns its time, s.
 - `m.lock_controls(on: bool)`: Holds or frees the player's controls: while held, `Main` zeroes their flight and combat commands and the ship flies on.

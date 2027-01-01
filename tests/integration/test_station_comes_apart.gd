@@ -128,13 +128,21 @@ func test_the_console_plays_a_variant_with_its_shot_and_refuses_what_there_is_no
 	assert_true(director.playing, "a shot cut short leaves the fire burning")
 
 
+func test_no_scrap_is_drawn_before_its_section_tears_however_soon_it_dies() -> void:
+	assert_eq(director.play(&"cuts"), "", "made this very moment")
+	await _ticks(4)
+	await get_tree().process_frame
+	for scrap: Node in director.breakup.get_children():
+		assert_false((scrap as Node3D).visible, "%s waits unseen" % scrap.name)
+
+
 func test_the_shot_never_goes_through_the_hull() -> void:
 	for variant: String in StationDeathPlan.names():
 		var plan: StationDeathPlan = StationDeathPlan.load_variant(StringName(variant))
 		var home: Transform3D = station.global_transform
 		for k: int in 200:
 			var t: float = plan.shot.duration_s * k / 199.0
-			var eye: Vector3 = home.affine_inverse() * plan.shot.pose_at(t, func(_a: String) -> Variant: return home, Callable()).transform.origin
+			var eye: Vector3 = home.affine_inverse() * plan.shot.pose_at(t, director._actor_pose, Callable()).transform.origin
 			for piece: RenderPiece in [station.frame_piece, station.drum_piece]:
 				var offset: Vector3 = station.drum_origin if piece == station.drum_piece else Vector3.ZERO
 				for entry: Dictionary in piece.sections.sections:

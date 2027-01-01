@@ -90,7 +90,7 @@ stage finds ships through a name map `ShipPool.acquired` keeps current, never a 
   `MissionWaits._spinning` counts waits that return in one skip; past `SKIP_SPIN_LIMIT` (1 000) it reports the step and waits a
   tick at a time.
 - **Result.** `_check_result` ends the mission as lost on a failed primary, as won when every primary is done; the runner
-  adds `player destroyed` and `station destroyed` (unless `needs_station` is false). `end` builds `result`, stops the
+  adds `player destroyed` and `station destroyed` (whatever else the script says, even after a win not yet shown; `StationLoss`). `end` builds `result`, stops the
   sequencer, triggers and checks, cuts the comms, says the closing line for the result and emits `ended`. After it a step that
   waits never resumes and world changes are ignored (each helper checks `has_ended`).
 - **Journal.** `MissionApi.journal` lists every world change in order; `mission journal` prints the tail. Tests compare a

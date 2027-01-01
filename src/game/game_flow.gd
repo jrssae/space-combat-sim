@@ -9,6 +9,9 @@ enum State { FRONT_END, LOADING, IN_SPACE, DEBRIEF }
 
 const KINDS: Array[StringName] = [&"free_flight", &"mission", &"sandbox"]
 const SCENARIO_DIR: String = "res://data/scenarios/"
+## The key a run's result carries when Babylon 5 was destroyed (`StationLoss`), and the reason it gives.
+const STATION_LOST: StringName = &"station_lost"
+const STATION_LOST_REASON: String = "station destroyed"
 const STATE_NAMES: PackedStringArray = ["front_end", "loading", "in_space", "debrief"]
 
 const _ARG_HEADLESS: String = "--headless"
@@ -64,9 +67,9 @@ func enter_directly(next_request: Dictionary) -> bool:
 	return _move_to(State.IN_SPACE)
 
 
-## The run is over; the debrief shows `result`.
+## The run is over; the debrief shows `result`. The station's loss takes the place of a result that is not shown yet.
 func end_run(result: Dictionary) -> bool:
-	if state != State.IN_SPACE:
+	if state != State.IN_SPACE and not (state == State.DEBRIEF and result.has(STATION_LOST)):
 		return _refuse("there is no run to end")
 	last_result = result.duplicate()
 	return _move_to(State.DEBRIEF)
@@ -98,11 +101,11 @@ static func has_checkpoint(result: Dictionary) -> bool:
 
 
 ## Why there is no debrief to show now ("" when there is one, M5-T09): the run must be over, be a mission and have said how it
-## ended. A free-flight or sandbox run, or a mission the flow did not start, never gets one.
+## ended. A free-flight or sandbox run gets one only for the loss of the station; a mission the flow did not start, never.
 func debrief_problem() -> String:
 	if state != State.DEBRIEF:
 		return "no debrief yet: the run is not over"
-	if not is_mission(request):
+	if not is_mission(request) and not last_result.has(STATION_LOST):
 		return "no debrief: the last run was not a mission"
 	if last_result.is_empty():
 		return "no debrief: the mission left no result"

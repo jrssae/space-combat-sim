@@ -389,7 +389,7 @@ func _on_player_destroyed(_info: HitInfo) -> void:
 		api.player_destroyed()
 
 
-# Babylon 5 is always destructible (M10-T65, Q72): a mission that needs it is lost with it.
+# Babylon 5 is always destructible, and every mission is lost with it: `StationLoss` shows the rest.
 func _on_station_destroyed(_station: Station) -> void:
 	if api != null:
 		api.station_destroyed()
@@ -399,7 +399,7 @@ func _on_ended(result: Dictionary) -> void:
 	var report: Dictionary = recorder.report(result) if recorder != null else result
 	var game: Node = get_node_or_null(^"/root/Game")
 	if game != null and game.has_method(&"end_mission") and bool(game.call(&"end_mission", report)):
-		_debrief_in_s = maxf(debrief_delay_s, api.dialog.remaining_s())  # the closing line is heard out
+		_debrief_in_s = maxf(debrief_delay_s, api.dialog.remaining_s()) if not result.has(GameFlow.STATION_LOST) else INF  # the closing line is heard out
 	mission_ended.emit(report)
 
 
