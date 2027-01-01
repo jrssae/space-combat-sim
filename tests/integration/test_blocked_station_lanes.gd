@@ -4,6 +4,8 @@ extends GutTest
 
 const SCENARIO: String = "res://data/scenarios/station_dock.json"
 const SPEED_UP: float = 4.0
+## Before Beta's bays as its first fighters go, about 620 m from them, from the station.
+const OFF_THE_BAYS := Vector3(-1050.0, 560.0, -7400.0)
 
 var main: Main
 var station: Station
@@ -59,7 +61,8 @@ func test_a_wings_launch_waits_for_a_ship_off_its_bays() -> void:
 	if station == null:
 		pending("the babylon5_station_ref asset is not generated")
 		return
-	var cap: CapitalShip = _hyperion(station.global_position + Vector3(0.0, 12000.0, 0.0))
+	# Broadside across the way out of the wing's bays as their turn comes: a fighter goes only when the drum has turned its own bay past it.
+	var cap: CapitalShip = _hyperion(station.global_position + OFF_THE_BAYS)
 	if cap == null:
 		pending("the ea_hyperion asset is not generated")
 		return
@@ -70,15 +73,8 @@ func test_a_wings_launch_waits_for_a_ship_off_its_bays() -> void:
 	main.launches.lane_blocked.connect(func(wing: String) -> void: blocked.append(wing))
 	var rams: Array[String] = []
 	RamResolver.current().ram_resolved.connect(func(info: HitInfo) -> void: rams.append(HitResolver.name_of(info.target_id)))
-	# It keeps before the wing's first bay as the drum turns: a fighter goes only when its own bay points past it.
-	var ahead: Callable = func() -> void:
-		var state: Dictionary = main.launches._world_state(seq.handoff_at(seq.bays[seq.fighters[0]["bay"]], station.drum_origin), station)
-		var from: Vector3 = (state["transform"] as Transform3D).origin
-		var way: Vector3 = (state["velocity"] as Vector3) - main.world.anchored_velocity()
-		_put(cap, from + way.normalized() * 620.0)
 	var t0: float = SimClock.now()
 	while SimClock.now() - t0 < 25.0:
-		ahead.call()
 		await get_tree().physics_frame
 	assert_eq(blocked, ["beta"] as Array[String], "told once")
 	assert_eq(main.station_commands.last_line, "Beta Wing, hold. Your launch lane is blocked.")
@@ -88,6 +84,29 @@ func test_a_wings_launch_waits_for_a_ship_off_its_bays() -> void:
 	assert_true(seq.fighters.all(func(f: Dictionary) -> bool: return f["phase"] == LaunchSequence.Phase.RELEASED), "all go once it is gone")
 	assert_false(cap.damageable.hull.destroyed)
 	assert_eq(rams, [] as Array[String], "and none went into it")
+
+
+## A fighter flies straight on for `LaunchClear.WAY_OUT_M`: a ship that lies anywhere on that way is in its lane, one past it is not.
+func test_the_lane_is_as_long_as_the_way_out(params: Array = use_parameters([[250.0, ["beta"]], [700.0, []]])) -> void:
+	if station == null:
+		pending("the babylon5_station_ref asset is not generated")
+		return
+	var cap: CapitalShip = _hyperion(station.global_position + OFF_THE_BAYS + Vector3.LEFT * float(params[0]))
+	if cap == null:
+		pending("the ea_hyperion asset is not generated")
+		return
+	assert_true(DebugConsole.registry.execute("stationcmd launch beta")[0].ok)
+	var seq: LaunchSequence = main.launches.launches[0]["seq"]
+	var blocked: Array[String] = []
+	main.launches.lane_blocked.connect(func(wing: String) -> void: blocked.append(wing))
+	var rams: Array[String] = []
+	RamResolver.current().ram_resolved.connect(func(_info: HitInfo) -> void: rams.append(RamResolver.current().last_ram))
+	var t0: float = SimClock.now()
+	while SimClock.now() - t0 < 50.0:
+		await get_tree().physics_frame
+	assert_true(seq.fighters.all(func(f: Dictionary) -> bool: return f["phase"] == LaunchSequence.Phase.RELEASED), "all go, the drum turns them past it")
+	assert_eq(blocked, Array(params[1], TYPE_STRING, &"", null))
+	assert_eq(rams, [] as Array[String], "and none goes into it")
 
 
 func test_the_docking_bay_keeps_a_ship_in_while_one_lies_before_its_mouth() -> void:
