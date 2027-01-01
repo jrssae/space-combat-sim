@@ -20,7 +20,9 @@ const float RAMP = 0.2;  // the thrust by which the tail has its full light: it 
 const float NEARER = 0.0005;
 
 varying flat vec4 engine;  // the floor's radius and the bell's depth (drawn space), the level it idles at, its level
-varying flat float square;  // 1: the mouth is a rectangle (its floor came with 2 added), else an oval
+varying flat float square;  // 1: the mouth is a rectangle (its floor came with 2 added), else an oval or a slot
+varying flat float slot_run;  // half the straight sides of a slot, an upright mouth with round ends (its floor came with 4 added), in half widths; 0 for any other
+varying vec2 rim_at;  // the tail's outline before it tapers
 varying flat vec3 eye;
 varying flat float slender;  // the tail's length in mouth radii
 varying vec3 at;
@@ -31,11 +33,23 @@ float thrust_of(vec4 e) {
 	return clamp((e.a - e.b) / max(1.0 - e.b, 0.001), 0.0, 1.0);
 }
 
+// How far out `p` (drawn space) lies in a slot: 1 on its outline.
+float in_slot(vec2 p) {
+	return length(vec2(p.x, max(abs(p.y) * (1.0 + slot_run) - slot_run, 0.0)));
+}
+
 void vertex() {
 	engine = COLOR;
+	slot_run = 0.0;
+	if (engine.r > 3.5) {
+		engine.r -= 4.0;
+		slot_run = max(length(MODEL_MATRIX[2].xyz) / max(length(MODEL_MATRIX[0].xyz), 0.001) - 1.0, 0.0);
+		VERTEX.z = (VERTEX.z + sign(VERTEX.z) * slot_run * step(0.001, abs(VERTEX.z))) / (1.0 + slot_run);
+	}
 	square = step(1.5, engine.r);
 	engine.r -= 2.0 * square;
 	part = UV;
+	rim_at = VERTEX.xz;
 	// A rectangular mouth's light has its outline: the circle's corners go out onto the square's sides.
 	VERTEX.xz /= mix(1.0, max(max(abs(VERTEX.x), abs(VERTEX.z)) / max(length(VERTEX.xz), 1e-6), 0.5), square);
 	float thrust = thrust_of(engine);
@@ -59,6 +73,22 @@ vec2 bell(vec3 from, vec3 way) {
 	float depth = engine.g;
 	float to_floor = -depth / way.y;
 	vec2 on_floor = from.xz + way.xz * to_floor;
+	if (slot_run > 0.0) {
+		float off_slot = in_slot(on_floor / floor_r);
+		if (off_slot <= 1.0) {
+			return vec2(mix(1.0, 0.72, smoothstep(0.2, 1.0, off_slot)), mix(1.0, 0.45, smoothstep(0.1, 1.0, off_slot)));
+		}
+		// Where the line leaves the narrowing wall, between the mouth and the floor: found by halving.
+		float inside = 0.0;
+		float outside = 1.0;
+		for (int i = 0; i < 6; i++) {
+			float half_way = 0.5 * (inside + outside);
+			bool is_in = in_slot((from.xz + way.xz * to_floor * half_way) / mix(1.0, floor_r, half_way)) <= 1.0;
+			inside = is_in ? half_way : inside;
+			outside = is_in ? outside : half_way;
+		}
+		return vec2(mix(0.19, 0.62, inside), mix(0.0, 0.45, inside));
+	}
 	float off = mix(length(on_floor), max(abs(on_floor.x), abs(on_floor.y)), square) / floor_r;
 	if (off <= 1.0) {
 		return vec2(mix(1.0, 0.72, smoothstep(0.2, 1.0, off)), mix(1.0, 0.45, smoothstep(0.1, 1.0, off)));
@@ -93,6 +123,12 @@ void fragment() {
 		float middle = abs(dot(rim, across));  // 1 where the line of sight crosses the tail's axis
 		if (square > 0.5) {  // how far it passes from the axis, of how far the rectangle reaches that way
 			float off = abs(rim.x * across.y - rim.y * across.x) / max(abs(rim.x), abs(rim.y)) / (abs(across.x) + abs(across.y));
+			middle = sqrt(max(1.0 - off * off, 0.0));
+		}
+		if (slot_run > 0.0) {  // the same for a slot, in its true proportions
+			vec2 past = normalize(vec2(way.x, way.z * (1.0 + slot_run)) + vec2(1e-6));
+			vec2 edge = vec2(rim_at.x, rim_at.y * (1.0 + slot_run));
+			float off = abs(edge.x * past.y - edge.y * past.x) / (1.0 + slot_run * abs(past.x));
 			middle = sqrt(max(1.0 - off * off, 0.0));
 		}
 		float side = length(way.xz) / max(length(vec3(way.x, way.y * slender, way.z)), 1e-6);  // 0 looking straight along it

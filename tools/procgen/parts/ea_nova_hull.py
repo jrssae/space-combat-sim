@@ -63,6 +63,7 @@ ENGINE_RED_Z, ENGINE_COLLAR_Z, ENGINE_TIP_Z = 1253.4, 1366.0, 1396.5  # the nace
 # The chin's fittings: each retro oval's middle and half its straight run, and the outer tanks' middles and radius.
 RETRO_XY, RETRO_RUN_M, RETRO_FACE_Z = (13.8, -77.1), 14.0, 159.8
 RETRO_PLATE_Z, RETRO_PLATE_R = 166.0, 6.9  # the plate a few meters in from each oval's mouth that carries its lamp rings
+RETRO_MOUTH_R = 6.9  # the ovals' bore
 TANK_XYZ, TANK_R = (38.7, -42.9, 195.9), 13.0
 RETRO_RINGS = (4.5, 10.5, 16.5)  # the nozzle rings' distances either way along the oval, from its middle
 AHEAD, UP = (0.0, 0.0, -1.0), (0.0, 1.0, 0.0)
@@ -206,6 +207,7 @@ def markings(trim: dict[str, Vec3], lamp: tuple[Vec3, float]) -> tuple[tuple[str
 
 
 ENGINES = ("engine_top_r", "engine_low_r", "engine_top_l", "engine_low_l")
+RETROS = ("retro_r", "retro_l")
 
 
 # --- the meshes --------------------------------------------------------------------------------------------------------------------
@@ -410,6 +412,14 @@ def engine_point(name: str) -> cp.Hardpoint:
         "throat": cp.throat(ENGINE_MOUTH_R, ENGINE_MOUTH_R, round(ENGINE_FLOOR_R / ENGINE_MOUTH_R, 3), round(ENGINE_MOUTH_Z - ENGINE_FLOOR_Z, 2))})
 
 
+def retro_point(name: str) -> cp.Hardpoint:
+    """The braking engine in one of the two ovals (``retro_r``, ``retro_l``), at its mouth: half of the ship's braking thrust."""
+    half_w, half_h = RETRO_MOUTH_R, round(RETRO_RUN_M + RETRO_MOUTH_R, 2)
+    at = (RETRO_XY[0] if name == "retro_r" else -RETRO_XY[0], RETRO_XY[1], RETRO_FACE_Z)
+    return cp.Hardpoint(name, cp.RETRO, at, (0.0, 0.0, 1.0), UP, {"share": 0.5, "radius_m": cp.slot_radius(half_w, half_h),
+                        "throat": cp.throat(half_w, half_h, 0.9, round(RETRO_PLATE_Z - RETRO_FACE_Z, 2), slot=True)})
+
+
 # --- the modules -------------------------------------------------------------------------------------------------------------------
 SKIN_OF = {"core": cp.SKIN_HULL, "housing": cp.SKIN_HULL, "armour": cp.SKIN_HULL, "wing": cp.SKIN_HULL, "rail": cp.SKIN_HULL, "stub": cp.SKIN_HULL, "block": cp.SKIN_HULL, "strake": cp.SKIN_HULL}
 
@@ -427,6 +437,8 @@ def modules(s: Style, marks: Callable[[str], Sequence[cp.Hardpoint]]) -> list[cp
             points += bay_points(s.material("bay_light").emissive)
         elif key in ENGINES:
             points.append(engine_point(key))
+        elif key in RETROS:
+            points.append(retro_point(key))
         mesh = _mesh(np.concatenate(soups), np.concatenate(roles), s)
         shapes = _shapes(key, parts)
         mass = round(mesh.area() * cp.AREAL_DENSITY_KG_M2, 1)
