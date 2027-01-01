@@ -47,7 +47,7 @@ func register() -> void:
 				"doc": "The focused carrier's wings: fighters left, out and launching, and the order each flies under"},
 		&"farthest_m": {"get": func() -> float: return _focused().wings.farthest_m() if _focused() != null else 0.0, "unit": "m",
 				"doc": "The focused carrier's farthest fighter out, from its hull"},
-		&"racks": {"get": func() -> String: return _focused_racks().describe() if _focused_racks() != null else "",
+		&"racks": {"get": func() -> String: return RackConsole.describe(_focused_racks()) if _focused_racks() != null else "",
 				"doc": "The focused carrier's warships on racks: how many hang, are out, drop, come home, went, came back and were lost"},
 		&"formed_up": {"get": _formed_text, "doc": "The focused carrier's fighters in their places beside it, of those out"},
 	}), brains)

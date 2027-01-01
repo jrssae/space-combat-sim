@@ -80,6 +80,20 @@ static func wing_rows(wings: Array[Dictionary]) -> Array[Dictionary]:
 	return out
 
 
+## The rows of wings that launch or come home on the player's word and are not the flown ship's: `called` by their ship's name. With `named`, or
+## with wings of more than one ship, each row says whose it is.
+static func called_rows(called: Dictionary[String, Array], named: bool) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for ship: String in called:
+		var wings: Array[Dictionary] = []
+		wings.assign(called[ship])
+		for row: Dictionary in wing_rows(wings):
+			if named or called.size() > 1:
+				row["state"] = "%s: %s" % [ship.to_upper(), row["state"]]
+			out.append(row)
+	return out
+
+
 ## How many mines `mines` (`MineLayers.standing`) has in play.
 static func mines_laid(mines: PackedInt64Array) -> int:
 	return mines[MineLayers.Standing.LIVE] + mines[MineLayers.Standing.ARMING] + mines[MineLayers.Standing.SAFE]
@@ -112,7 +126,7 @@ static func _turrets_state(counted: PackedInt64Array, order: TurretOrders.Order,
 # attack yet; red: none left.
 static func _wing_row(state: Dictionary) -> Dictionary:
 	var lost: bool = WingPage.is_lost(state)
-	var out: bool = WingPage.is_out(state)
+	var out: bool = WingPage.is_out(state) or not WingPage.recalled_text(state).is_empty()
 	var stalled: bool = WingPage.order_of(state) == CarrierWing.Order.ATTACK and (str(state["target"]).is_empty() or _waits(state))
 	var color: Color = HudLayout.LINE_COLOR if out else Color(HudLayout.LINE_COLOR, QUIET)
 	if lost or stalled:
@@ -122,6 +136,9 @@ static func _wing_row(state: Dictionary) -> Dictionary:
 
 
 static func _wing_state(state: Dictionary) -> String:
+	var recalled: String = WingPage.recalled_text(state)
+	if not recalled.is_empty():
+		return recalled + (", " + _launching(state) if int(state["launching"]) > 0 else "")
 	if not WingPage.is_out(state):
 		return "JOINED" if bool(state.get("joined", false)) else "ABOARD"
 	var order: CarrierWing.Order = WingPage.order_of(state)
@@ -133,7 +150,7 @@ static func _wing_state(state: Dictionary) -> String:
 	if bool(state.get("blocked", false)):
 		return "HOLDING, LANE BLOCKED"
 	if int(state["launching"]) > 0:
-		return "LAUNCHING %d OF %d" % [state["out"], int(state["out"]) + int(state["launching"])]
+		return _launching(state)
 	match order:
 		CarrierWing.Order.ATTACK:
 			return "ATTACK %s" % target
@@ -144,6 +161,10 @@ static func _wing_state(state: Dictionary) -> String:
 		CarrierWing.Order.RECALL:
 			return "RECALLED"
 	return WingPage.NAMES[order]
+
+
+static func _launching(state: Dictionary) -> String:
+	return "LAUNCHING %d OF %d" % [state["out"], int(state["out"]) + int(state["launching"])]
 
 
 # Whether its target is out of the reach it may leave the ship for.

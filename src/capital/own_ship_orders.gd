@@ -42,6 +42,8 @@ var _notice_left_s: float = 0.0
 var _status: Array[Dictionary] = []
 var _status_of: int = 0
 var _status_at_s: float = -INF
+var _called: Array[Dictionary] = []
+var _called_at_s: float = -INF
 
 
 func _ready() -> void:
@@ -128,8 +130,29 @@ func page(selected: Dictionary) -> Dictionary:
 	return {"title": "YOUR SHIP   %s" % (services.ship as FlownCapital).ship_name, "entries": entries}
 
 
-## The HUD's rows for the capital flown (`CapitalStatus.rows`) or the freighter with guns in its pods, none in any other ship.
+## The HUD's rows: the ship flown's own, then the wings of Babylon 5 and of allied carriers that launch or come home on the player's word.
 func hud_rows() -> Array[Dictionary]:
+	var out: Array[Dictionary] = _own_rows().duplicate()
+	out.append_array(_called_rows())
+	return out
+
+
+# Read again as often as the ship's own.
+func _called_rows() -> Array[Dictionary]:
+	var now_s: float = SimClock.now()
+	if absf(now_s - _called_at_s) >= STATUS_EVERY_S:
+		_called_at_s = now_s
+		var called: Dictionary[String, Array] = {}
+		if services.capital_orders != null:
+			called = services.capital_orders.called_wings()
+		if services.station_commands != null and not services.station_commands.called_wings().is_empty():
+			called[Station.DISPLAY_NAME] = services.station_commands.called_wings()
+		_called = CapitalStatus.called_rows(called, not WingPage.states(flown()).is_empty())
+	return _called
+
+
+# The capital flown's rows (`CapitalStatus.rows`) or the freighter's with guns in its pods, none in any other ship.
+func _own_rows() -> Array[Dictionary]:
 	var ship: CapitalShip = flown()
 	if ship == null:
 		return pods.rows(pods.aboard() != null and not target().is_empty())

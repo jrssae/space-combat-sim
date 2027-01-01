@@ -173,7 +173,7 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   docks, and the ship cannot fly or jump until it is shut again. Console: `shipcmd hold open|close`, `own_ship.hold`.
 - **On the HUD** (`CapitalStatus`), in the wing roster's place at the top left: TURRETS with a bar of what still works, the order, and how many of
   those working hold a target (at will, ENGAGED) or the selected one (on my target, BEARING), named MAIN WEAPON and just ENGAGED or not where they are one gun (`TurretOrders.one_weapon`: the Xill); INTERCEPTORS with its bar and ON;
-  one row a wing: its fighters left, a bar of its full strength and what it does (ABOARD, LAUNCHING 5 OF 12, its order, FORMING UP 5 OF 8, RECALLED, LOST);
+  one row a wing: its fighters left, a bar of its full strength and what it does (ABOARD, LAUNCHING 5 OF 12, its order, FORMING UP 5 OF 8, RECALLED 3 OF 11, LOST);
   MINES, once some are laid, with their number, a bar of the most it may have out, and how many are live, arming (not live yet) and safe;
   JUMP POINT, while one is open (the seconds left, fighters formed or coming home) or the drive charges (DRIVE and the seconds);
   FADE OUT, while the ship fades or is about to; HOLD, amber, unless it is shut and stays so (WAITS and what for, OPENING, OPEN CANNOT FLY, CLOSING);

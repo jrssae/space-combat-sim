@@ -47,6 +47,7 @@ var order: Order = Order.AT_WILL
 var threat: Vector2i = Vector2i.ZERO
 var sent: int = 0
 var recoveries: int = 0
+var recall_count: RecallCount = RecallCount.new()  # home since they were recalled
 var lost: int = 0
 var jumping: bool = false
 
@@ -307,6 +308,7 @@ func launch(count: int = -1) -> int:
 		_waiting += going
 		if order == Order.RECALL:
 			order = _default_order()
+		recall_count.call_off()
 		_stay_real()
 		set_physics_process(true)
 	return going
@@ -317,6 +319,7 @@ func recall() -> int:
 	_waiting = 0
 	if not has_racks() or not has_power():
 		return 0
+	recall_count.start(out_count() if order == Order.RECALL else 0)
 	order = Order.RECALL
 	var n: int = 0
 	for hull: CapitalShip in _flights.ships():
@@ -352,6 +355,7 @@ func give(wanted: Order, target: int = 0) -> Dictionary:
 	if wanted == Order.RECALL:
 		recall()
 	else:
+		recall_count.call_off()
 		_target_id = _live_target()
 		_command_all()
 	return {"ok": true, "line": "%s: %s" % [callsign().to_upper(), CarrierWing.WORDS[wanted]]}
@@ -368,15 +372,11 @@ func state() -> Dictionary:
 	var now: Dictionary = {"callsign": callsign(), "order": CarrierWing.WORDS[order] if out + _waiting > 0 else &"",
 			"target": marker.display_name if marker != null else "", "waiting": false, "left": left(), "aboard": aboard() - _waiting,
 			"launching": _waiting + leaving_count(), "out": out - leaving_count(), "lost": lost, "resting": 0,
-			"ready": maxi(mini(out_most - out, aboard()) - _waiting, 0), "index": 0, "full": _full}
+			"ready": maxi(mini(out_most - out, aboard()) - _waiting, 0), "index": 0, "full": _full,
+			"recalled": recall_count.reading(out if order == Order.RECALL else 0)}
 	if order == Order.FORM_UP:
 		now["formed"] = _flights.formed_count()
 	return now
-
-
-func describe() -> String:
-	return "%d hang, %d out of at most %d (%s), %d waiting to drop, %d coming home, %d sent, %d back, %d lost" % [aboard(), out_count(),
-			out_most, CarrierWing.WORDS[order], _waiting, homeward_count(), sent, recoveries, lost]
 
 
 ## The pilot flies the ship: they go and come on orders only, and attack what `source` names.
@@ -461,6 +461,7 @@ func _on_released(hull: CapitalShip) -> void:
 
 func _on_docked(hull: CapitalShip) -> void:
 	recoveries += 1
+	recall_count.came_in()
 	_charge(hull, false)
 	_hulls.put_away(hull)
 	_show()

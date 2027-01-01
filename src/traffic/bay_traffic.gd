@@ -1,7 +1,8 @@
 class_name BayTraffic
 extends TrafficRules
 ## Babylon 5's main docking bay's rules for its traffic control (docs/research/traffic-control-design.md). The
-## tunnel (the lane's last stretch, the inner doors and the void) takes one ship at a time. A committed occupant keeps it: a
+## tunnel (the lane's last stretch, the inner doors and the void) takes one ship at a time, but for the station's fighters coming in, which
+## follow each other with a gap (`may_follow`). A committed occupant keeps it: a
 ## civilian on the lane's last stretch (`TrafficBay.committed`) or coming out, or a fighter on the lane, inside or coming out.
 ## Fighters docking for repair come before civilians that are not committed, which stand aside (`HOLD` beside the lane). The
 ## player's wing docks as one group, the player first, then its wingmen; while the group is under way (one of it through, one
@@ -66,6 +67,34 @@ func bay_taken(entry: Dictionary) -> bool:
 		if not is_same(other, entry) and _holds(other["visit"] as DockVisit):
 			return true
 	return false
+
+
+## Whether `entry`'s fighter, at its holding place, may take the lane now: fighters follow each other through the bay, each once the one before
+## is `follow_gap_m` ahead of it. Nobody follows the player's ship, one coming out, or a civilian in the tunnel.
+func may_follow(entry: Dictionary) -> bool:
+	if player_goes_first() or (director.services.traffic != null and director.services.traffic.bay_busy()):
+		return false
+	var mine: float = _way_left_m(entry)
+	for other: Dictionary in director.passage.entries:
+		var visit: DockVisit = other["visit"]
+		if is_same(other, entry) or not _holds(visit):
+			continue
+		if visit.is_player or visit.state == DockVisit.State.UNDOCK:
+			return false
+		if visit.state == DockVisit.State.LANE and mine - _way_left_m(other) < director.tuning.follow_gap_m:
+			return false
+	return true
+
+
+# How far a fighter still has to the bay's mouth, by the lane's first point until it is past that.
+func _way_left_m(entry: Dictionary) -> float:
+	var c: Combatant = entry["combatant"]
+	var plan: DockingPlan = director.plan
+	var local: Vector3 = director.station().global_transform.affine_inverse() * c.ship.global_position
+	if bool(entry.get("inner", false)):
+		return (plan.mouth - local).dot(director.lane.axis())
+	var first: Vector3 = plan.dock_in[0]["at"]
+	return local.distance_to(first) + first.distance_to(plan.mouth)
 
 
 ## The player is on its way in: its wingmen still at their waiting points let it take the lane first.

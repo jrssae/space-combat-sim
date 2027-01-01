@@ -10,7 +10,7 @@ static func run(racks: WarshipRacks, action: StringName, what: String, how: Stri
 	var label: String = (racks.get_parent() as CapitalShip).targetable.display_name
 	match action:
 		&"info":
-			return ConsoleResult.line("%s: %s" % [label, racks.describe()])
+			return ConsoleResult.line("%s: %s" % [label, describe(racks)])
 		&"stock":
 			racks.restock()
 			return ConsoleResult.line("%s: %d hang on its racks" % [label, racks.aboard()])
@@ -36,3 +36,8 @@ static func run(racks: WarshipRacks, action: StringName, what: String, how: Stri
 			var line: String = "%s: %s" % [label, answer["line"]]
 			return ConsoleResult.line(line) if bool(answer["ok"]) else ConsoleResult.failure(line)
 	return ConsoleResult.failure(HELP)
+
+
+static func describe(racks: WarshipRacks) -> String:
+	return "%d hang, %d out of at most %d (%s), %d waiting to drop, %d coming home, %d sent, %d back, %d lost" % [racks.aboard(), racks.out_count(),
+			racks.out_most, CarrierWing.WORDS[racks.order], racks.waiting_count(), racks.homeward_count(), racks.sent, racks.recoveries, racks.lost]

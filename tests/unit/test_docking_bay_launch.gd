@@ -153,9 +153,9 @@ func _assert_clear(who: String, reach: float) -> void:
 			assert_gt(_to_segment(at, a, far + side * s * off), room, "%s: clear of yield slot %d" % [who, k])
 	# The fighters' entry points below the lane and the wingmen's stand-offs beside and below the bow.
 	var wingman: Dictionary = data["wingman"]
-	for q: int in 4:
-		var entry: Vector3 = far - inward * (float(wingman["entry_out_m"]) + float(wingman["queue_spacing_m"]) * q) \
-				+ below * float(priority["wait_off_m"])
+	var holds: Array[Vector3] = DockingLane.hold_directions(float(wingman["hold_radius_m"]), float(wingman["hold_spacing_m"]))
+	for q: int in holds.size():
+		var entry: Vector3 = far + (-inward * holds[q].x + below * holds[q].y + (-inward).cross(below) * holds[q].z) * float(wingman["hold_radius_m"])
 		assert_gt(at.distance_to(entry), room, "%s: clear of fighter entry point %d" % [who, q])
 	var wait: Dictionary = data["wing_wait"]
 	for k: int in 4:

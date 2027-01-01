@@ -6,6 +6,15 @@ extends RefCounted
 
 ## A ship leaves the bay only with nothing big in its way for this long past the mouth, s.
 const WAY_OUT_S: float = 15.0
+## The fighters' holding places: how far the middle of their shell is turned from the lane's line toward `below`, and the shell's half width,
+## degrees. The difference keeps the line itself free for who comes out of the bay.
+const HOLD_TILT_DEG: float = 55.0
+const HOLD_CAP_DEG: float = 45.0
+## A fighter comes to its holding place from this far outside the shell, m: straight across it, the way led through others' places.
+const HOLD_FROM_M: float = 350.0
+## Fighters flying home together keep to this many ways round the station, so far apart.
+const WAYS: int = 8
+const WAY_APART_M: float = 50.0
 
 var plan: DockingPlan = null
 var keep_out: DockKeepOut = null
@@ -82,16 +91,43 @@ func is_way_out_open(s: Station) -> bool:
 			WAY_OUT_S)
 
 
-## A wingman's waiting point off the bow on the lane's line, in the station's frame: one farther out per fighter waiting.
-func entry_point(queue: int) -> Vector3:
-	# Below the lane's line: a ship coming out of the bay flies that line on past the lane's first point.
-	return (plan.dock_in[0]["at"] as Vector3) - axis() * (_tuning.entry_out_m + _tuning.queue_spacing_m * float(queue)) \
-			+ below() * _tuning.wait_off_m
+## Holding place number `place` of a fighter off the bow, in the station's frame. The places lie on a shell round the lane's first point,
+## below its line, so each has its own straight way to the lane past nobody else's place, whoever goes first.
+func entry_point(place: int) -> Vector3:
+	var around: Array[Vector3] = hold_directions(_tuning.hold_radius_m, _tuning.hold_spacing_m)
+	var way: Vector3 = around[place % around.size()]
+	var out: Vector3 = -axis()
+	var radius: float = _tuning.hold_radius_m + _tuning.hold_spacing_m * floorf(float(place) / float(around.size()))
+	return (plan.dock_in[0]["at"] as Vector3) + (out * way.x + below() * way.y + out.cross(below()) * way.z) * radius
 
 
-## The way round the station from `from` to a wingman's waiting point (`entry_point`), in the station's frame, the point last.
-func way_to_entry(from: Vector3, queue: int) -> PackedVector3Array:
-	return DockKeepOut.build(_tuning.boxes, entry_point(queue), _tuning.clear_m, _tuning.via_m).way(from)
+## The directions of the holding places on a shell of `radius` with `spacing` between them, the middle one first: x out along the lane's
+## line, y below it, z to its side.
+static func hold_directions(radius: float, spacing: float) -> Array[Vector3]:
+	var tilt: float = deg_to_rad(HOLD_TILT_DEG)
+	var middle := Vector3(cos(tilt), sin(tilt), 0.0)
+	var toward := Vector3(-sin(tilt), cos(tilt), 0.0)
+	var out: Array[Vector3] = [middle]
+	var step: float = 2.0 * asin(0.5 * spacing / radius)
+	var angle: float = step
+	while angle <= deg_to_rad(HOLD_CAP_DEG):
+		# As many as fit with a straight `spacing` between neighbors.
+		var count: int = floori(PI / asin(minf(0.5 * spacing / (radius * sin(angle)), 1.0)))
+		for i: int in count:
+			var turn: float = TAU * float(i) / float(count)
+			out.append(middle * cos(angle) + (toward * cos(turn) + Vector3.BACK * sin(turn)) * sin(angle))
+		angle += step
+	return out
+
+
+## The way round the station from `from` to just outside a fighter's holding place, in the station's frame: from there it is straight on to
+## `entry_point`, past nobody else's.
+func way_to_entry(from: Vector3, place: int) -> PackedVector3Array:
+	# The next places' ways turn the station's corners farther out, so a whole wing does not press through one point.
+	var out_m: float = _tuning.via_m + WAY_APART_M * float(place % WAYS)
+	var at: Vector3 = entry_point(place)
+	var outside: Vector3 = at + at.direction_to(plan.dock_in[0]["at"]) * -HOLD_FROM_M
+	return DockKeepOut.build(_tuning.boxes, outside, _tuning.clear_m, out_m).way(from)
 
 
 ## Near the lane's line outside the mouth and slow enough to be taken along it.

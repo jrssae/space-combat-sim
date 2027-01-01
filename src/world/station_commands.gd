@@ -4,15 +4,16 @@ extends CommsOrders
 ## these instead of the wing orders. They go to the station, any pilot may give them, and Control answers each on the comms
 ## panel. Main's child; the work itself is the station's own systems':
 ##
-## - **Launch wing** (a ring of Alpha, Beta, Delta, Zeta, All): `LaunchDirector.launch_wing`; a wing still out or in the bay says so. The
-##   wing the player leads opens a ring of numbers: that many of it launch and form up on the player, and more may follow.
-## - **Recall fighters**: `DockingDirector.recall_all`, every fighter of the station's, the player's wingmen too, docks and stays.
+## - **Launch wing** (a ring of Alpha, Beta, Delta, Zeta, All): `LaunchDirector.launch_wing`, all of the wing that hang ready in the hangar
+##   while others may still be out or on their way in; a wing with nobody ready says so. The wing the player leads opens a ring of numbers: that many of it launch and form up on the player, and more may follow.
+## - **Recall fighters**: `DockingDirector.recall_all`, every fighter of the station's, the player's wingmen too, docks, leaves its wing and
+##   is soon ready to launch again.
 ## - **Defense grid** on/off: `StationGrid.set_on` (off, no gun or interceptor fires; on, the grid still stands down until the
 ##   station's alert, Q172).
 ## - **Fire support** on/off: covering fire round the player's ship, `StationGrid.set_cover` (the core's pick takes hostiles within
 ##   `cover_radius_m` of the player first, nearest the player first, latched or not). A toggle; it follows the player's ship.
 ## - **Shelter civilians** on/off: `StationTraffic.set_shelter`.
-## - **Sitrep**: the station's damaged sections, the wings out, raiders near it and the grid's state.
+## - **Sitrep**: the station's damaged sections, how many of each wing are out and ready to launch, raiders near it and the grid's state.
 ##
 ## With the station's alert raised Control also speaks up unasked: once when the station is first hit, and for each grid mount and
 ## section it loses. Not while a mission runs, which has its own lines for that.
@@ -28,6 +29,8 @@ const COMMANDS: Array[StringName] = [&"launch", &"recall", &"grid", &"support", 
 const LAUNCH_ALL: String = "all"
 ## How many of the player's own wing the comms menu offers to launch, beside all that are left.
 const NUMBERS: Array[int] = [1, 2, 3, 5, 7]
+## How many wings one line of the sitrep names: more do not fit a small window.
+const WINGS_A_LINE: int = 2
 
 var cover_radius_m: float = 2000.0
 var raider_scan_km: float = 30.0
@@ -37,21 +40,27 @@ var support_on: bool = false
 # The station whose losses Control calls out, and whether this alert's attack was called.
 var _watched: Station = null
 var _attack_called: bool = false
+var _ordered: bool = false  # wings launch or come home on the player's word
 
 
 ## The comms menu's page of station commands, given the grid's, covering fire's and the shelter's state now, and the wing the player
 ## leads ("" for none) with how many of it are left to launch.
-static func page(grid_on: bool, covering: bool, sheltering: bool, own_wing: String = "", left: int = 0) -> Array[Dictionary]:
+static func page(grid_on: bool, covering: bool, sheltering: bool, own_wing: String = "", left: int = 0,
+		standing: Array[Dictionary] = []) -> Array[Dictionary]:
+	var home: String = WingPage.all_recalled_text(standing).to_lower()
 	var wings: Array[Dictionary] = []
 	for wing: String in LaunchDirector.WINGS:
 		if wing == own_wing:
 			wings.append(number_entry(wing, left).merged({"label": wing.to_upper(), "sub": "your wing"}, true))
 			continue
-		wings.append({"label": wing.to_upper(), "payload": "%slaunch:%s" % [PAYLOAD_PREFIX, wing]})
+		var recalled: String = ""
+		for state: Dictionary in standing:
+			recalled = WingPage.recalled_text(state).to_lower() if state["callsign"] == wing else recalled
+		wings.append({"label": wing.to_upper(), "sub": recalled, "payload": "%slaunch:%s" % [PAYLOAD_PREFIX, wing]})
 	wings.append({"label": LAUNCH_ALL.to_upper(), "sub": "every wing", "payload": "%slaunch:%s" % [PAYLOAD_PREFIX, LAUNCH_ALL]})
 	return [
 		{"label": "LAUNCH WING", "sub": "", "page": {"title": "LAUNCH WING", "entries": wings}},
-		{"label": "RECALL", "sub": "all fighters", "payload": PAYLOAD_PREFIX + "recall"},
+		{"label": "RECALL", "sub": home if not home.is_empty() else "all fighters", "payload": PAYLOAD_PREFIX + "recall"},
 		{"label": "DEFENSE GRID", "sub": "turn off" if grid_on else "turn on", "payload": PAYLOAD_PREFIX + "grid"},
 		{"label": "FIRE SUPPORT", "sub": "end" if covering else "cover me", "payload": PAYLOAD_PREFIX + "support"},
 		{"label": "SHELTER", "sub": "release civilians" if sheltering else "civilians", "payload": PAYLOAD_PREFIX + "shelter"},
@@ -150,9 +159,10 @@ func launch_entry() -> Dictionary:
 	if not own.is_empty():
 		var left: int = services.launches.wings.left(own)
 		return number_entry(own, left) if left > 0 else {}
-	for wing: String in LaunchDirector.WINGS:
-		if not services.launches.is_launching(wing) and services.launches.wing_strength(wing) == 0:
-			return {"label": "LAUNCH %s" % wing.to_upper(), "sub": "", "payload": "%slaunch:%s" % [PAYLOAD_PREFIX, wing]}
+	for least: int in [LaunchDirector.WING_SIZE, 1]:  # a whole wing before one that is partly out
+		for wing: String in LaunchDirector.WINGS:
+			if services.launches.wings.left(wing) >= least:
+				return {"label": "LAUNCH %s" % wing.to_upper(), "sub": "", "payload": "%slaunch:%s" % [PAYLOAD_PREFIX, wing]}
 	return {}
 
 
@@ -170,7 +180,25 @@ func current_page() -> Array[Dictionary]:
 	var grid: StationGrid = _grid()
 	var own: String = own_wing() if services.launches != null else ""
 	return page(grid == null or grid.is_on(), support_on, services.traffic != null and services.traffic.sheltering, own,
-			services.launches.wings.left(own) if not own.is_empty() else 0)
+			services.launches.wings.left(own) if not own.is_empty() else 0, wing_states())
+
+
+## How each of the station's wings stands (`LaunchWings.state`).
+func wing_states() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if services.launches != null and station() != null:
+		out.assign(Array(LaunchDirector.WINGS).map(services.launches.wings.state))
+	return out
+
+
+## The wings that launch or come home on the player's word.
+func called_wings() -> Array[Dictionary]:
+	if not _ordered:
+		return []
+	var busy: Array[Dictionary] = wing_states().filter(func(w: Dictionary) -> bool:
+		return int(w["launching"]) > 0 or (w["recalled"] as Vector2i).y > 0)
+	_ordered = not busy.is_empty()
+	return busy
 
 
 ## Carries out a comms entry's payload (`station:command[:arg[:count]]`). Returns `{ok, lines}`.
@@ -213,13 +241,14 @@ func run(command: StringName, arg: String = "", names: PackedStringArray = Packe
 			_sitrep(said)
 		_:
 			return {"ok": false, "lines": PackedStringArray(["no station command '%s' (%s)" % [command, ", ".join(COMMANDS)]])}
+	_ordered = _ordered or (ok and command in [&"launch", &"recall"])
 	for text: String in said:
 		_say(&"station_cmd", SPEAKER, text)
 	given += 1
 	return {"ok": ok, "lines": said}
 
 
-# Launch one wing, or every wing that is home; Control says which went or why not.
+# Launch those of one wing, or of every wing, that are ready; Control says which went or why not.
 func _launch(wing: String, said: PackedStringArray, names: PackedStringArray) -> bool:
 	var launches: LaunchDirector = services.launches
 	if launches == null:
@@ -228,7 +257,7 @@ func _launch(wing: String, said: PackedStringArray, names: PackedStringArray) ->
 	if wing == LAUNCH_ALL:
 		var went := PackedStringArray()
 		for w: String in LaunchDirector.WINGS:
-			if not launches.is_launching(w) and (launches.wing_strength(w) == 0 or w == own_wing()) and launches.launch_wing(w).is_empty():
+			if launches.wings.left(w) > 0 and launches.launch_wing(w).is_empty():
 				went.append(w.capitalize())
 		if went.is_empty():
 			said.append(_text("launch_none"))
@@ -241,14 +270,21 @@ func _launch(wing: String, said: PackedStringArray, names: PackedStringArray) ->
 	if launches.is_launching(wing):
 		said.append(_text("launch_bay", {"WING": wing.capitalize()}))
 		return false
-	if launches.wing_strength(wing) > 0:
-		said.append(_text("launch_flying", {"WING": wing.capitalize()}))
+	var left: int = launches.wings.left(wing)
+	if left <= 0:
+		said.append(_none_ready(wing))
 		return false
 	if not launches.launch_wing(wing, names.size() if not names.is_empty() else LaunchDirector.WING_SIZE, [], false, names).is_empty():
 		said.append(_text("launch_refused", {"WING": wing.capitalize()}))
 		return false
-	said.append(_text("launch", {"WING": wing.capitalize()}))
+	said.append(_text("launch" if left >= LaunchDirector.WING_SIZE or not names.is_empty() else "launch_rest", {"WING": wing.capitalize()}))
 	return true
+
+
+# Why nobody of `wing` can launch now: they are all out, or the ones that came home are not aboard and armed yet.
+func _none_ready(wing: String) -> String:
+	var where: Dictionary[String, int] = services.launches.wings.tally(wing)
+	return _text("launch_soon" if where["docking"] + where["arming"] > 0 else "launch_flying", {"WING": wing.capitalize()})
 
 
 # Launch `count` of the wing the player leads (0: all that are left), or those called `names`; they form up on the player. Control says who
@@ -263,7 +299,7 @@ func _launch_own(said: PackedStringArray, names: PackedStringArray, count: int) 
 		return false
 	var left: int = launches.wings.left(wing)
 	if left <= 0:
-		said.append(_text("launch_flying", word))
+		said.append(_none_ready(wing))
 		return false
 	var whole: bool = not led.members().any(WingDirector.is_in_play)
 	var asked: int = names.size() if not names.is_empty() else (count if count > 0 else left)
@@ -279,7 +315,7 @@ func _launch_own(said: PackedStringArray, names: PackedStringArray, count: int) 
 	if asked > left:
 		said.append(_text("launch_fewer", word))
 	elif asked == left or not names.is_empty():
-		said.append(_text("launch" if whole else "launch_rest", word))
+		said.append(_text("launch" if whole else "launch_rest_own", word))
 	else:
 		said.append(_text("launch_some", {"SHIPS": "%s %s" % [wing.capitalize(), _listed(numbers)]}))
 	return true
@@ -316,13 +352,12 @@ func _sitrep(said: PackedStringArray) -> void:
 			if not s.sections.is_whole(i):
 				hurt.append("%s %d%%" % [str(s.sections.sections[i].get("name", "?")), roundi(s.sections.fraction(i) * 100.0)])
 	said.append(_text("sitrep_sections", {"SECTIONS": ", ".join(hurt) if not hurt.is_empty() else "all sections intact"}))
-	var out := PackedStringArray()
 	if services.launches != null:
+		var wings := PackedStringArray()
 		for w: String in LaunchDirector.WINGS:
-			var n: int = services.launches.wing_strength(w)
-			if n > 0:
-				out.append("%s %d" % [w.capitalize(), n])
-	said.append(_text("sitrep_wings", {"WINGS": ", ".join(out) if not out.is_empty() else "none"}))
+			wings.append(wing_report(w, services.launches.wings.tally(w)))
+		for i: int in range(0, wings.size(), WINGS_A_LINE):
+			said.append(" ".join(wings.slice(i, i + WINGS_A_LINE)))
 	said.append(_text("sitrep_raiders", {"RAIDERS": raiders_near(), "KM": roundi(raider_scan_km)}))
 	var grid: StationGrid = _grid()
 	var state: String = "offline"
@@ -335,6 +370,15 @@ func _sitrep(said: PackedStringArray) -> void:
 		if support_on:
 			state += ", covering you"
 	said.append(_text("sitrep_grid", {"GRID": state}))
+
+
+## What the sitrep says of `wing` (`LaunchWings.tally`): "Alpha: 3 out, 9 ready.", with those docking or being armed when there are any.
+static func wing_report(wing: String, where: Dictionary[String, int]) -> String:
+	var parts := PackedStringArray()
+	for state: String in where:
+		if where[state] > 0 or state == "out" or state == "ready":
+			parts.append("%d %s" % [where[state], state])
+	return "%s: %s." % [wing.capitalize(), ", ".join(parts)]
 
 
 ## Hostile ships within `raider_scan_km` of the station, as the station's alert counts them (`StationAlert.hostiles_within`).
