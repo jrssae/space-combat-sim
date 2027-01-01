@@ -262,14 +262,14 @@ func test_the_temperament_tables_and_the_scaled_profile_give_the_same_bits() -> 
 		base.aim_error_deg = rng.randf_range(0.0, 2.0)
 		base.tactics.fire_miss_m = rng.randf_range(1.0, 10.0)
 		base.tactics.near_range_m = rng.randf_range(500.0, 3000.0)
-		base.tactics.break_range_m = rng.randf_range(100.0, 800.0)
+		base.tactics.circle_near_m = rng.randf_range(100.0, 800.0)
 		var applied: AiProfile = t.apply(base)
 		var want: PackedFloat64Array = PackedFloat64Array([applied.weight(&"attack"), applied.weight(&"evade"),
 				applied.weight(&"retreat"), applied.retreat_below, applied.aim_error_deg, applied.tactics.fire_miss_m,
-				applied.tactics.near_range_m, applied.tactics.break_range_m])
+				applied.tactics.near_range_m, applied.tactics.circle_near_m])
 		var scaled: PackedFloat64Array = brains.temperament_apply(skill, aggression, PackedFloat64Array([base.weight(&"attack"),
 				base.weight(&"evade"), base.weight(&"retreat"), base.retreat_below, base.aim_error_deg, base.tactics.fire_miss_m,
-				base.tactics.near_range_m, base.tactics.break_range_m]))
+				base.tactics.near_range_m, base.tactics.circle_near_m]))
 		if _bytes(scaled) != _bytes(want):
 			differences.append("apply at %s/%s: %s against %s" % [skill, aggression, scaled, want])
 	assert_eq(differences.size(), 0, "the temperament maths matches: %s" % differences.slice(0, 4))

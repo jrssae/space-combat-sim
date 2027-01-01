@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RaiderTactics" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/ai/raider_tactics.gd" id="1_tactics"]
+
+[resource]
+script = ExtResource("1_tactics")
+closing_far_mps = 250.0
+closing_near_mps = 80.0
+near_range_m = 2000.0
+face_lead_delta_v_mps = 40.0
+fire_range_m = 1800.0
+fire_cone_deg = 2.5
+fire_miss_m = 7.5
+circle_near_m = 250.0
+circle_far_m = 550.0
+circle_mps = 220.0
+course_s = 1.5
+max_speed_mps = 300.0

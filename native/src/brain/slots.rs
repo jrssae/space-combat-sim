@@ -412,13 +412,11 @@ fn profile_of(profile: &PackedFloat64Array, tactics: &PackedFloat64Array) -> Opt
             fire_range_m: t[4],
             fire_cone_deg: t[5],
             fire_miss_m: t[6],
-            break_range_m: t[7],
-            max_time_on_target_s: t[8],
-            break_speed_mps: t[9],
-            break_duration_s: t[10],
-            extend_min_s: t[11],
-            extend_range_m: t[12],
-            max_speed_mps: t[13],
+            circle_near_m: t[7],
+            circle_far_m: t[8],
+            circle_mps: t[9],
+            course_s: t[10],
+            max_speed_mps: t[11],
         },
     })
 }

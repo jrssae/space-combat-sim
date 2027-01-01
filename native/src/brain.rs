@@ -37,7 +37,7 @@ pub const SENSOR_RANGE_M: f64 = 5000.0;
 /// retreat_below, retreat_within_m, cruise_mps, aim_error_deg, fires, slashing, idle_hold, fight_odds.
 pub const PROFILE_LEN: usize = KINDS + 11;
 /// `RaiderTactics` as the facade packs it, in its field order.
-pub const TACTICS_LEN: usize = 14;
+pub const TACTICS_LEN: usize = 12;
 /// A batch think's inputs per ship: the slot, the relation row's offset and length in the batch's relations, the
 /// selection and the latest attacker (ints); dt, the hull, the latest hit and the latest bolt hit (floats).
 pub const BATCH_INTS: usize = 5;

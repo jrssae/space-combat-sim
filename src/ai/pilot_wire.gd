@@ -4,6 +4,9 @@ extends RefCounted
 ## ship's capability into the host's arrays, and the cache of the context last pushed, so a think pushes only what changed.
 ## Owned by the pilot's `AiPilotSlot`; it holds no reference to the pilot.
 
+## The farthest a pilot circles its target, as a share of the range it fires from.
+const CIRCLE_REACH: float = 0.8
+
 const TIE_ORDER: Array[StringName] = [&"ram", &"retreat", &"evade", &"attack", &"guard", &"formation", &"rally", &"follow_path",
 		&"idle"]
 
@@ -162,11 +165,12 @@ static func native_profile(p: AiProfile) -> PackedFloat64Array:
 
 
 ## `RaiderTactics` as the host takes it, in field order; a pilot never opens fire from beyond its weapon's `reach_m` (a
-## lance's range).
+## lance's range), and circles well inside that.
 static func native_tactics(t: RaiderTactics, reach_m: float = INF) -> PackedFloat64Array:
-	return PackedFloat64Array([t.closing_far_mps, t.closing_near_mps, t.near_range_m, t.face_lead_delta_v_mps, minf(t.fire_range_m, reach_m),
-			t.fire_cone_deg, t.fire_miss_m, t.break_range_m, t.max_time_on_target_s, t.break_speed_mps, t.break_duration_s,
-			t.extend_min_s, t.extend_range_m, t.max_speed_mps])
+	var fire_m: float = minf(t.fire_range_m, reach_m)
+	var far_m: float = minf(t.circle_far_m, CIRCLE_REACH * fire_m)
+	return PackedFloat64Array([t.closing_far_mps, t.closing_near_mps, t.near_range_m, t.face_lead_delta_v_mps, fire_m,
+			t.fire_cone_deg, t.fire_miss_m, minf(t.circle_near_m, far_m), far_m, t.circle_mps, t.course_s, t.max_speed_mps])
 
 
 ## The behaviours as kinds (`TIE_ORDER` places), in their order.

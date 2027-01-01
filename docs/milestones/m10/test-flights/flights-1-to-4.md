@@ -99,3 +99,5 @@
     wing counts up, "RECALLED 3 OF 11", as it does in a carrier of your own for its wings; each of your wingmen leaves the list with
     "DOCKED", and none reads down. Ask for the sitrep while they come in: it counts each wing's fighters out, docking, and ready. A few seconds after the first have docked, launch some of
     your wing again: they form up on you. (T358)
+13. Try again: with four of your wing out, target a freighter, then a raider strike carrier, and order ATTACK MY TARGET. They stay around it on different sides and
+    keep shooting: without pause at the freighter, and at the carrier in short bursts a few seconds apart. Nobody flies off. (T358)

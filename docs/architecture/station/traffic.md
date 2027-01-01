@@ -113,7 +113,7 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
   grid's guns; the drum's shots name the station through `Targetable.SPEAKS_FOR`) the hull is the target though no rigid
   hostile list holds it. `AttackState.hull_aim`: a run on a hull aims at the mount it aimed at last while that works, else
   the nearest working mount on a hostile hull (lower slot on a tie), else the hull's nearest skin; the point's velocity is
-  the row's plus the skin's (`Tick::velocity_at`); the run is the gun run (approach, break, extend), never the slash. An
+  the row's plus the skin's (`Tick::velocity_at`); the run is the gun run (approach, circle in darts of `station_dart_s` and bursts), never the slash. An
   objective that is a hull is transited to until its skin, not its centre, is within sensor range. The mounts come from
   `PickJob.points` (taken at the launch: taken, live, not knocked out, any grid kind) resolved to rows in the job before the
   pass (`Field.sub_points`).

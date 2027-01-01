@@ -1,7 +1,7 @@
 extends GutTest
 ## AC9, retreat (M3-T06, architecture §16 D34): an allied Starfury on the `ally_starfury` profile with a raider 800 m ahead.
 ## Below the profile's `retreat_below` (25 %) it turns away and opens the range at cruise + 50 m/s; at full hull the same
-## pilot attacks and closes it. The real ships in Jolt and the real drivers. Both setups fly at once in one world, 10 km
+## pilot attacks, closes in and stays around it. The real ships in Jolt and the real drivers. Both setups fly at once in one world, 10 km
 ## apart (beyond the 5 km sensor range), at mirrored positions.
 
 const STARFURY_SPEC: String = "res://assets/ships/starfury_aurora.tres"
@@ -100,5 +100,6 @@ func test_below_a_quarter_hull_it_opens_the_range_and_at_full_hull_it_closes_it(
 	assert_gt(ally.linear_velocity.normalized().dot(away), 0.95, "straight away from the raider")
 	assert_true((whole["behaviours"] as Dictionary).has("attack"), "at full hull the same pilot attacks")
 	assert_false((whole["behaviours"] as Dictionary).has("retreat"))
-	assert_lt(float(whole["min_range_m"]), START_RANGE_M - 300.0, "and closes the range")
+	assert_lt(float(whole["min_range_m"]), START_RANGE_M - 50.0, "and closes the range")
+	assert_lt(float(whole["range_m"]), (whole["pilot"] as AiPilot).profile.tactics.circle_far_m + 200.0, "and stays around it")
 	assert_gt(hits_on_b[0], 0, "with the Starfury tactics it lands hits")
