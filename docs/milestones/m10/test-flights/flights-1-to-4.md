@@ -93,3 +93,5 @@
 9. Pause, change to an Omega, and jump through the gate again while freighters use it. Ships go one group at a time in the order they asked, the way is free once you are cleared, and nobody rams
    you. (T217)
 10. Test scenarios, Babylon 5 in season 1: the station has twin guns and interceptors only, all of their usual size, where today's guns stand. (T346)
+11. Try again: in a Thunderbolt launch part of the wing, change to another wing's livery and back to Alpha's, and meet a raider. On FORM ON ME your wingmen shoot as soon as it is
+   in their range, also before they are back beside you, and do not leave you to chase it. (T358)

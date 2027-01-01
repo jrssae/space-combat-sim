@@ -157,6 +157,69 @@ fn under_form_on_me_a_wingman_never_chases_past_the_radius_the_leash_or_the_time
 }
 
 #[test]
+fn a_wingman_coasting_to_its_slot_shoots_on_the_way_and_one_that_must_burn_turns_back_first() {
+    let hostile = Vector3::new(900.0, 0.0, -300.0);
+    let mut bench = flight_bench(&[(BANDIT, hostile)]);
+    let own = row_of(&bench, RAIDER);
+    let at = bench.rows.positions[own];
+    move_row(&mut bench, own, at + Vector3::new(1000.0, 0.0, 0.0));
+    // At rest against its slot it has to burn home.
+    let mut brain = weapons_free_member();
+    let mut out = bench.think(&mut brain, 0.0, 0, NEVER, 12);
+    assert_eq!(brain.wanted_target_id, TARGET_NONE, "it burns first");
+    // Closing at formation's own speed it needs its nose for nothing else.
+    bench.rows.velocities[own] += Vector3::new(-60.0, 0.0, 0.0);
+    for k in 1..60 {
+        out = bench.think(&mut brain, 0.25 * f64::from(k), 0, NEVER, 12);
+        assert_eq!(brain.wanted_target_id, BANDIT, "its guns follow the hostile, however long the way takes");
+    }
+    assert!(brain.desired_all_axes, "the thrusters keep the way home");
+    assert!(out.flight.rot.length() > 0.1, "the nose turns to it");
+}
+
+#[test]
+fn weapons_free_takes_a_hostile_near_the_leader_first_and_else_any_in_the_guns_reach() {
+    // The member's slot is off the leader's side; it stands far out on its own with a hostile beside it.
+    let far = Vector3::new(2600.0, 0.0, 0.0);
+    for (near_lead, want) in [(false, BANDIT), (true, BANDIT_2)] {
+        let mut hostiles = vec![(BANDIT, far + Vector3::new(300.0, 0.0, 0.0))];
+        if near_lead {
+            hostiles.push((BANDIT_2, far + Vector3::new(-1150.0, 0.0, 0.0)));
+        }
+        let mut bench = flight_bench(&hostiles);
+        let own = row_of(&bench, RAIDER);
+        let at = bench.rows.positions[own];
+        move_row(&mut bench, own, at + far);
+        bench.rows.velocities[own] += Vector3::new(-150.0, 0.0, 0.0);
+        let mut brain = weapons_free_member();
+        bench.think(&mut brain, 0.0, 0, NEVER, 12);
+        assert_eq!(brain.wanted_target_id, want, "near the leader: {near_lead}");
+    }
+}
+
+#[test]
+fn weapons_free_shoots_at_a_big_hull_in_reach_only_with_no_ship_to_shoot_at() {
+    // Beside the hull of `rows_with` as a hostile capital, some 600 m from its skin.
+    for (with_ship, free, want) in [(false, true, STATION), (true, true, BANDIT), (false, false, TARGET_NONE)] {
+        let own = Vector3::new(640.0, 0.0, 40.0);
+        let mut ships = vec![(LEADER, 1, Vector3::new(600.0, 0.0, 0.0)), (RAIDER, 1, own)];
+        if with_ship {
+            ships.push((BANDIT, 0, own + Vector3::new(900.0, 0.0, 0.0)));
+        }
+        let mut rows = rows_with(&ships, 1000.0, 0.0);
+        (rows.kinds[0], rows.rigid[0]) = (1, true);
+        let mut bench = Bench::new(rows);
+        let mut brain = weapons_free_member();
+        brain.ctx.wing_ids = vec![LEADER];
+        if !free {
+            brain.ctx.form_engage_m = 0.0;
+        }
+        bench.think(&mut brain, 0.0, 0, NEVER, 12);
+        assert_eq!(brain.wanted_target_id, want, "a ship too: {with_ship}, weapons free: {free}");
+    }
+}
+
+#[test]
 fn the_hold_fire_orders_keep_the_guns_silent_and_hold_position_stops_the_ship() {
     // Form up, hold fire: the slot is flown, nothing is shot at or shown.
     let mut bench = flight_bench(&[(BANDIT, Vector3::new(0.0, 0.0, -600.0))]);

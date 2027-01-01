@@ -460,9 +460,9 @@ pub struct Context {
     pub catch_up_m: f64,
     pub catch_up_mps: f64,
     /// Weapons free in formation (M8-T13, `AiContext.form_engage_m`, `form_leash_m`, `form_off_slot_s`; data/wings/
-    /// flights.json): under FORM ON ME a ship in formation shoots at a hostile within `form_engage_m` of its leader from any
-    /// bearing, turning its guns on it while its thrusters keep the slot; it lets the slot slip at most `form_leash_m`, for at
-    /// most `form_off_slot_s`, then flies back before it shoots again (0: only what crosses its leader's nose).
+    /// flights.json): under FORM ON ME a ship in formation shoots at a hostile in its guns' range from any bearing, one within
+    /// `form_engage_m` of its leader first, turning its guns on it while its thrusters keep the slot; more than `form_leash_m` off
+    /// the slot, or longer than `form_off_slot_s`, a burn back goes before a shot (0: only what crosses its leader's nose).
     pub form_engage_m: f64,
     pub form_leash_m: f64,
     pub form_off_slot_s: f64,

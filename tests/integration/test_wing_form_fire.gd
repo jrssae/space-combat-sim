@@ -28,6 +28,7 @@ func _start() -> void:
 	main.input_source = FakeInputSource.new()
 	main.scenario_path = ScenarioLoader.FREE_FLIGHT_PATH
 	main.raider_pool_size = 1
+	main.scenario_seed = 5
 	main.waves_auto_start = false
 	add_child_autofree(main)
 	await _ticks(3)
@@ -118,3 +119,38 @@ func test_a_hostile_beyond_the_radius_is_not_chased() -> void:
 	var slipped: float = await _watch(wingmen)
 	assert_eq(shots[0], 0, "out of reach and beyond the radius: no shot")
 	assert_lt(slipped, 150.0, "nobody left the formation for it (%.0f m)" % slipped)
+
+
+# Twenty seconds of two wingmen coming back to their slots past a hostile: where they are each tick, and their shots.
+func _way_back(threads: int, step: StringName, ticks: int = 1200) -> Array:
+	Settings.set_value(&"perf_threads", threads)
+	Settings.set_value(&"sim_step", step)
+	SimClock.reset()  # the aim wanders with the clock: every run from the same time
+	await _start()
+	var wingmen: Array[Combatant] = await _wingmen("form")
+	for c: Combatant in wingmen:
+		c.ship.global_position += main.ship.global_basis.z * 900.0
+		c.ship.reset_physics_interpolation()
+	_hostile(700.0)
+	shots[0] = 0
+	var out: Array = []
+	for i: int in ticks:
+		await get_tree().physics_frame
+		for c: Combatant in wingmen:
+			out.append(c.ship.global_transform)
+	out.append(shots[0])
+	main.free()
+	await _ticks(2)
+	return out
+
+
+func test_the_way_back_to_the_slots_is_flown_and_fought_the_same_on_any_number_of_threads() -> void:
+	var threads: Variant = Settings.get_value(&"perf_threads")
+	var step: Variant = Settings.get_value(&"sim_step")
+	await _way_back(1, &"threaded", 1)  # the scene before the first run is another than before the others: one alike for all
+	var one: Array = await _way_back(1, &"threaded")
+	assert_gt(int(one[-1]), 0, "they fire on the way")
+	assert_true(one == await _way_back(6, &"threaded"), "six threads as one")
+	assert_true(one == await _way_back(6, &"delayed"), "threaded as delayed")
+	Settings.set_value(&"perf_threads", threads)
+	Settings.set_value(&"sim_step", step)
