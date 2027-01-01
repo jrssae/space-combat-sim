@@ -38,8 +38,8 @@ var station: bool = false
 ## Gives the point of its hull nearest to a point (both World): a station's (`Station.nearest_hull`), whose middle is kilometers inside
 ## it. Unset for everything else, whose distance is to `position`.
 var skin: Callable = Callable()
-## A civilian ship that cannot move (`StoppedShips.cannot_move`).
-var disabled: bool = false
+## What raiders or a tender have made of a civilian ship (`StoppedShips.word_of`), such as "DISABLED"; "" for one that flies.
+var condition: String = ""
 
 ## How many have been built in this process (M4-T02): a work count for tests and profiling, never gameplay.
 static var built_count: int = 0

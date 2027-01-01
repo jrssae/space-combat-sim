@@ -1,8 +1,9 @@
 class_name PatientHold
 extends RefCounted
 ## Has one damaged ship that the computer flies lie still while a tender is near it (`TenderWelder`), and gives it back to its pilot when
-## the tender leaves, the ship is whole or a fight comes near. While the tender's autopilot goes to it or its grapple holds it, it lies
-## still in a fight and once whole too, until the tender lets go. A ship under someone else's orders (docking, a jump) is left alone.
+## the tender leaves, the ship is whole or a fight comes near. One that cannot move only drifts, held or not. While the tender's autopilot
+## goes to it or its grapple holds it, it lies still in a fight and once whole too, until the tender lets go. With nobody left aboard her, the tender's pilot flies her on her own
+## engines while the grapple holds (`TenderGrapple.lead`): that is the tow. A ship under someone else's orders (docking, a jump) is left alone.
 
 ## The ship that lies still now, or null.
 var ship: Node3D = null
@@ -13,14 +14,16 @@ var _given: Array = []
 
 
 ## `patient` is `[body, how far its hull is]`, or [] for none; `enemies` where the tender's enemies are, World frame; `grappling`: the
-## tender's autopilot or grapple has it.
-func step(patient: Array, enemies: PackedVector3Array, services: GameServices, grappling: bool = false) -> void:
+## tender's autopilot or grapple has it; `lead`: the pilot's command for a ship in tow, null for none.
+func step(patient: Array, enemies: PackedVector3Array, services: GameServices, grappling: bool = false, lead: FlightCommand = null) -> void:
 	if ship != null and not _stays(patient, enemies, grappling):
 		release()
 	if ship == null and not patient.is_empty() and float(patient[1]) <= WeldWork.rule("wait_m") \
 			and (grappling or not _in_fight(patient[0], enemies)):
 		_take(patient[0], services)
-	if _craft != null:
+	if ship != null:
+		_tow(lead)
+	if _craft != null and lead == null:
 		var still := FlightCommand.new()
 		still.brake = true
 		_craft.apply_commands(still, CombatCommand.new())
@@ -28,6 +31,8 @@ func step(patient: Array, enemies: PackedVector3Array, services: GameServices, g
 
 ## The ship is its pilot's again.
 func release() -> void:
+	if is_instance_valid(ship):
+		_tow(null)
 	if _craft != null and is_instance_valid(_craft.driver) and is_instance_valid(_craft.ship):
 		_craft.apply_commands(FlightCommand.new(), CombatCommand.new())
 		_craft.driver.in_passage = false
@@ -38,6 +43,17 @@ func release() -> void:
 			(ship as CapitalShip).set_course.callv(_orders)
 	ship = null
 	_craft = null
+
+
+# Hands her drive to the tender's pilot, or back with `lead` null.
+func _tow(lead: FlightCommand) -> void:
+	StoppedShips.set_towed(ship, lead != null)
+	if ship is CapitalShip:
+		(ship as CapitalShip).drive.set_towed(lead, (ship as CapitalShip).damage)
+	elif _craft != null and _craft.parts != null:
+		_craft.parts.led = lead != null
+		if lead != null:
+			_craft.apply_commands(lead, CombatCommand.new())
 
 
 func _stays(patient: Array, enemies: PackedVector3Array, grappling: bool) -> bool:
@@ -57,7 +73,7 @@ func _take(body: Node3D, services: GameServices) -> void:
 		ship = cap
 		return
 	var c: Combatant = services.ships.combatant_of(body)
-	if c == null or c.is_player or c.driver == null or c.driver.brain == null or c.driver.in_passage or c.ship.adrift:
+	if c == null or c.is_player or c.driver == null or c.driver.brain == null or c.driver.in_passage:
 		return
 	c.driver.in_passage = true
 	_craft = c

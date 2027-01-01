@@ -169,13 +169,15 @@ func test_a_launched_alpha_wing_flies_as_the_players_wingmen() -> void:
 	await _ticks(1)
 	for c: Combatant in ships:
 		assert_eq(_order_of(c), AiContext.Order.FORM_ON_ME)
-	# Once out of its door, a launched wingman flies its slot on the player.
+	# Once clear of the station, a launched wingman flies its slot on the player.
 	var first: Combatant = own.member_at(4)
 	var seq: LaunchSequence = main.launches.launches[-1]["seq"]
 	assert_true(await _until(func() -> bool: return seq.fighter(first.display_name)["phase"] == LaunchSequence.Phase.RELEASED, 1500),
 			"Alpha 5 is out")
 	await _ticks(60)
-	assert_eq(str((first.driver.brain as AiPilot).describe().get("behaviour", "")), "formation", "Alpha 5 forms on the player")
+	assert_eq(str((first.driver.brain as AiPilot).describe().get("behaviour", "")), "follow_path", "first straight out, clear of the station")
+	assert_true(await _until(func() -> bool:
+		return str((first.driver.brain as AiPilot).describe().get("behaviour", "")) == "formation", 900), "Alpha 5 forms on the player")
 
 
 # The farthest any member of `wing` is from its slot on the player, m.

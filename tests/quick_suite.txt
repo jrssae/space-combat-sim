@@ -135,6 +135,7 @@ res://tests/unit/test_station_grid_layout.gd
 res://tests/unit/test_station_parts.gd
 res://tests/unit/test_stopping_distance.gd
 res://tests/unit/test_dock_keep_out.gd
+res://tests/unit/test_docking_holds.gd
 res://tests/unit/test_dock_autopilot.gd
 res://tests/unit/test_dock_repair.gd
 res://tests/unit/test_dock_visit.gd
@@ -171,7 +172,8 @@ res://tests/integration/test_true_scale_start.gd
 res://tests/unit/test_mission_sequencer.gd
 res://tests/unit/test_control_check.gd
 res://tests/unit/test_control_check_runner.gd
-res://tests/unit/test_control_hint_text.gd
+res://tests/unit/test_control_symbols.gd
+res://tests/unit/test_symbol_text.gd
 res://tests/unit/test_mission_checks.gd
 res://tests/unit/test_triggers.gd
 res://tests/unit/test_objective_book.gd
@@ -212,6 +214,7 @@ res://tests/unit/test_audio_buses.gd
 res://tests/unit/test_engine_voices.gd
 res://tests/unit/test_engine_gain.gd
 res://tests/unit/test_sound_mix.gd
+res://tests/unit/test_sound_reach.gd
 res://tests/integration/test_audio_director.gd
 # Rendering settings
 res://tests/unit/test_upscaling.gd

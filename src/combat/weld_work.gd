@@ -2,7 +2,7 @@ class_name WeldWork
 extends RefCounted
 ## Repairing another ship's hull from close by: what the welder reaches, whether the ship can use it, and the points it gets back. A
 ## one-piece hull is mended as a whole, its drive and turrets work again once it is whole; a capital by the section the tool is at. A
-## lost section, a hulk, a wreck and an enemy get nothing. A station by its part there (`StationMend`). The numbers are `data/ships/welder.json`.
+## lost section, a hulk, a wreck and an enemy get nothing; the engines shot off a civilian capital's section come back with it. A station by its part there (`StationMend`). The numbers are `data/ships/welder.json`.
 
 const PATH: String = "res://data/ships/welder.json"
 ## A hull with less than this missing is whole.
@@ -102,7 +102,7 @@ static func can_be_mended(body: Node3D, parts: CraftParts) -> bool:
 		return StationMend.can_be_mended(body as Station)
 	var cap := body as CapitalShip
 	if cap != null:
-		return cap.damage.sections.values().any(func(s: CapitalSection) -> bool: return cap.damage.mendable(s.name))
+		return cap.damage.sections.values().any(func(s: CapitalSection) -> bool: return EngineMending.mendable(cap, s.name))
 	var hull: Damageable = Damageable.of(body)
 	return hull != null and not hull.hull.destroyed and (hull.hull.hp < hull.hull.max_hp or parts != null and not parts.is_whole())
 
@@ -111,7 +111,7 @@ static func can_be_mended(body: Node3D, parts: CraftParts) -> bool:
 func is_open(parts: CraftParts) -> bool:
 	if ship is Station:
 		return StationMend.is_open(ship as Station, area)
-	return (ship as CapitalShip).damage.mendable(section) if ship is CapitalShip else can_be_mended(ship, parts)
+	return EngineMending.mendable(ship as CapitalShip, section) if ship is CapitalShip else can_be_mended(ship, parts)
 
 
 ## `seconds` of work here; the hull points it brought.
@@ -121,7 +121,7 @@ func mend(seconds: float, parts: CraftParts, sim: SimCore) -> float:
 	var hull: Damageable = Damageable.of(ship)
 	var gained: float = 0.0
 	if ship is CapitalShip:
-		gained = (ship as CapitalShip).damage.mend(section, seconds / rule("section_s"), hull.hull)
+		gained = EngineMending.mend(ship as CapitalShip, section, seconds / rule("section_s"))
 	else:
 		var missing: float = hull.hull.max_hp - hull.hull.hp
 		gained = hull.hull.mend(hull.hull.max_hp * seconds / rule("small_s" if hull.bounding_radius <= rule("small_radius_m") else "large_s"))
@@ -140,10 +140,7 @@ func share() -> float:
 		var left: float = StationMend.fraction(ship as Station, area)
 		return left if left < 1.0 else (ship as Station).damage.hull_fraction()
 	if ship is CapitalShip:
-		var s: CapitalSection = (ship as CapitalShip).damage.sections.get(section)
-		if s != null and s.hp < s.max_hp:
-			return s.fraction()
-		return (ship as CapitalShip).damage.hull_fraction()
+		return EngineMending.share_of(ship as CapitalShip, section)
 	return Damageable.of(ship).hull.fraction()
 
 

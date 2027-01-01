@@ -32,13 +32,17 @@ var wingman_hull_below: float = 0.25
 ## A fighter docks only at its home dock (`Combatant.home`), and only with that dock's bay within this range of it, metres.
 var dock_range_m: float = 60000.0
 var wingman_cruise_mps: float = 120.0
-var entry_out_m: float = 500.0
+## A fighter that must wait holds a place of its own `hold_radius_m` from the lane's first point, at least `hold_spacing_m` from the next.
+var hold_radius_m: float = 700.0
+var hold_spacing_m: float = 130.0
+## The fighters' speed from the lane's first point into the bay, and how far ahead the one before must be when the next leaves its place.
+var wingman_inner_mps: float = 30.0
+var follow_gap_m: float = 60.0
 ## A wingman flying faster than `peel_above_mps` first swings `peel_out_m` out of its formation, `peel_ahead_s` on along its
 ## course at the speed it has, and only then turns for the bay: braking where it flew would put it in the way of the ships behind.
 var peel_above_mps: float = 50.0
 var peel_out_m: float = 250.0
 var peel_ahead_s: float = 3.0
-var queue_spacing_m: float = 250.0
 var offer_hull_below: float = 0.5
 var offer_text: String = ""
 var relaunch_wing: String = "alpha"
@@ -79,8 +83,10 @@ func load_file(path: String) -> bool:
 	wingman_hull_below = clampf(float(wingman.get("hull_below", wingman_hull_below)), 0.0, 1.0)
 	dock_range_m = maxf(float(d.get("dock_range_m", dock_range_m)), 0.0)
 	wingman_cruise_mps = maxf(float(wingman.get("cruise_mps", wingman_cruise_mps)), 10.0)
-	entry_out_m = maxf(float(wingman.get("entry_out_m", entry_out_m)), 0.0)
-	queue_spacing_m = maxf(float(wingman.get("queue_spacing_m", queue_spacing_m)), 50.0)
+	hold_radius_m = maxf(float(wingman.get("hold_radius_m", hold_radius_m)), 200.0)
+	hold_spacing_m = clampf(float(wingman.get("hold_spacing_m", hold_spacing_m)), 60.0, hold_radius_m)
+	wingman_inner_mps = clampf(float(wingman.get("inner_mps", wingman_inner_mps)), 5.0, DockingPlan.DOCK_CRUISE_MPS)
+	follow_gap_m = maxf(float(wingman.get("follow_gap_m", follow_gap_m)), 30.0)
 	peel_above_mps = maxf(float(wingman.get("peel_above_mps", peel_above_mps)), 0.0)
 	peel_out_m = maxf(float(wingman.get("peel_out_m", peel_out_m)), 0.0)
 	peel_ahead_s = maxf(float(wingman.get("peel_ahead_s", peel_ahead_s)), 0.5)

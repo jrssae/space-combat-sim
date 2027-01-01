@@ -10,8 +10,8 @@ words (partly generated). This page does not repeat them.
 The rest of §18 and §21 is on topic pages, headings unchanged:
 
 - [M5's decisions and layout](missions/m5-decisions.md): §18, §18.1, §18.2, §18.9.
-- [The front end, menus, debrief and sound](missions/front-end.md): §18.3, §18.4, §18.6, §18.7, §18.27, §18.28, §18.31, §18.32,
-  §18.34.
+- [The front end, menus, and debrief](missions/front-end.md): §18.3, §18.4, §18.6, §18.7, §18.27, §18.28, §18.31, §18.34.
+- [The sound](missions/sound.md): §18.32.
 - [The M8 tutorial slice](missions/m8-tutorial-slice.md): §21, §21.4.
 - [Civilians, encounters and asteroids](world/civilians-and-encounters.md): §18.11 to §18.14, §18.16.
 - [Turrets, the target menu and the radial menus](combat/turrets-and-target-menu.md): §18.10, §18.19 to §18.22.

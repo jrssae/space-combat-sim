@@ -3,10 +3,11 @@ extends RefCounted
 ## Which thrusters are heard, where on their ship and how loud (M5-T19, D60). The nodes are `AudioDirector`'s; this class
 ## only decides, so it is unit-tested without a scene.
 ##
-## Every ship has a voice per pod (its main and retro nozzle share it, heard at whichever fires harder) playing `main_burst`.
+## The player's ship has a voice per pod (its main and retro nozzle share it, heard at whichever fires harder) playing `main_burst`; every
+## other ship has one for all its pods, in their middle, so that a whole squadron is heard within the cap.
 ## The player's ship also has one per RCS cluster playing `rcs_burst`: its jets grouped by where they sit about the centre of
-## mass (`rcs_clusters`), so any hull gets a handful. `allocate` grants at most `cap` voices: the player's first, then whole
-## ships, nearest first, within `AUDIBLE_RANGE_M`. The ranking is the core's (`ScsSimCore.ships_near`, M5-T28): a re-rank is
+## mass (`rcs_clusters`), so any hull gets a handful. `allocate` grants at most `cap` voices: the player's first, then the
+## ships it fights, then the nearest within earshot (`SoundReach`). The ranking is the core's (`ScsSimCore.ships_near`, M5-T28): a re-rank is
 ## `begin_allocation`, an `offer` per ship the core listed (nearest first, until the budget is spent) and `finish_allocation`,
 ## so its work follows the ships in earshot, never the ships in play (`allocate_work`). `step` moves only the granted voices,
 ## so a frame costs one unit per voice however many ships and nozzles exist (`step_work`); levels come from the same mapping
@@ -22,7 +23,6 @@ extends RefCounted
 enum Kind { POD, RCS }
 
 const DEFAULT_CAP: int = 24
-const AUDIBLE_RANGE_M: float = 1500.0
 ## Demand below this is the flight computer's settling, not a burst: silent.
 const GATE: float = 0.05
 ## A voice released below this level is silent and its player can stop.
@@ -78,8 +78,8 @@ var _outputs: Array[FlightOutput] = []
 var _first_voice := PackedInt32Array()
 var _voice_count := PackedInt32Array()
 var _player: int = -1
-var _main_nozzle := PackedInt32Array()
-var _retro_nozzle := PackedInt32Array()
+var _main_nozzles: Array[PackedInt32Array] = []  # per voice: its pods' nozzles, none for a jet
+var _retro_nozzles: Array[PackedInt32Array] = []
 var _tags: Array[PackedStringArray] = []
 var _burn_s := PackedFloat64Array()
 var _release_tau := PackedFloat64Array()
@@ -116,14 +116,17 @@ func add_ship(layout: ThrusterLayout, is_player: bool) -> int:
 			mains[layout.nozzle_pods[i]] = i
 		else:
 			retros[layout.nozzle_pods[i]] = i
-	for pod: int in layout.pod_count():
-		_add_voice(ship, Kind.POD, layout.nozzle_positions[mains[pod]], layout.nozzle_positions[retros[pod]], mains[pod],
-				retros[pod], PackedStringArray())
+	if is_player:
+		for pod: int in layout.pod_count():
+			_add_voice(ship, Kind.POD, layout.nozzle_positions[mains[pod]], layout.nozzle_positions[retros[pod]], [mains[pod]],
+					[retros[pod]], PackedStringArray())
+	elif layout.pod_count() > 0:
+		_add_voice(ship, Kind.POD, _middle(layout, mains), _middle(layout, retros), mains, retros, PackedStringArray())
 	if is_player:
 		_player = ship
 		for cluster: Dictionary in rcs_clusters(layout):
 			var at: Vector3 = cluster["position"]
-			_add_voice(ship, Kind.RCS, at, at, -1, -1, cluster["tags"])
+			_add_voice(ship, Kind.RCS, at, at, [], [], cluster["tags"])
 	_voice_count.append(voice_ship.size() - _first_voice[ship])
 	return ship
 
@@ -133,7 +136,7 @@ func ship_count() -> int:
 	return _layouts.size() - _removed
 
 
-## Voice ids of a ship: its pods in pod order, then its RCS clusters.
+## Voice ids of a ship: its pods in pod order (one voice for all of another ship's), then its RCS clusters.
 func voices_of(ship: int) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	for v: int in range(_first_voice[ship], _first_voice[ship] + _voice_count[ship]):
@@ -162,11 +165,17 @@ func begin_allocation(player_in_play: bool) -> void:
 			_budget -= _grant(_player, _budget)
 
 
-## Grants a whole ship's voices if they fit in what is left of the cap; a ship with none, or the player's, is passed over.
+## Grants a whole ship's voices if they fit in what is left of the cap; a ship with none, one that has them already, or the player's, is
+## passed over.
 func offer(ship: int) -> void:
 	allocate_work += 1
-	if ship != _player and _voice_count[ship] > 0 and _voice_count[ship] <= _budget:
+	if ship != _player and _voice_count[ship] > 0 and _voice_count[ship] <= _budget and _granted[_first_voice[ship]] == 0:
 		_budget -= _grant(ship, _budget)
+
+
+## Whether voice `v` is granted now.
+func is_granted(v: int) -> bool:
+	return _granted[v] == 1
 
 
 ## What is left of the cap in this re-rank: the caller stops offering at 0.
@@ -231,8 +240,12 @@ func step(delta: float) -> void:
 		var demand: float = 0.0
 		if voice_kind[v] == Kind.POD:
 			if output != null:
-				var main: float = ThrusterGlowLevels.pod_nozzle_level(_layouts[ship], output, _main_nozzle[v])
-				var retro: float = ThrusterGlowLevels.pod_nozzle_level(_layouts[ship], output, _retro_nozzle[v])
+				var main: float = 0.0
+				var retro: float = 0.0
+				for nozzle: int in _main_nozzles[v]:
+					main = maxf(main, ThrusterGlowLevels.pod_nozzle_level(_layouts[ship], output, nozzle))
+				for nozzle: int in _retro_nozzles[v]:
+					retro = maxf(retro, ThrusterGlowLevels.pod_nozzle_level(_layouts[ship], output, nozzle))
 				demand = maxf(main, retro)
 				if demand >= GATE:
 					at_retro[v] = 1 if retro > main else 0
@@ -344,7 +357,7 @@ static func start_offset(voice: int, length_s: float) -> float:
 	return fposmod(float(voice) * _GOLDEN, 1.0) * length_s
 
 
-func _add_voice(ship: int, kind: Kind, at: Vector3, retro_at: Vector3, main_nozzle: int, retro_nozzle: int,
+func _add_voice(ship: int, kind: Kind, at: Vector3, retro_at: Vector3, main_nozzles: PackedInt32Array, retro_nozzles: PackedInt32Array,
 		tags: PackedStringArray) -> void:
 	voice_ship.append(ship)
 	voice_kind.append(kind)
@@ -355,12 +368,20 @@ func _add_voice(ship: int, kind: Kind, at: Vector3, retro_at: Vector3, main_nozz
 	at_retro.append(0)
 	gain.append(0.0)
 	share.append(0.0)
-	_main_nozzle.append(main_nozzle)
-	_retro_nozzle.append(retro_nozzle)
+	_main_nozzles.append(main_nozzles)
+	_retro_nozzles.append(retro_nozzles)
 	_tags.append(tags)
 	_burn_s.append(0.0)
 	_release_tau.append(RCS_RELEASE_SHORT_TAU_S)
 	_granted.append(0)
+
+
+# The middle of `nozzles`.
+static func _middle(layout: ThrusterLayout, nozzles: PackedInt32Array) -> Vector3:
+	var sum := Vector3.ZERO
+	for nozzle: int in nozzles:
+		sum += layout.nozzle_positions[nozzle]
+	return sum / float(nozzles.size())
 
 
 # Grants up to `budget` of a ship's voices in order; returns how many.

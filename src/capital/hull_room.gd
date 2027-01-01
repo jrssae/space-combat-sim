@@ -52,6 +52,7 @@ func course(heading: Vector3, velocity: Vector3, rest: Vector3) -> Array[Vector3
 	var now: float = SimClock.now()
 	if now - _looked_s >= LOOK_S or now < _looked_s:
 		_looked_s = now
+		_able = GateDepartureOrder.capability_of(ship)  # an engine or a retro may be gone since
 		_look()
 	if _near.is_empty():
 		return [heading, velocity]

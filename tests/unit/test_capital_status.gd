@@ -82,9 +82,9 @@ func test_the_fade_has_a_row_while_the_ship_leaves() -> void:
 		return CapitalStatus.rows(CapitalStatus.NONE, TurretOrders.Order.AT_WILL, true, MineLayers.NONE_LAID, [] as Array[Dictionary], {}, true, {}, {}, "",
 				{"stage": stage, "crew": crew, "phase": 0.5, "docking": false}).map(func(r: Dictionary) -> String: return CapitalStatus.line(r))
 	assert_eq(says.call(OwnFade.Stage.HERE, Vector2i.ZERO), [])
-	assert_eq(says.call(OwnFade.Stage.CALLED, Vector2i(2, 6)), ["FADE OUT 50%: CALLED   2 OF 6 FORMED"])
-	assert_eq(says.call(OwnFade.Stage.LEAVING, Vector2i.ZERO), ["FADE OUT 50%: GETTING AWAY"])
-	assert_eq(says.call(OwnFade.Stage.FADING, Vector2i.ZERO), ["FADE OUT 50%: FADING OUT"])
+	assert_eq(says.call(OwnFade.Stage.CALLED, Vector2i(2, 6)), ["FADE TO HYPERSPACE 50%: CALLED   2 OF 6 FORMED"])
+	assert_eq(says.call(OwnFade.Stage.LEAVING, Vector2i.ZERO), ["FADE TO HYPERSPACE 50%: GETTING AWAY"])
+	assert_eq(says.call(OwnFade.Stage.FADING, Vector2i.ZERO), ["FADE TO HYPERSPACE 50%: FADING TO HYPERSPACE"])
 
 
 func test_the_hold_has_a_row_unless_it_is_shut_for_good() -> void:

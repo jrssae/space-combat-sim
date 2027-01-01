@@ -42,6 +42,13 @@ static func key(named: String) -> String:
 	return mark("key:" + named)
 
 
+## The mark of a profile's binding (`key:Space`, `pad:axis:3-`), "" for one without a symbol.
+static func binding(descriptor: String) -> String:
+	var event: InputEvent = ControlDescriptors.event_from(descriptor)
+	var id: String = of_event(event) if event != null else ""
+	return mark(id) if not id.is_empty() else ""
+
+
 ## The mark of the pad's button that does `button`'s work in the menus (`ui_accept` is `JOY_BUTTON_A`), which on a pad that reports by label is
 ## not where the game's own bindings have it.
 static func menu_button(button: JoyButton) -> String:
@@ -172,6 +179,27 @@ static func pieces(text: String) -> Array[PackedStringArray]:
 		out.append(PackedStringArray(["", _id_in(text.substr(open + 1, close - open - 1))]))
 		at = close + 1
 	return out
+
+
+## `text` in words as the menus write them (`Left mouse button`, `L stick up`, `Page Up`): what a screen reader says of a page.
+static func in_menu_words(text: String) -> String:
+	var out: String = ""
+	for piece: PackedStringArray in pieces(text):
+		out += _menu_name_of(piece[1]) if not piece[1].is_empty() else piece[0]
+	return out
+
+
+static func _menu_name_of(id: String) -> String:
+	var parts: PackedStringArray = id.split(":", true, 1)
+	if parts[0] == "key":
+		return " ".join(Array(parts[1].split(" ")).map(func(word: String) -> String: return word.left(1) + word.substr(1).to_lower()))
+	parts = id.split(":")
+	var ways: String = " " + "/".join(Array(parts[2].split("")).map(func(way: String) -> String: return _WAY_WORDS[way].to_lower())) if parts.size() == 3 else ""
+	if parts[0] == "mouse":
+		if parts[1].is_valid_int():
+			return BindingNames.MOUSE_BUTTONS[_MOUSE_NUMBERS.find_key(parts[1].to_int())][1]
+		return "Mouse" if parts[1] == "move" else "Mouse wheel" + ways
+	return ("D-pad" if parts[1] == "dpad" else PadLegend.tag_of(StringName(parts[1]))) + ways
 
 
 ## The words for a symbol: `X`, `R STICK UP/DOWN`, `SHIFT`, `MOUSE 4`.

@@ -63,13 +63,14 @@ func test_wingmen_dock_on_the_order_and_below_the_hull_threshold_and_rejoin() ->
 	main.docking.wingman_rejoined.connect(func(ship_name: String) -> void:
 		rejoined.append(ship_name)
 		inside_s[ship_name] = SimClock.now() - float(docked_at[ship_name]))
-	var both_on_lane: Array[bool] = [false]
+	var nearest_m: Array[float] = [INF]  # of the two while both are in the lane or the tunnel
 	var away_checked: Array[bool] = [false]
 	var ok: bool = await _until(func() -> bool:
 		var on_lane: int = 0
 		for visit: DockVisit in main.docking.visits():
 			on_lane += 1 if visit.state == DockVisit.State.LANE or visit.state == DockVisit.State.INSIDE else 0
-		both_on_lane[0] = both_on_lane[0] or on_lane > 1
+		if on_lane > 1:
+			nearest_m[0] = minf(nearest_m[0], two.ship.global_position.distance_to(three.ship.global_position))
 		if not away_checked[0] and not docked.is_empty():
 			away_checked[0] = true
 			var first: Combatant = two if docked[0] == "ALPHA 2" else three
@@ -91,7 +92,7 @@ func test_wingmen_dock_on_the_order_and_below_the_hull_threshold_and_rejoin() ->
 	assert_true(ok, "both docked, were repaired and launched again (%s)" % main.docking.describe())
 	if not ok:
 		return
-	assert_false(both_on_lane[0], "one at a time through the tunnel")
+	assert_gt(nearest_m[0], 0.5 * main.docking.tuning.follow_gap_m, "one behind the other through the tunnel, with room between them")
 	assert_eq(wing_rams[0], 0, "without touching the station or each other")
 	assert_eq(docked.size(), 2)
 	for ship_name: String in docked:

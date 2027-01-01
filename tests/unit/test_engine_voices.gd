@@ -59,7 +59,7 @@ func _allocate(voices: EngineVoices, distance_sq: PackedFloat64Array) -> int:
 	var ranked: Array[Vector2] = []
 	for ship: int in range(1, distance_sq.size()):
 		var d: float = distance_sq[ship]
-		if d >= 0.0 and d <= EngineVoices.AUDIBLE_RANGE_M * EngineVoices.AUDIBLE_RANGE_M:
+		if d >= 0.0 and d <= SoundReach.SILENT_M * SoundReach.SILENT_M:
 			ranked.append(Vector2(d, ship))
 	ranked.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x or (a.x == b.x and a.y < b.y))
 	voices.begin_allocation(distance_sq[0] >= 0.0)
@@ -173,12 +173,14 @@ func test_no_jets_no_clusters() -> void:
 # --- voices of a ship ----------------------------------------------------------------------------------------------
 
 
-func test_the_player_has_a_voice_per_pod_and_per_cluster_and_others_per_pod_only() -> void:
+func test_the_player_has_a_voice_per_pod_and_per_cluster_and_others_one() -> void:
 	var voices := EngineVoices.new()
 	var me: int = voices.add_ship(starfury, true)
 	var them: int = voices.add_ship(raider, false)
 	assert_eq(voices.voices_of(me).size(), 4 + 4, "four pods, four RCS clusters")
-	assert_eq(voices.voices_of(them).size(), 2, "two pods, no RCS")
+	assert_eq(voices.voices_of(them).size(), 1, "one for its two pods, no RCS")
+	assert_almost_eq(voices.voice_position[voices.voices_of(them)[0]], (raider.nozzle_positions[0] + raider.nozzle_positions[1]) / 2.0,
+			Vector3.ONE * TOL, "in their middle")
 	var pods: int = 0
 	for v: int in voices.voices_of(me):
 		if voices.voice_kind[v] == EngineVoices.Kind.POD:
@@ -206,16 +208,16 @@ func test_the_player_first_then_whole_ships_nearest_first_up_to_the_cap() -> voi
 	assert_eq(voices.cap, 24, "the default (settings.engine_voice_cap)")
 	voices.add_ship(starfury, true)
 	var metres: Array[float] = [0.0]
-	for i: int in 10:
+	for i: int in 18:
 		voices.add_ship(raider, false)
-		metres.append(1000.0 - 90.0 * i)  # the last added is nearest
+		metres.append(1000.0 - 50.0 * i)  # the last added is nearest
 	_allocate(voices, _distances(metres))
 	assert_eq(voices.active.size(), 24)
 	assert_eq(_granted_of(voices, 0), 8, "the player's own voices")
-	for ship: int in range(3, 11):
-		assert_eq(_granted_of(voices, ship), 2, "raider %d, among the nearest eight" % ship)
+	for ship: int in range(3, 19):
+		assert_eq(_granted_of(voices, ship), 1, "raider %d, among the nearest sixteen" % ship)
 	assert_eq(_granted_of(voices, 1) + _granted_of(voices, 2), 0, "the two farthest wait")
-	assert_eq(voices.voiced_ships.size(), 9)
+	assert_eq(voices.voiced_ships.size(), 17)
 
 
 func test_ships_out_of_range_or_out_of_play_get_no_voices() -> void:
@@ -223,23 +225,24 @@ func test_ships_out_of_range_or_out_of_play_get_no_voices() -> void:
 	voices.add_ship(starfury, true)
 	voices.add_ship(raider, false)
 	voices.add_ship(raider, false)
-	_allocate(voices, _distances([0.0, EngineVoices.AUDIBLE_RANGE_M + 1.0, -1.0]))
+	_allocate(voices, _distances([0.0, SoundReach.SILENT_M + 1.0, -1.0]))
 	assert_eq(voices.active.size(), 8, "beyond hearing, and parked, are silent")
 	_allocate(voices, _distances([-1.0, 100.0, 200.0]))
 	assert_eq(_granted_of(voices, 0), 0, "a player out of play has no voices either")
-	assert_eq(voices.active.size(), 4)
+	assert_eq(voices.active.size(), 2)
 
 
-func test_only_whole_ships_are_voiced() -> void:
+func test_a_ship_offered_twice_is_granted_once() -> void:
 	var voices := EngineVoices.new()
-	voices.cap = 11
+	voices.cap = 10
 	voices.add_ship(starfury, true)
-	voices.add_ship(starfury, false)  # nearest, but its four pods do not fit in the three left
-	voices.add_ship(raider, false)
-	_allocate(voices, _distances([0.0, 50.0, 300.0]))
-	assert_eq(_granted_of(voices, 1), 0)
-	assert_eq(_granted_of(voices, 2), 2, "the next ship that fits")
-	assert_eq(voices.active.size(), 10)
+	var foe: int = voices.add_ship(raider, false)
+	var near: int = voices.add_ship(starfury, false)
+	voices.begin_allocation(true)
+	for ship: int in [foe, near, foe]:  # the one the player fights first, then all by distance
+		voices.offer(ship)
+	voices.finish_allocation()
+	assert_eq([_granted_of(voices, foe), _granted_of(voices, near), voices.budget_left()], [1, 1, 0])
 
 
 func test_a_cap_below_the_players_count_keeps_its_pods_first() -> void:
@@ -263,10 +266,10 @@ func test_a_voice_that_loses_its_grant_is_listed_and_restarts_cold() -> void:
 	voices.step(0.5)
 	var v: int = voices.voices_of(them)[0]
 	assert_gt(voices.level[v], 0.9)
-	_allocate(voices, _distances([0.0, EngineVoices.AUDIBLE_RANGE_M * 2.0]))
-	assert_eq(voices.revoked, voices.voices_of(them), "both of its voices")
+	_allocate(voices, _distances([0.0, SoundReach.SILENT_M * 2.0]))
+	assert_eq(voices.revoked, voices.voices_of(them), "its voice")
 	assert_eq(voices.level[v], 0.0)
-	_allocate(voices, _distances([0.0, EngineVoices.AUDIBLE_RANGE_M * 2.0]))
+	_allocate(voices, _distances([0.0, SoundReach.SILENT_M * 2.0]))
 	assert_eq(voices.revoked.size(), 0, "listed once")
 
 
@@ -419,7 +422,7 @@ func test_the_per_frame_step_is_linear_in_voices_not_ships_times_nozzles() -> vo
 	assert_eq(few["step"], few["voices"], "one unit of work per granted voice")
 	assert_eq(many["step"], many["voices"])
 	assert_lte(many["step"], 24, "300 ships of 16 pods and 64 jets: still bounded by the cap")
-	assert_eq(many["step"], 8 + 16, "the player and one sixteen-pod ship")
+	assert_eq(many["step"], 8 + 16, "the player and the sixteen nearest")
 	var wide: Dictionary = _work(300, _hull(2, 64), 48)
 	assert_eq(wide["step"], 48, "a bigger cap, proportionally more work")
 	var bare: Dictionary = _work(300, _hull(2, 0), 48)
@@ -434,10 +437,10 @@ func test_a_re_rank_follows_the_ships_in_earshot_not_the_ships_in_play() -> void
 
 
 func test_the_walk_stops_when_the_cap_is_spent() -> void:
-	# 300 ships in earshot, two pods each, 16 voices to hand out after the player's 8: eight ships, then the walk ends.
+	# 300 ships in earshot, 16 voices to hand out after the player's 8: sixteen ships, then the walk ends.
 	var work: Dictionary = _work(300, _hull(2, 0), 24)
 	assert_eq(work["voices"], 24)
-	assert_eq(work["allocate"], 1 + 8, "the player and the eight ships that fit")
+	assert_eq(work["allocate"], 1 + 16, "the player and the sixteen ships that fit")
 
 
 func test_a_removed_ship_loses_its_voices_for_good() -> void:
@@ -447,14 +450,14 @@ func test_a_removed_ship_loses_its_voices_for_good() -> void:
 	var other: int = voices.add_ship(raider, false)
 	assert_eq(voices.ship_count(), 3)
 	_allocate(voices, _distances([0.0, 100.0, 200.0]))
-	assert_eq(voices.active.size(), 8 + 2 + 2)
+	assert_eq(voices.active.size(), 8 + 1 + 1)
 	var theirs: PackedInt32Array = voices.voices_of(them)
-	assert_eq(voices.remove_ship(them), theirs, "its two voices")
-	assert_eq(voices.active.size(), 8 + 2, "the others keep theirs")
+	assert_eq(voices.remove_ship(them), theirs, "its voice")
+	assert_eq(voices.active.size(), 8 + 1, "the others keep theirs")
 	assert_false(voices.voiced_ships.has(them))
 	assert_eq(voices.ship_count(), 2)
 	_allocate(voices, _distances([0.0, 50.0, 200.0]))
 	assert_eq(_granted_of(voices, them), 0, "never granted again, however near")
-	assert_eq(_granted_of(voices, other), 2)
+	assert_eq(_granted_of(voices, other), 1)
 	assert_eq(voices.remove_ship(them).size(), 0, "removing twice does nothing")
 	assert_eq(voices.ship_count(), 2)

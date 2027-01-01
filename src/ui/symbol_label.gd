@@ -20,7 +20,7 @@ func _init() -> void:
 ## Shows `line`, its controls marked.
 func say(line: String) -> void:
 	_marked = line
-	text = ControlSymbols.plain(line)
+	text = ControlSymbols.in_menu_words(line)
 	_fit()
 
 

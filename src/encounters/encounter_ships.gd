@@ -116,6 +116,8 @@ func check_releases() -> void:
 			continue
 		var path := entry["path"] as BehaviourFollowPath
 		var route_done: bool = path != null and path.phase == BehaviourFollowPath.Phase.DONE
+		if StoppedShips.is_given_up((entry["combatant"] as Combatant).ship):
+			continue  # `StoppedShips` takes it away, once nobody can want it any more
 		if route_done or from_player_m(entry["combatant"]) > RELEASE_M:
 			_release_at(i)
 	if released_count > before:

@@ -30,6 +30,8 @@ const SHOT_KINDS: Array[String] = ["bolt", "heavy", "missile", "torpedo"]
 ## A battery's muzzle glow and a meeting's flash, as the station grid's batteries show them (M7-T41).
 const PULSE_GLOW: Color = Color(0.53, 1.0, 2.0)
 const MEET_FLASH_SCALE: float = 0.6
+## How large a missile's or torpedo's warhead goes up when a pulse shoots it down, against its strike.
+const DOWNED_BLAST: float = 0.7
 
 ## A battery fired a pulse from `at` (World), or a pulse met a shot at `at` (`color` the shot's): for the sound, with the
 ## battery's weapon id and its ship (`""` and 0 when the battery is gone).
@@ -479,7 +481,7 @@ func _show_pulses(mounts: PackedInt32Array, starts: PackedVector3Array, _barrels
 		pulse_fired.emit(starts[k], str(_mounts[mounts[k]]["weapon"]), ship.get_instance_id())
 
 
-# Each pulse that met a shot: a small flash and a scatter of sparks in the shot's colour, the sound, and a shot down that a
+# Each pulse that met a shot: a small flash and a scatter of sparks in the shot's colour, a warhead's blast (looks alone), the sound, and a shot down that a
 # node draws spent (the core's own rows are spent already).
 func _show_meetings(sim: SimCore, mounts: PackedInt32Array, ids: PackedInt64Array, points: PackedVector3Array,
 		colors: PackedColorArray, down: PackedByteArray, kinds: PackedByteArray) -> void:
@@ -495,6 +497,8 @@ func _show_meetings(sim: SimCore, mounts: PackedInt32Array, ids: PackedInt64Arra
 				sim.spend_bolt(ids[k])
 		if world == null:
 			continue
+		if down[k] != 0 and kinds[k] >= 2 and DestructionDirector.current() != null:
+			DestructionDirector.current().draw_blast(BlastTable.spec(WARHEAD_BLASTS[mini(kinds[k] - 1, 2)]), points[k], DOWNED_BLAST)
 		var flash := ImpactFlash.create(colors[k], 0, MEET_FLASH_SCALE)
 		world.add_child(flash)
 		flash.global_position = points[k]

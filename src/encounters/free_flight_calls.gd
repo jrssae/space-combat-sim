@@ -1,6 +1,6 @@
 class_name FreeFlightCalls
 extends CommsOrders
-## Babylon 5's Control on the radio in free flight: it welcomes the pilot once he has the controls, with his first waypoint, and says when
+## Babylon 5's Control on the radio in free flight: it welcomes the pilot once he has the controls, and says when
 ## a raid comes, on whom and how far off, and how it ended. When his ship is lost it says that another launches. It keeps quiet towards a
 ## pilot it holds for an enemy, and once the station has no power.
 ##
@@ -13,6 +13,7 @@ const RAID_MORE: StringName = &"raid_more"
 const RAID_OVER: StringName = &"raid_over"
 const WELCOME: StringName = &"welcome"
 const LOSS: StringName = &"loss"
+const TOW: StringName = &"tow"
 ## He has the controls this long before Control speaks to him.
 const WELCOME_S: float = 2.0
 
@@ -33,6 +34,10 @@ static func create(p_services: GameServices, p_events: FreeFlightEvents) -> Free
 	p_events.grew.connect(made._on_grew)
 	p_services.flight_started.connect(made._on_flight_started)
 	p_services.player_died.connect(made._on_player_died)
+	if p_services.stopped_ships != null:
+		p_services.stopped_ships.mended.connect(func(ship: Targetable) -> void: made._about_tow(ship, "mended"))
+		p_services.stopped_ships.brought_home.connect(func(ship: Targetable, takes_in: bool) -> void:
+			made._about_tow(ship, "home" if takes_in else "home_outside"))
 	return made
 
 
@@ -54,14 +59,13 @@ func _on_flight_started() -> void:
 		_welcome_in_s = WELCOME_S
 
 
-# Once a flight: where to go first, and how to call the wing.
+# Once a flight: a greeting, and how to call the wing.
 func _welcome() -> void:
 	_welcomed = true
-	var nav: String = _first_waypoint()
-	if nav.is_empty() or not is_on_air():
+	if not is_on_air():
 		return
 	var craft: String = _craft()
-	_say(WELCOME, SPEAKER, _line("welcome", _in_peace("welcome", craft), {"you": services.standing.his_name(), "nav": nav}))
+	_say(WELCOME, SPEAKER, _line("welcome", _in_peace("welcome", craft), {"you": services.standing.his_name()}))
 	var wing: String = services.station_commands.own_wing() if craft == "fighter" else ""
 	_say(WELCOME, SPEAKER, _line("standing_by", _in_peace("standing_by", craft if craft != "fighter" or not wing.is_empty() else "ship"), {"wing": wing.capitalize()}))
 
@@ -99,17 +103,6 @@ func killed_by(info: HitInfo) -> String:
 	if marker != null and body != services.ship.flown_body():
 		return str(words["ram" if info.cause == HitInfo.CAUSE_RAM else "ship"]).format({"who": marker.display_name.to_upper()})
 	return str(words.get(String(info.cause) if info != null else "", words["other"]))
-
-
-# Sets his waypoint on the first navigation point, unless he has picked one. Its name, "" for none.
-func _first_waypoint() -> String:
-	if services.buoys.is_empty() or services.target_menu == null:
-		return ""
-	var buoy: NavBuoy = services.buoys[0]
-	var waypoint: HudWaypoint = services.target_menu.waypoint
-	if waypoint.pick.is_empty():
-		waypoint.set_pick(buoy.display_name, Targetable.of(buoy).get_instance_id())
-	return str(waypoint.pick["label"]).capitalize()
 
 
 ## Whether Control speaks to the player.
@@ -150,6 +143,12 @@ func _on_grew(_event: FreeFlightEvent, how: StringName) -> void:
 	if is_on_air():
 		_say(RAID_MORE, SPEAKER, _line("more", String(how), {"you": services.standing.his_name()}))
 		queue.hurry(String(RAID_MORE))
+
+
+# The ship they were too late for: he has mended her, or has brought her home.
+func _about_tow(ship: Targetable, what: String) -> void:
+	if is_on_air():
+		_say(TOW, SPEAKER, _line("tow", what, {"you": services.standing.his_name(), "ship": StandingCalls.named(ship.display_name)}))
 
 
 # How a raid ended; when it was the player himself they shot down, his loss has its own call.

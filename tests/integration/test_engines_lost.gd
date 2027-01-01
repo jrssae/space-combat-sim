@@ -84,7 +84,8 @@ func test_a_computers_carrier_without_its_engine_turns_and_nudges_on_its_thruste
 	assert_between(push, 0.02, NUDGE * mains, "%s: a nudge of its thrusters, no thrust (its mains gave %.1f m/s2)" % [p[0], mains])
 
 
-## The same rule on every hull, whatever its drive and wherever its engines sit; with half of them left it lies between.
+## The same rule on every hull, whatever its drive and wherever its engines sit; with half of them left it lies between. A civilian
+## that nobody flies has not even the thrusters.
 func test_every_hull_without_engines_has_its_thrusters_alone() -> void:
 	for type: StringName in FreeFlightShips.types():
 		if not ShipCatalog.is_capital(type):
@@ -103,7 +104,15 @@ func test_every_hull_without_engines_has_its_thrusters_alone() -> void:
 			assert_between(some.rate_max.y, 0.0, 0.99 * whole.rate_max.y, "%s: and slower to turn" % type)
 		_shoot_engines(cap)
 		var none: ShipSpec = cap.flight_spec
-		assert_eq([none.pod_main_thrust, none.pod_retro_thrust], [0.0, 0.0], "%s: no thrust" % type)
+		assert_eq(none.pod_main_thrust, 0.0, "%s: no thrust" % type)
+		if RetroEngines.of(cap.hardpoints()).is_empty():
+			assert_eq(none.pod_retro_thrust, 0.0, "%s: nor to brake" % type)
+		else:
+			assert_gt(none.pod_retro_thrust, 0.0, "%s: it still brakes on its own retros" % type)
+		if cap.civilian:  # her crew has nothing left to steer her with
+			assert_eq([none.rcs_force_max, none.rcs_torque_max], [Vector3.ZERO, Vector3.ZERO], "%s: she drifts" % type)
+			cap.free()
+			continue
 		var least: float = whole.rcs_force_max.x * CapitalPropulsion.THRUSTERS_ALONE
 		assert_almost_eq(none.rcs_force_max.x, least, 1e-3 * least, "%s: a nudge" % type)
 		assert_gt(least, 0.0)

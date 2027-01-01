@@ -378,6 +378,12 @@ func sound_passage(at: Vector3) -> void:
 		sound.passage(at, direction, age_s)
 
 
+## Whoever flew through is gone and nobody will see it close: heard closing all the same.
+func sound_shut() -> void:
+	if sound != null and not muted:
+		sound.shut(age_s)
+
+
 ## `body` has come out of it and flies on by itself: nothing spares it from the walls any more, and its pilot keeps out of the funnel.
 func came_out(body: Node) -> void:
 	if body != null and not _out.has(body.get_instance_id()):
@@ -411,8 +417,11 @@ func let_off(body: Node) -> void:
 	_let_off[body.get_instance_id()] = true
 
 
-## The closing sweep now, if this opening formed and has not had it yet (an opening stopped early still kills on its close).
+## The closing sweep now, if this opening formed and has not had it yet (an opening stopped early still kills on its close, and is
+## heard closing).
 func sweep_close_now() -> void:
+	if _active:
+		sound_shut()
 	if _active and _formed and not _close_swept:
 		_close_swept = true
 		close_kills += VortexHazard.sweep(self)
@@ -516,7 +525,7 @@ func advance(delta: float) -> void:
 		_close_swept = true
 		close_kills += VortexHazard.sweep(self)
 	if sound != null and not muted:
-		sound.follow(timing, age_s, not own_point)
+		sound.follow(timing, age_s, not own_point, delta)
 	if timing.is_done(age_s):
 		stop()
 

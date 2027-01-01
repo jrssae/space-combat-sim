@@ -40,6 +40,7 @@ var last_complied: bool = true
 var _attacking: Array[CapitalShip] = []  # capitals attacking the player's target
 var _pushed: Array[int] = [-1, -1]  # the player's target body and part the attackers were last given (64-bit ids)
 var _escorting: Array[CapitalShip] = []
+var _carriers: Array[CapitalShip] = []  # whose fighters the player sent or called home last
 
 
 ## The comms menu's page of a capital's orders: `orders` those it can carry out (`CapitalOrderSet`), `wings` its wings
@@ -54,12 +55,14 @@ static func page(orders: Array[StringName], wings: Array[Dictionary], attack_sub
 	elif orders.has(&"launch"):
 		var ring: Array[Dictionary] = []
 		for k: int in wings.size():
-			ring.append({"label": str(wings[k]["callsign"]).to_upper(), "sub": "out" if bool(wings[k]["out"]) else "aboard",
+			var recalled: String = WingPage.recalled_text(wings[k]).to_lower()
+			ring.append({"label": str(wings[k]["callsign"]).to_upper(), "sub": recalled if not recalled.is_empty() else "out" if bool(wings[k]["out"]) else "aboard",
 					"payload": "%slaunch:%d" % [PAYLOAD_PREFIX, k]})
 		ring.append({"label": LAUNCH_ALL.to_upper(), "sub": "every wing", "payload": "%slaunch:%s" % [PAYLOAD_PREFIX, LAUNCH_ALL]})
 		out.append({"label": "LAUNCH WING", "sub": "", "page": {"title": "LAUNCH WING", "entries": ring}})
 	if orders.has(&"recall"):
-		out.append({"label": WingPage.JOIN if pieces else "RECALL", "sub": "" if pieces else "fighters", "payload": PAYLOAD_PREFIX + "recall"})
+		var home: String = (WingPage.recalled_text(wings[0]) if pieces else WingPage.all_recalled_text(wings)).to_lower()
+		out.append({"label": WingPage.JOIN if pieces else "RECALL", "sub": home if not home.is_empty() else "" if pieces else "fighters", "payload": PAYLOAD_PREFIX + "recall"})
 	if orders.has(&"escort"):
 		out.append({"label": "ESCORT", "sub": "me", "payload": PAYLOAD_PREFIX + "escort"})
 	if orders.has(&"hold"):
@@ -151,9 +154,9 @@ func current_page() -> Array[Dictionary]:
 	if orders.has(&"launch"):
 		var racks: WarshipRacks = WarshipRacks.of(cap)
 		if racks != null:
-			wings.append({"callsign": racks.callsign(), "out": racks.out_count() > 0, "joined": racks is JoinedPieces})
+			wings.append({"callsign": racks.callsign(), "out": racks.out_count() > 0, "joined": racks is JoinedPieces, "recalled": racks.state()["recalled"]})
 		for k: int in cap.hangar.wing_count() if cap.hangar != null else 0:
-			wings.append({"callsign": HangarRules.callsign(cap.faction, k), "out": cap.hangar.wing_is_out(k)})
+			wings.append({"callsign": HangarRules.callsign(cap.faction, k), "out": cap.hangar.wing_is_out(k), "recalled": cap.hangar.wings.state(k)["recalled"]})
 	return page(orders, wings, "my target")
 
 
@@ -224,6 +227,8 @@ func run(command: StringName, arg: String = "") -> Dictionary:
 			_:
 				return {"ok": false, "lines": PackedStringArray(["no capital order '%s' (%s)" % [command, ", ".join(COMMANDS)]])}
 	var speaker: StringName = _captain(cap)
+	if ok and last_complied and command in [&"launch", &"recall"] and not _carriers.has(cap):
+		_carriers.append(cap)
 	for text: String in said:
 		_say(&"capital_order", speaker, text)
 	given += 1
@@ -378,6 +383,21 @@ func threats_near(cap: CapitalShip) -> Vector2i:
 				and other.global_position.distance_to(cap.global_position) <= reach and not SimCore.spares(cap.faction, other.get_instance_id()):
 			near.y += 1
 	return near
+
+
+## The wings that launch or come home on the player's word (`WingPage.states`), by their ship's name.
+func called_wings() -> Dictionary[String, Array]:
+	var out: Dictionary[String, Array] = {}
+	for cap: CapitalShip in _carriers.duplicate():
+		var busy: Array[Dictionary] = []
+		if is_instance_valid(cap) and cap.is_inside_tree() and not cap.is_hulk():
+			busy = WingPage.states(cap).filter(func(w: Dictionary) -> bool:
+				return int(w["launching"]) > 0 or (w["recalled"] as Vector2i).y > 0)
+		if busy.is_empty():
+			_carriers.erase(cap)
+		else:
+			out[cap.targetable.display_name] = busy
+	return out
 
 
 # The attackers follow the player's target as it changes: a hostile one, or none (each takes the hostile nearest itself).

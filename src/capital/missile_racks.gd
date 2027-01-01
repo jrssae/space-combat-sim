@@ -30,7 +30,7 @@ func join(rack: MissileRack, by_itself: bool) -> bool:
 		return false
 	var spec: WeaponSpec = rack.weapon
 	var id: int = rack.ship.get_instance_id()
-	if not rows.add_rack(id, rack.stations, CapitalGunMounts.packed(spec, 1.0, 0.0), spec.bolt_color, by_itself):
+	if not rows.add_rack(id, rack.stations, CapitalGunMounts.packed(spec, 1.0, 0.0, true), spec.bolt_color, by_itself):
 		return false
 	_racks[id] = rack
 	return true

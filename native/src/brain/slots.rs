@@ -218,8 +218,8 @@ impl ScsBrains {
     }
 
     /// Weapons free in formation for the pilot (`AiContext.form_engage_m`, `form_leash_m`, `form_off_slot_s`): under
-    /// FORM ON ME it shoots at hostiles within `engage_m` of its leader from any bearing, its slot slipping at most `leash_m`
-    /// for at most `off_slot_s` (0: only what crosses its leader's nose).
+    /// FORM ON ME it shoots at hostiles in its guns' range, those within `engage_m` of its leader first; past `leash_m` off its slot,
+    /// or after `off_slot_s`, a burn back goes before a shot (0: only what crosses its leader's nose).
     #[func]
     fn set_form_fire(&mut self, slot: i64, engage_m: f64, leash_m: f64, off_slot_s: f64) {
         if let Some(b) = self.brain_mut(slot) {

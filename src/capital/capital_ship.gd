@@ -463,7 +463,7 @@ func _build(loaded: ShipSpec, display_name: String) -> bool:
 	hulk_stages = HulkStages.from_rules(hash(display_name))
 	damage.disabled.connect(_on_disabled)  # before the signal, so its listeners see the wind-down started
 	damage.disabled.connect(ship_disabled.emit)
-	damage.drive_changed.connect(_refit_drive)
+	RetroEngines.follow(self, _refit_drive)
 	damageable.hit_router = route_hit
 	damageable.restored.connect(_on_restored)
 	CapitalWreckPart.load_meshes(self)
@@ -535,7 +535,7 @@ func _on_hits_landed(summary: HitSummary) -> void:
 # An engine lost or the reactor's power changed: the flight step flies the live engines' nozzles, each at the thrust it had as
 # built, scaled by the power left (every engine's nozzles at no thrust with none left), the helm keeping its course.
 func _refit_drive() -> void:
-	var refit: Dictionary = drive.refit(_hardpoints, damage, hulk_stages, spec)
+	var refit: Dictionary = drive.refit(_hardpoints, damage, hulk_stages, spec, civilian and pilot == null)
 	layout = refit["layout"]
 	flight_spec = refit["flight_spec"]
 	var brains: CapitalBrains = CapitalBrains.of(_world_signals) if _world_signals != null else null

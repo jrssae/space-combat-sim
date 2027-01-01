@@ -8,6 +8,7 @@ extends RefCounted
 ## - **Reaction** (EA, Drazi and other reaction drives): the mains, and stand-in retros at the mains' places pointing the other
 ##   way at the spec's `pod_retro_thrust` a nozzle. Below `RETRO_BRAKE_SHARE` of the mains they are only maneuvering thrust: the
 ##   hull turns about and burns to brake (the native helm, M10-T16), as one with none (0) does.
+##   A hull whose model has braking engines (the hardpoints' `retros[]`, `RetroEngines`) brakes on those in place of the stand-ins.
 ## - **Gravitic** (Minbari, Vorlon, Shadow, ISA): the same nozzles, but backward and sideways thrust are fractions of the forward
 ##   thrust (`gravitic_fraction`, `gravitic_side_fraction`), so it never needs to flip. A gravitic hull with no `engines[]` at all
 ##   (the Shadows') is its own drive (`HULL_DRIVE`): it pushes at its centre of mass as two main nozzles, no hit takes a part of it,
@@ -28,6 +29,10 @@ var full_layout: ThrusterLayout = null
 var drive_power: float = 1.0
 ## The power the last refit gave the drive: what its engines burn with at full thrust (0 cold or destroyed).
 var fitted_power: float = 1.0
+## A civilian ship's crew is lost: she drifts, her engines mended or not, but while a tender that holds her flies her by `towed`, in the
+## helm's place.
+var crew_lost: bool = false
+var towed: FlightCommand = null
 
 
 ## The engines as the flight step's nozzles, about the hardpoints' centre of mass: each engine a main, with a stand-in retro
@@ -40,6 +45,7 @@ static func layout(hardpoints: Dictionary, both_sides: bool = false, gravitic: b
 			if gravitic and is_engineless(hardpoints) else _engines(hardpoints)
 	# On the hull's own middle, whichever side of x = 0 that lies.
 	both_sides = both_sides or (gravitic and is_engineless(hardpoints))
+	var retros: Dictionary = RetroEngines.places(hardpoints)
 	for raw: Variant in engines:
 		if not (raw is Dictionary):
 			continue
@@ -54,7 +60,7 @@ static func layout(hardpoints: Dictionary, both_sides: bool = false, gravitic: b
 			sides.append("left")
 		for side: String in sides:
 			pods.append({"name": "%s_%s" % [engine.get("name", "engine"), side], "side": side,
-					"main": {"position": at, "exhaust": exhaust}, "retro": {"position": at, "exhaust": reverse}})
+					"main": {"position": at, "exhaust": exhaust}, "retro": retros.get(side, {"position": at, "exhaust": reverse})})
 	var com: Variant = hardpoints.get("center_of_mass", [0.0, 0.0, 0.0])
 	var centre := Vector3.ZERO
 	if com is Array and (com as Array).size() == 3:
@@ -80,7 +86,8 @@ static func live_layout(hardpoints: Dictionary, live: PackedStringArray) -> Dict
 			kept.append(raw)
 			var at: Array = (raw as Dictionary).get("position", [0.0, 0.0, 0.0])
 			built_nozzles += 2 if lopsided or float(at[0]) == 0.0 else 1
-	var subset: Dictionary = {"engines": kept, "center_of_mass": hardpoints.get("center_of_mass", [0.0, 0.0, 0.0])}
+	var subset: Dictionary = {"engines": kept, "center_of_mass": hardpoints.get("center_of_mass", [0.0, 0.0, 0.0]),
+			RetroEngines.KEY: RetroEngines.of(hardpoints)}
 	var out: ThrusterLayout = layout(subset)
 	if not out.valid and not kept.is_empty():
 		out = layout(subset, true)
@@ -139,25 +146,61 @@ static func main_count(layout: ThrusterLayout) -> int:
 	return layout.nozzles_in_group(ThrusterLayout.Group.R_MAIN).size() + layout.nozzles_in_group(ThrusterLayout.Group.L_MAIN).size()
 
 
+## Whether nobody is there to fly her: her crew is lost, and no tender has her in tow.
+func has_no_helm() -> bool:
+	return crew_lost and towed == null
+
+
+func set_crew_lost(on: bool, damage: CapitalDamage) -> void:
+	if crew_lost != on:
+		crew_lost = on
+		damage.drive_changed.emit()
+
+
+## The tender's `command` for her this tick, null once it lets go.
+func set_towed(command: FlightCommand, damage: CapitalDamage) -> void:
+	var before: bool = has_no_helm()
+	towed = command
+	if has_no_helm() != before:
+		damage.drive_changed.emit()
+
+
 ## The layout and flight spec for the engines `damage` leaves live: `{layout, flight_spec}`. With none left it has no thrust ahead or
-## back, and turns and nudges sideways at `THRUSTERS_ALONE` of what it did.
-func refit(hardpoints: Dictionary, damage: CapitalDamage, hulk_stages: HulkStages, spec: ShipSpec) -> Dictionary:
+## back, and turns and nudges sideways at `THRUSTERS_ALONE` of what it did. A `drifter` (a civilian the player does not
+## fly) gives nothing at all then, nor with nobody at its helm.
+func refit(hardpoints: Dictionary, damage: CapitalDamage, hulk_stages: HulkStages, spec: ShipSpec, drifter: bool = false) -> Dictionary:
 	var live: Dictionary = {"layout": full_layout, "nozzle_scale": 1.0} if is_own_drive(hardpoints, spec) \
 			else live_layout(hardpoints, damage.live_engines())
 	var fitted: ThrusterLayout = live["layout"] if (live["layout"] as ThrusterLayout).valid else full_layout
 	var base: ShipSpec = flight_spec(spec, main_count(full_layout))
-	var power: float = _power_for_drive(damage, hulk_stages)
+	var dead: bool = drifter and (damage.engine_share() <= 0.0 or has_no_helm())
+	var power: float = _power_for_drive(damage, hulk_stages) if not dead else 0.0
 	fitted_power = power
 	var per_nozzle: float = power * float(live["nozzle_scale"])
 	var scaled: ShipSpec = base.duplicate() as ShipSpec
 	scaled.pod_main_thrust = base.pod_main_thrust * per_nozzle
 	scaled.pod_retro_thrust = base.pod_retro_thrust * per_nozzle
+	if not RetroEngines.of(hardpoints).is_empty():
+		fitted = _brake_on_retros(hardpoints, damage, fitted, scaled, base.pod_retro_thrust * power)
 	# The engines feed the side push and the turning too: what is lost of them is missed there, down to the thrusters alone.
 	var fed: float = lerpf(THRUSTERS_ALONE, 1.0, damage.engine_share()) if not is_engineless(hardpoints) else 1.0
 	scaled.rcs_force_max = base.rcs_force_max * power * fed
 	scaled.rcs_torque_max = base.rcs_torque_max * power * fed
 	scaled.rate_max = base.rate_max * fed
 	return {"layout": fitted, "flight_spec": scaled}
+
+
+# A hull with retros of its own brakes on those that stand, whatever its mains are: their thrust (`per_nozzle` as built) goes into
+# `scaled`, and the layout it flies on, `fitted` with the braking nozzles at their places, comes back.
+func _brake_on_retros(hardpoints: Dictionary, damage: CapitalDamage, fitted: ThrusterLayout, scaled: ShipSpec, per_nozzle: float) -> ThrusterLayout:
+	var left: Dictionary = RetroEngines.standing(hardpoints, damage)
+	var live: ThrusterLayout = live_layout(left, damage.live_engines())["layout"]
+	if live.valid:
+		fitted = live
+	elif not RetroEngines.of(left).is_empty():
+		fitted = layout(left, is_lopsided(hardpoints))
+	scaled.pod_retro_thrust = per_nozzle * RetroEngines.share_left(hardpoints, left) * float(main_count(full_layout)) / float(main_count(fitted))
+	return fitted
 
 
 static func _engines(hardpoints: Dictionary) -> Array:

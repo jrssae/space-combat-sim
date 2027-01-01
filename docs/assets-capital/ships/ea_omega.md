@@ -87,7 +87,7 @@ engines, the tail beam's side slots, the reactor housing, the bow face, and the 
 open to the bow, as on both reference models: a slot 8.7 by 53.7 m with straight walls, its floor 80 m in (z 246 m), walls and floor in
 the dark `bore` paint of a cold nozzle, so both read as openings whichever way the light falls. They are always lofted along the ship
 (`omega_fittings.TANK_TOL_M`): a loft from side to side cannot have an open front, and closed both mouths before, unseen by the
-shape score (0.89 closed, 0.94 open). The collision closes the slot at its mouth: no ship fits in it. The far levels paint the slots dark where
+shape score (0.89 closed, 0.94 open). They are the ship's braking engines (`retro_point`; Q731). The collision closes the slot at its mouth: no ship fits in it. The far levels paint the slots dark where
 their skin closes them (`FarLevel.openings`). **Twins** (review
 14): the hub's port centre frame and its X-truss are built as the starboard ones mirrored (`omega_measure.twins`, a table's `copy`).
 
@@ -296,7 +296,7 @@ pieces within 2 cm, facing the same way, overlapping): 481 pairs before, mostly 
 ### In the game
 
 `assets/ships/ea_omega.tres`, catalogue `ea_omega`, capital class `destroyer` (heard 100 km out, a 90 s jump recharge):
-1.05e9 kg, 7 m/s2 on its four mains with stand-in retros at half a main (reaction, Q51: no flip), turns at 18 degrees a
+1.05e9 kg, 7 m/s2 on its four mains, 4.2 back on its two forward thrusters (reaction, Q51: no flip; Q731), turns at 18 degrees a
 second, a half turn in 14.0 s (`data/capitals/handling.json`), 30 000 hull points, opens its own jump points. `CapitalShip` builds it; the drum is a `CapitalRotor`
 (an `AnimatableBody3D`, as the station's drum) whose hits are named `drum_hub`, `hangar_r` or `hangar_l`. Destroyed, it leaves
 play through the destruction director, its sections gone from the core; the staged break-up along its section chunks is

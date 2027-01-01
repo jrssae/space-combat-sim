@@ -384,6 +384,9 @@ func _step(i: int) -> void:
 	if kind == &"dock" or kind == &"undock":
 		_bay.shelter(entry)
 		_bay.fold_step(entry)
+	if StoppedShips.is_given_up((entry["combatant"] as Combatant).ship):  # nobody flies it any more: `StoppedShips` has it
+		_ships.let_doors_go(entry)
+		return
 	var path := (entry["brain"] as AiPilot).behaviour(&"follow_path") as BehaviourFollowPath
 	var done: bool = path != null and path.phase == BehaviourFollowPath.Phase.DONE
 	match entry["state"]:

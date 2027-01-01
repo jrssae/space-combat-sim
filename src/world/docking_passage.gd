@@ -12,7 +12,7 @@ const POWER_LOST: String = "the station lost power"
 ## A fighter through the inner doors waits at most this long for them to shut behind it, seconds.
 const DOORS_WAIT_S: float = 20.0
 
-# One entry a ship: {visit, combatant, kept, reach, key, brain, docker, stage, queue, retry_in_s}.
+# One entry a ship: {visit, combatant, kept, reach, key, brain, docker, stage, place, wing, retry_in_s}.
 var entries: Array[Dictionary] = []
 ## Visits begun, which seeds each docking pilot.
 var started: int = 0
@@ -165,7 +165,7 @@ func dock_now(entry: Dictionary) -> void:
 	docked_count += 1
 	if not visit.is_player and visit.why == DockVisit.WHY_RECALL:
 		_wingman_docked.emit(visit.ship_name)
-		_stow(entry)
+		stow(entry)
 		return
 	if visit.is_player:
 		_player_docked.emit()
@@ -180,15 +180,44 @@ func dock_now(entry: Dictionary) -> void:
 		keep_away(entry, s, 0.0)  # no wait (the player): repaired on the way through, straight to a Cobra bay
 
 
-# A recalled fighter is home for good: it leaves its wing and goes back to its pool, whole.
-func _stow(entry: Dictionary) -> void:
+## A recalled fighter is home for good: it leaves its wing, which counts nobody lost, is made ready to launch again
+## (`LaunchWings.came_home`) and goes back to its pool, whole.
+func stow(entry: Dictionary) -> void:
 	var c: Combatant = entry["combatant"]
-	(entry["visit"] as DockVisit).enter(DockVisit.State.DONE)
+	var visit: DockVisit = entry["visit"]
+	var own: Wing = wing_of(c)
+	visit.enter(DockVisit.State.DONE)
 	bring_back(entry)
 	_drop(entry)
 	stowed_count += 1
+	if own != null:
+		_services.wings.leave(own, c)
+	if _services.launches != null:
+		_services.launches.wings.came_home(entry["wing"])
+	if own != null and own.leader != null and own.leader.is_player:
+		_say.call("%s DOCKED" % visit.ship_name)
+	elif not String(entry["wing"]).is_empty() and recalled(entry["wing"]) == 0:
+		_say.call("%s WING DOCKED" % String(entry["wing"]).to_upper())
 	if is_instance_valid(c):
 		_services.ships.release(c)
+
+
+## How many recalled fighters of wing `wing` (lower case) are still on their way in; with `loose`, only those that fly in no wing any more.
+func recalled(wing: String, loose: bool = false) -> int:
+	var n: int = 0
+	for entry: Dictionary in entries:
+		if _is_recall(entry) and entry["wing"] == wing and not (loose and wing_of(entry["combatant"]) != null):
+			n += 1
+	return n
+
+
+## Whether `c` flies home on a recall.
+func is_recalled(c: Combatant) -> bool:
+	return entries.any(func(entry: Dictionary) -> bool: return is_same(entry["combatant"], c) and _is_recall(entry))
+
+
+static func _is_recall(entry: Dictionary) -> bool:
+	return (entry["visit"] as DockVisit).why == DockVisit.WHY_RECALL
 
 
 ## A ship inside the station: held in the void while its repair runs, then sent to a Cobra bay.
@@ -331,6 +360,11 @@ func end(entry: Dictionary, reason: String) -> void:
 		if not visit.is_player or _services.player_alive:
 			c.ship.inside_station = false
 	_drop(entry)
+	if visit.why == DockVisit.WHY_RECALL and not visit.is_player and is_instance_valid(c) and wing_of(c) == null \
+			and not String(entry["wing"]).is_empty() and WingDirector.is_in_play(c):
+		# Its flight broke up at the recall: it flies with its wing's others again.
+		var led: Wing = _services.launches.wings.led_by_player(entry["wing"]) if _services.launches != null else null
+		_services.wings.take_place(_services.wings.next_flight_place(entry["wing"], 2 if led != null else 1, c.home), c)
 
 
 # Takes the entry off the list and gives the ship back to whoever flew it.

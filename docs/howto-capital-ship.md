@@ -396,7 +396,7 @@ these requirements (Q123):
   docking bay (Q122). Check the spawn is clear of the station and the lanes.
 - **Camera:** run `scripts/chase_views.py` (lock `read`; it writes `data/camera/chase_places.json`); the HUD and the YOU panel show this hull.
 - **Flight:** `data/capitals/handling.json` has its row; `scripts/capital_handling.py` writes the spec.
-- **Retros:** a reaction hull with none gets a tenth of its mains' push in `pod_retro_thrust` (Q195), which AI ships use too.
+- **Retros:** with none, a tenth of its mains' push (Q195, `pod_retro_thrust`). On the model: `cp.RETRO`, `brake` (Q731).
 - **Weapons:** what is locked ahead fires on the trigger, a mode at a time (guns, beams, missiles, mines); what turns by itself fires
   on its own (Q195). Add the hull to the tables of `test_flown_weapons`.
   A Vorlon ship's `swinging_beams` (loadout) swing to a target in their arc

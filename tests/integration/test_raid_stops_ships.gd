@@ -63,10 +63,7 @@ func _check_stopped(type: StringName, raiders: int, far: bool, within_s: float) 
 		assert_gt(_hull(prey).fraction(), 0.5, "%s: still most of its hull" % what)
 	else:
 		assert_eq(_hull(prey).hp, left, "%s is left alone" % what)
-	if prey is CapitalShip:
-		assert_almost_eq(_velocity(prey), before, Vector3.ONE * 0.5, "%s drifts" % what)
-	else:
-		assert_lt(_velocity(prey).length(), maxf(before.length() - 1.0, 1.0), "%s brakes on its thrusters" % what)
+	assert_almost_eq(_velocity(prey), before, Vector3.ONE * 0.5, "%s drifts" % what)
 	gut.p("%s: stopped after %.0f s, hull %.0f %%" % [what, took_s, 100.0 * _hull(prey).fraction()])
 
 

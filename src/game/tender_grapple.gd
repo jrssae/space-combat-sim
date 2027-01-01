@@ -3,7 +3,8 @@ extends RefCounted
 ## The tender's autopilot and its grapple. Within `TenderWelder.LINE_M` of a hull with work on it a hold of X (`AutopilotAbort`) sends the
 ## tender by itself to the nearest place that wants work, never through the hull (`HullWay`), and there it takes hold: from then on it moves
 ## and turns with the ship. On the way the hold aborts, holding on it lets go. It ends by itself when either is lost, jumps, docks, or is
-## taken away. The trigger is the pilot's all along.
+## taken away. The trigger is the pilot's all along. A ship that is mended but has nobody left aboard can be grappled too, and is in tow
+## then: the tender cannot push such a mass, so its pilot flies her by her own engines, in his own directions (`lead`).
 
 enum State { NONE, APPROACH, GRAPPLED }
 
@@ -23,6 +24,8 @@ const SETTLE_PER_S: float = 0.4
 const TAKE_M: float = 0.6
 const TAKE_MPS: float = 0.5
 const TAKE_RAD: float = 0.1
+## A small ship that spins faster than this is taken at the end of her spin's axis, rad/s: at her side the tender would be flung off.
+const FAST_SPIN: float = 0.25
 ## No nearer after this long, it takes hold where it can weld, or gives up, s.
 const STUCK_S: float = 12.0
 ## How often it looks for a shorter way, and how long the reason it ended stays on the HUD, s.
@@ -52,6 +55,7 @@ var _stuck_s: float = 0.0
 var _notice_s: float = 0.0
 var _assist: bool = true
 var _passing: Array[PhysicsBody3D] = []
+var _asked: FlightCommand = null
 
 
 ## What a hold of X does with it now, an `AutopilotAbort` kind; &"" for nothing.
@@ -80,7 +84,11 @@ func start() -> String:
 	if not _offered or work == null:
 		return "no hull near enough to grapple"
 	var tool: Vector3 = WeldWork.tool_of(services.player_hull)
-	_way = HullWay.find(work.ship, work, welder.parts_of(work.ship), services.ship.global_transform, tool, GAP_M)
+	var parts: CraftParts = welder.parts_of(work.ship)
+	_way = HullWay.along_spin(work.ship as Ship, parts, services.ship.global_transform, tool, GAP_M) \
+			if work.ship is Ship and (work.ship as Ship).angular_velocity.length() > FAST_SPIN else null
+	if _way == null:
+		_way = HullWay.find(work.ship, work, parts, services.ship.global_transform, tool, GAP_M)
 	if _way == null:
 		_say("NO CLEAR WAY TO THE DAMAGE FROM HERE")
 		return "no clear way to the damage"
@@ -143,14 +151,41 @@ func step(delta: float) -> void:
 func look() -> void:
 	var work: WeldWork = welder.work
 	_offered = state == State.NONE and work != null and work.distance_m <= TenderWelder.LINE_M \
-			and WeldWork.can_be_mended(work.ship, welder.parts_of(work.ship)) and HullWay.has_place(work.ship, work, welder.parts_of(work.ship))
+			and (WeldWork.can_be_mended(work.ship, welder.parts_of(work.ship)) or StoppedShips.can_be_towed(work.ship)) \
+			and HullWay.has_place(work.ship, work, welder.parts_of(work.ship))
 
 
-## The autopilot's command this tick, null while the pilot flies. Holding on, the engines rest.
-func step_player(delta: float) -> FlightCommand:
+## The autopilot's command this tick, null while the pilot flies. Holding on, the engines rest and what the pilot `asked` is for the ship.
+func step_player(delta: float, asked: FlightCommand = null) -> FlightCommand:
 	if state == State.NONE or not is_instance_valid(_tender) or not is_instance_valid(on):
 		return null
+	_asked = asked
 	return _fly(delta) if state == State.APPROACH else FlightCommand.new()
+
+
+## Whether the ship it holds is in tow.
+func is_towing() -> bool:
+	return state == State.GRAPPLED and is_instance_valid(body) and StoppedShips.can_be_towed(body)
+
+
+## What the pilot asks of the ship in tow, from the tender's axes to hers; null with none in tow.
+func lead() -> FlightCommand:
+	if not is_towing():
+		return null
+	var out := FlightCommand.new()
+	if _asked == null:
+		return out
+	var turned: Basis = body.global_basis.orthonormalized().transposed() * _tender.global_basis.orthonormalized()
+	var push := Vector3(_asked.strafe.x, _asked.strafe.y, 0.5 * (_asked.retro_left + _asked.retro_right - _asked.main_left - _asked.main_right))
+	push = (turned * push).clampf(-1.0, 1.0)
+	out.main_left = maxf(-push.z, 0.0)
+	out.main_right = out.main_left
+	out.retro_left = maxf(push.z, 0.0)
+	out.retro_right = out.retro_left
+	out.strafe = Vector2(push.x, push.y)
+	out.rot = ((turned * (_asked.rot * FlightModel.AXIS_SIGN)) * FlightModel.AXIS_SIGN).clampf(-1.0, 1.0)
+	out.brake = _asked.brake
+	return out
 
 
 func state_text() -> String:
@@ -182,7 +217,7 @@ func _over() -> String:
 	var craft: Combatant = services.ships.combatant_of(body) if body is Ship else null
 	if craft != null and craft.driver != null and craft.driver.in_passage and welder.waiting_ship() != body:
 		return "THE SHIP DOCKS OR JUMPS"
-	if state == State.APPROACH and not WeldWork.can_be_mended(body, welder.parts_of(body)):
+	if state == State.APPROACH and not WeldWork.can_be_mended(body, welder.parts_of(body)) and not StoppedShips.can_be_towed(body):
 		return "NOTHING LEFT TO WELD"
 	return ""
 
@@ -192,7 +227,7 @@ func _velocity_at(at: Vector3) -> Vector3:
 	var hull: RigidBody3D = body as RigidBody3D
 	if hull == null:
 		return services.world.rest_velocity()
-	var v: Vector3 = hull.linear_velocity + hull.angular_velocity.cross(at - hull.global_position)
+	var v: Vector3 = hull.linear_velocity + hull.angular_velocity.cross(at - _middle_of_turn(hull))
 	var rotor := on as CapitalRotor
 	return v + _own_spin(rotor).cross(at - rotor.global_position) if rotor != null else v
 
@@ -205,7 +240,13 @@ func _spin() -> Vector3:
 # What it takes to stay with a piece that turns, at the World point `at` with `velocity` against it, m/s^2: without it the tender trails.
 func _turning_accel(at: Vector3, velocity: Vector3) -> Vector3:
 	var spin: Vector3 = _spin()
-	return spin.cross(spin.cross(at - on.global_position) + 2.0 * velocity)
+	var middle: Vector3 = _middle_of_turn(body as RigidBody3D) if on == body and body is RigidBody3D else on.global_position
+	return spin.cross(spin.cross(at - middle) + 2.0 * velocity)
+
+
+# What a free hull turns about, and what its velocity is that of: its center of mass, which can lie well off its origin.
+static func _middle_of_turn(hull: RigidBody3D) -> Vector3:
+	return hull.global_transform * hull.center_of_mass
 
 
 static func _own_spin(rotor: CapitalRotor) -> Vector3:
@@ -219,19 +260,21 @@ func _fly(delta: float) -> FlightCommand:
 	var at: Vector3 = _tender.global_position
 	_look_in_s -= delta
 	var last: int = _way.points.size() - 1
-	if _next < last and (at.distance_to(frame * _way.points[_next]) < PASS_M or _look_in_s <= 0.0 and HullWay.is_clear(body, at, frame * _way.points[_next + 1])):
+	if _next < last and (at.distance_to(_point(_next)) < PASS_M \
+			or not _way.steady and _look_in_s <= 0.0 and HullWay.is_clear(body, at, _point(_next + 1))):
 		_next += 1
 	if _look_in_s <= 0.0:
 		_look_in_s = LOOK_S
-	var to: Vector3 = frame * _way.points[_next] - at
+	var to: Vector3 = _point(_next) - at
 	var gap: float = to.length()
-	var velocity: Vector3 = _tender.linear_velocity - _velocity_at(at)
+	var turns: bool = not _way.steady or _next == last  # whether the way goes round with her here
+	var velocity: Vector3 = _tender.linear_velocity - (_velocity_at(at) if turns else (body as RigidBody3D).linear_velocity)
 	var place: Basis = frame.basis * pose.basis
 	if _next == last and gap < TAKE_M and velocity.length() < TAKE_MPS and PilotSteering.angle_to(_tender.global_basis, -place.z) < TAKE_RAD:
 		_grapple()
 		return FlightCommand.new()
 	if _is_stuck(gap, delta):
-		if welder.in_reach() and welder.work.ship == body and not welder.work.is_turning() and welder.work.is_open(welder.parts_of(body)):
+		if welder.in_reach() and welder.work.ship == body and HullWay.is_still(welder.work, welder.parts_of(body)):
 			on = welder.work.piece
 			_grapple()
 		else:
@@ -245,12 +288,19 @@ func _fly(delta: float) -> FlightCommand:
 	var course: Vector3 = to / maxf(gap, 1e-3)
 	var cmd := FlightCommand.new()
 	var home: bool = _next == last and gap < LAST_M
-	cmd.rot = PilotSteering.face_tracking(_tender.global_basis, -place.z if home else course, _spin(), able.rate_max_rad)
+	cmd.rot = PilotSteering.face_tracking(_tender.global_basis, -place.z if home else course, _spin() if turns else Vector3.ZERO, able.rate_max_rad)
 	if home:
 		cmd.rot.z = PilotSteering.align_roll(_tender.global_basis, place.y, able.rate_max_rad)
-	var turning: Vector3 = _turning_accel(at, velocity) * PilotSteering.HORIZON_S
+	var turning: Vector3 = _turning_accel(at, velocity) * PilotSteering.HORIZON_S if turns else Vector3.ZERO
 	PilotSteering.apply_seek(cmd, DockAutopilot.fine_seek(velocity, course * speed + turning, _tender.global_basis, able))
 	return cmd
+
+
+# Turning point `i` of its way, World.
+func _point(i: int) -> Vector3:
+	if _way.steady and i < _way.points.size() - 1:
+		return _middle_of_turn(body as RigidBody3D) + _way.points[i]
+	return on.global_transform.orthonormalized() * _way.points[i]
 
 
 # The speed it can still shed down to the safe one over `distance`.

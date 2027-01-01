@@ -234,8 +234,10 @@ static func _source_row(name: StringName) -> BlastSpec:
 	if not (row is Dictionary):
 		return null
 	var r: Dictionary = row
-	return _finish(BlastSpec.make(name, float(r.get("d0", 0.0)), float(r.get("fireball_m", 0.0)), float(r.get("impulse", 0.0)),
-			float(r.get("reach", fireball_rule("reach", 1.0)))))
+	var made: BlastSpec = BlastSpec.make(name, float(r.get("d0", 0.0)), float(r.get("fireball_m", 0.0)), float(r.get("impulse", 0.0)),
+			float(r.get("reach", fireball_rule("reach", 1.0))))
+	made.least_px = float(r.get("least_px", 0.0))
+	return _finish(made)
 
 
 # Whether source row `name`'s fireball is the dying hull's own size.

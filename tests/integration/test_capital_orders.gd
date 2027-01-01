@@ -202,6 +202,8 @@ func test_a_carrier_launches_the_wing_picked_and_recalls_its_fighters() -> void:
 	assert_true(nova.hangar.wing_is_out(1), "the second wing goes")
 	assert_false(nova.hangar.wing_is_out(0), "the first stays aboard")
 	assert_eq(main.capital_orders.last_line, "Copy. Launching Echo Wing.")
+	await _ticks(20)
+	assert_string_starts_with(_fighter_row(), "LAUNCHING 0 OF ")
 	assert_false(_run("capcmd launch echo").ok, "not twice")
 	assert_eq(main.capital_orders.last_line, "Negative. Echo Wing is already out.")
 	assert_false(_run("capcmd launch omega").ok)
@@ -216,12 +218,28 @@ func test_a_carrier_launches_the_wing_picked_and_recalls_its_fighters() -> void:
 	assert_true(_run("capcmd recall").ok)
 	assert_eq(main.capital_orders.last_line, "All fighters: return to the NOVA.")
 	assert_true(nova.hangar.recalling, "every craft called home")
+	await _ticks(20)
+	var called: int = nova.hangar.out_count()
+	assert_eq(_fighter_row(), "RECALLED 0 OF %d" % called, "counted for the player who gave the order, in a fighter too")
 	assert_true(nova.hangar.launch_held, "nothing of its own launched")
 	nova.hangar.on_threat(4, 0)
 	assert_true(nova.hangar.launch_held, "the hostiles counted at the recall are no new threat")
 	nova.hangar.on_threat(2, 0)
 	nova.hangar.on_threat(3, 0)
 	assert_false(nova.hangar.launch_held, "one more than the fewest since: a new threat, it may launch again (Q101)")
+	nova.hangar.on_threat(0, 0)
+	assert_true(_run("capcmd recall").ok)
+	await _fly(150.0, func() -> bool: return nova.hangar.out_count() == 0)
+	await _ticks(20)
+	assert_string_starts_with(_fighter_row(), "RECALLED ")
+	var words: PackedStringArray = _fighter_row().split(" ")
+	assert_eq(words[1], words[3], "the count ends with all of them home")
+
+
+# What the HUD says of the selected carrier's one wing out.
+func _fighter_row() -> String:
+	var rows: Array[Dictionary] = main._build_hud_input().ship_rows
+	return rows[0]["state"] if rows.size() == 1 else str(rows)
 
 
 func test_a_capital_refuses_an_order_it_cannot_carry_out() -> void:

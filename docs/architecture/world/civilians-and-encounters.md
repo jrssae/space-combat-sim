@@ -118,16 +118,17 @@ tests/integration/test_civilian_flight.gd, test_civilian_ships.gd, test_turret_b
 - **Stopped ships (Q464, Q465).** Raiders shoot a ship's engines out and leave it (`docs/architecture/capital-ships/brain.md` "Raiders' runs").
   - **A small craft's parts (`CraftParts`).** A Saturn, a shuttle or an Imperial freighter is one hull, so every civilian the player does not fly gets a drive (`section_damage.craft.engine_share`, 0.25 of its
     hull points) and points for each turret (`gun_share`, 0.05). They work as a big ship's do: a bolt within `reach_m` (15 m, less on a small shuttle: `CraftParts.INBOARD_SHARE`) of a nozzle or a turret takes it from the part, and the hull takes the part's
-    share of it. A dead drive leaves the craft adrift (`ShipBody.adrift`: no main engines, `FlightModel.Drive.THRUSTERS`), a dead turret is quiet; a dead part shields the hull still. Beams and missiles do not look for parts.
-  - **Its crew stops it.** With only its retros and side thrusters left the pilot does nothing but brake (`idle::brake_on_thrusters`): bow on its way, for the retros push hardest, and aside of a
-    rock or hull ahead while it still moves. Real thrust, so a loaded freighter takes longer than a shuttle. On a dock's or gate's lane (`Route.add_lane`) it follows the lane instead. A liner or a mining transport drifts on: its thrusters
-    alone would need minutes.
-  - **What the player sees.** Its bracket says DISABLED, and it says so once on the comms (`StoppedShips`, lines in `data/encounters/stopped_ships.json`, from within `heard_m`):
+    share of it. A dead drive leaves the craft adrift (`ShipBody.adrift`, `FlightModel.Drive.DEAD`: no force and no torque), a dead turret is quiet; a dead part shields the hull still. Beams and missiles do not look for parts.
+  - **It drifts (Q724).** With its engines out a civilian does nothing by itself, small craft and liner alike: it goes on as it went and turns on as it turned, and gets out of nobody's way,
+    a rock's or the station's neither. Its pilot's command is empty (`think.rs`, `Tick::is_adrift`) and its drive gives nothing, near and far. A big ship the player flies keeps its thrusters
+    (`CapitalPropulsion.THRUSTERS_ALONE`), and so does a warship.
+  - **What the player sees.** Its bracket and the target menu say DISABLED, ADRIFT once it is lost, then REPAIRED and IN TOW (`StoppedShips.word_of`), and it says so once on the comms (`StoppedShips`, lines in `data/encounters/stopped_ships.json`, from within `heard_m`):
     engines out, or a wreck, whichever it is, and once more when its engines run again.
   - **What it counts as.** `StoppedShips` is the one place for the rule: a civilian that has not been able to move for `lost_after_s` (60 s) with a raider within `near_m` (5 km) is lost, to
     `MissionFacts.civilians_lost` and to a mission's `destroyed` trigger, as a destroyed one is, and stays stopped for good. With none near for `freed_after_s` (30 s) before that its crew brings the
-    drive back to `engines_back` (half) and it flies on. In free flight a lost small craft goes back to its pool once the player is `far_m` (20 km) from it, or `aside_m` (9 km) while more than
-    `kept_most` (2) lie about; a lost liner is freed as a wreck is. Console: `status stopped`.
+    drive back to `engines_back` (half) and it flies on. A lost ship has lost its crew (`CraftParts.crew_lost`, `CapitalShip.crew_lost`): mended, it still lies there, and only a tender's tow moves it
+    ([§15.18](../combat/tender-welder.md)). In free flight a lost small craft goes back to its pool once the player is `far_m` (20 km) from it, or `aside_m` (9 km) while more than
+    `kept_most` (2) lie about; a lost liner is freed as a wreck is. A mended one stays until the player is 60 km off (`MENDED_FAR_M`). Console: `status stopped`.
 
 ### §18.12 Free-flight encounters as built (T17, D58, Q3, Q9, Q12)
 
@@ -160,7 +161,7 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
 - **Every raid is called** (`FreeFlightCalls`). Control says that raiders come for the player and how far off, or which civilian they are after
   ("PROTECT <ship>" is then the objective; a raid on the player alone is a call only), and how it ended. A raid that has destroyed
   the player's ship goes on, for its raiders wait for the next one; it is over once they are gone, and lost. Babylon 5 counts as under attack only while a raid
-  on it is open (`FreeFlightEvents.station_attacked`), and nobody asks the player to join in against those who are after him (`FreeFlightEvent.hunts`). Control also welcomes him once he has the controls, with his first waypoint and how to call a wing, and says
+  on it is open (`FreeFlightEvents.station_attacked`), and nobody asks the player to join in against those who are after him (`FreeFlightEvent.hunts`). Control also welcomes him once he has the controls and tells him how to call a wing (no waypoint is set for him, Q723), and says
   that a replacement launches when his ship is lost; the HUD's status line names what destroyed it.
 - **A raid's size follows the player's hull** (Q679, Q686, `RaidWaves`): the pools file's `raid_size` gives least and most by hull, a capital's own
   row (`ea_omega` and `ea_warlock`, 16 to 20) before the `capital` row (8 to 12), for every raid, one on the station too when its own number is

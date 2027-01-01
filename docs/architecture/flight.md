@@ -124,7 +124,7 @@ after each `compute`. `settings.fuel_unlimited` (default true, the M1 decision) 
 draws it down. When a finite tank is empty the Ship passes `Drive.DRY` to `compute`: every pod nozzle and
 the RCS translation force are cut to zero (`FlightOutput.propellant_empty`), whatever the mode or the brake asks.
 RCS torque is not reaction-mass limited (it was never in `mass_flow`), so an empty ship can still turn but not thrust.
-`Drive.THRUSTERS` is a ship whose main engines are shot out: its main nozzles are dark, the retros and the RCS work.
+`Drive.DEAD` is a ship whose engines are shot out or that nobody flies: no force and no torque, so it drifts and turns on as it did.
 The ship's `mass` stays constant as the tank empties; `reset_to` (respawn) refuels.
 
 The Ship also applies `apply_central_force(mass * World.environment_accel(position))` every tick (zero in M1).

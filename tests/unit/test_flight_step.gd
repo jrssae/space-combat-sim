@@ -165,7 +165,7 @@ func _differential_of(spec: ShipSpec, layout: ThrusterLayout, seed: int, load_kg
 		var w: Vector3 = Vector3(rng.randfn(0.0, 1.0), rng.randfn(0.0, 1.0), rng.randfn(0.0, 1.0)) if rng.randf() < 0.8 else Vector3.ZERO
 		var env: Vector3 = Vector3(rng.randfn(0.0, 0.02), rng.randfn(0.0, 0.02), rng.randfn(0.0, 0.02)) if rng.randf() < 0.3 else Vector3.ZERO
 		var assist_on: bool = rng.randf() < 0.8
-		var drive := [FlightModel.Drive.FULL, FlightModel.Drive.DRY, FlightModel.Drive.THRUSTERS][maxi(rng.randi() % 10 - 7, 0)] as FlightModel.Drive
+		var drive := [FlightModel.Drive.FULL, FlightModel.Drive.DRY, FlightModel.Drive.DEAD][maxi(rng.randi() % 10 - 7, 0)] as FlightModel.Drive
 		var dt: float = DT
 		if rng.randf() < 0.05:
 			dt = 0.0

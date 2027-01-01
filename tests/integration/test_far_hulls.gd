@@ -23,6 +23,7 @@ var _camera: Camera3D
 func before_each() -> void:
 	_saved = TierWorld.save_settings()
 	Factions.reset()
+	FarSwaps.set_step(0)  # whatever lens a test before this one looked through
 	TierWorld.set_tier(RADIUS_M)
 	tw = TierWorld.new()
 	tw.build(self, 0, 0)
