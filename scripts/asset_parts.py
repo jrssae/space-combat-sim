@@ -52,7 +52,7 @@ SECONDS: dict[str, float] = {
     "saturn_bait_pod_turret": 20, "saturn_bait_interceptor": 12, "grid_ramp_deck": 8, "grid_rapid_gun": 15, "grid_small_turret": 14, "grid_interceptor_battery": 13, "sky_default": 12, "grid_heavy_cannon": 12,
     "grid_interceptor_turret": 12, "grid_heavy_turret": 11, "maintenance_bot": 11, "centauri_primus_big_turret": 9,
     "centauri_primus_small_turret": 9, "drakh_carrier_pod_bow": 20, "drakh_carrier_pod_stern_lower": 20, "drakh_carrier_pod_stern_upper": 20,
-    "ea_warlock_big_turret": 20, "ea_asteroid_base_turret": 10, "ea_asteroid_colony_turret": 10, "ea_warlock_small_turret_l": 15, "ea_warlock_small_turret_r": 15, "nav_buoy": 4, "app_icon": 3, "sfx_combat": 2, "docking_collar": 1, "space_mines": 1, "sfx_picks": 3, "sfx_ui": 1,
+    "ea_warlock_big_turret": 20, "ea_warlock_torpedo": 5, "ea_asteroid_base_turret": 10, "ea_asteroid_colony_turret": 10, "ea_warlock_small_turret_l": 15, "ea_warlock_small_turret_r": 15, "nav_buoy": 4, "app_icon": 3, "sfx_combat": 2, "docking_collar": 1, "space_mines": 1, "sfx_picks": 3, "sfx_ui": 1,
 }  # fmt: skip
 DEFAULT_SECONDS = 300.0
 

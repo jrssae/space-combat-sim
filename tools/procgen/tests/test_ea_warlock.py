@@ -20,8 +20,10 @@ from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
 from tools.procgen.core.context import BuildContext
 from tools.procgen.core.geometry import Material, Mesh
+from tools.procgen.parts import capital as cp
 from tools.procgen.parts import ea_warlock_bays as bays
 from tools.procgen.parts import ea_warlock_collision as collision
+from tools.procgen.parts import ea_warlock_fore as fore
 from tools.procgen.parts import ea_warlock_guns as guns
 from tools.procgen.parts import ea_warlock_hull as hull
 from tools.procgen.parts import ea_warlock_source as source
@@ -120,15 +122,40 @@ class WarlockBuildTests(unittest.TestCase):
         self.assertEqual(hull_gates.mounts_on_marks(self.hp), [])
         self.assertNotIn("turret", {k for m in warlock.modules() for k in m.name.split("_")}, "the hull draws none of them")
 
-    def test_the_bow_cannons_are_locked_ahead_and_the_pods_hold_six_tubes_each(self) -> None:
+    def test_the_drums_beams_are_locked_ahead_and_the_pods_hold_six_tubes_each(self) -> None:
         cannons = [w for w in self.weapons.values() if w["weapon"] == guns.HEAVY]
-        self.assertEqual(sorted(w["name"] for w in cannons), sorted(guns.BOW_CANNONS))
+        self.assertEqual(sorted(w["name"] for w in cannons), ["particle_l", "particle_r"])
         for w in cannons:
             self.assertEqual((w["kind"], w["forward"], w["arc_deg"], w["crosses_ahead"]), ("beam", [0.0, 0.0, -1.0], 0.0, True), w["name"])
             self.assertGreater(w["nearest_crossing_m"], LENGTH_M / 2.0, f"{w['name']}: its shot meets no part of the hull")
+            self.assertEqual(w["section"], "bridge", "the drums stand on the upper bow")
+            x, y, z = self.authored(w["position"])
+            np.testing.assert_allclose((abs(x), y), fore.BIG_DRUM_XY, atol=0.01, err_msg="the middle of its drum's mouth")
+            self.assertLess(z, guns.DRUM_MOUTH_Z, "ahead of it")
         pods = sorted((w for w in self.weapons.values() if w["weapon"] == guns.TORPEDO), key=lambda w: w["name"], reverse=True)
         self.assertEqual([(w["name"], w["section"], w["cells"]) for w in pods], [("torpedoes_r", "magazine_r", [3, 2]), ("torpedoes_l", "magazine_l", [3, 2])])
+        for w in pods:
+            mouths = np.array([self.authored(m) for m in w["tube_mouths"]])
+            self.assertEqual(len({tuple(m) for m in mouths.round(1)}), 6, "a tube each")
+            self.assertEqual(w["round_rig"], guns.ROUND_RIG)
+            np.testing.assert_allclose(mouths.mean(axis=0), self.authored(w["position"]), atol=0.15, err_msg="round the launcher's middle")
         self.assertEqual(len(self.weapons), 36 + len(cannons) + len(pods))
+
+    def test_the_beams_clear_the_hull_however_near_they_cross(self) -> None:
+        """Locked ahead, a beam only turns inward, from straight ahead to its nearest crossing. The boom below and the long barrel above stand
+        clear of all of it. They would not of a cone: the long barrel's end is three degrees over the starboard drum's line."""
+        faces = np.concatenate([m.part.mesh.vertices[m.part.mesh.faces] for m in cp.with_twins(warlock.modules()) if len(m.part.mesh.faces)])
+        faces = faces[faces[:, :, 2].min(axis=1) < guns.DRUM_MOUTH_Z]
+        skin = np.einsum("kc,tcx->tkx", np.random.default_rng(5).dirichlet((1.0, 1.0, 1.0), 200), faces).reshape(-1, 3)
+        for w in (w for w in self.weapons.values() if w["weapon"] == guns.HEAVY):
+            at = self.authored(w["position"])
+            widest = np.arctan2(abs(at[0]), at[2] + w["nearest_crossing_m"] - LENGTH_M / 2.0)
+            self.assertGreater(float(widest), np.radians(1.0), w["name"])
+            for turn in np.linspace(0.0, widest, 12):
+                way = np.array([-np.sign(at[0]) * np.sin(turn), 0.0, -np.cos(turn)])
+                along = (skin - at) @ way
+                off = np.linalg.norm(skin - at - along[:, None] * way, axis=1)[along > 1.0]
+                self.assertGreater(float(off.min()), 0.5 * w["aperture_m"], f"{w['name']} turned {np.degrees(turn):.1f} degrees inward")
 
     def test_the_bow_bay_only_launches_and_the_flanks_bays_take_the_fighters_home(self) -> None:
         by = {b["name"]: b for b in self.hp["bays"] if b["kind"] == "bay"}

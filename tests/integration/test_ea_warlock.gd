@@ -91,7 +91,7 @@ func test_it_spawns_from_its_catalog_entry_with_the_gun_plan_on_the_models_turre
 		count[m["weapon"]] = int(count.get(m["weapon"], 0)) + 1
 	assert_eq(count, {"ea_railgun": 6, "ea_plasma_medium": 6, "ea_particle_cannon_light": 12, "ea_torpedo": 2},
 			"twelve big turrets, twelve small cannons and a torpedo pod a side")
-	assert_eq(BeamMounts.of_hardpoints(cap.hardpoints(), WARLOCK).size(), 2, "the two bow cannons")
+	assert_eq(BeamMounts.of_hardpoints(cap.hardpoints(), WARLOCK).size(), 2, "the two drums over the launch bay")
 	assert_eq(CapitalGunMounts.interceptors_of(cap.hardpoints(), WARLOCK).size(), 12, "twelve interceptor turrets")
 	assert_true(MineLayers.of_hardpoints(cap.hardpoints(), WARLOCK).is_empty(), "no mines")
 	assert_eq(cap.hangar.stock_from_loadout(), 14, "twelve Starfuries and two shuttles")
