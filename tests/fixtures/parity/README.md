@@ -476,3 +476,5 @@ What moved (old → new): `brain_tolerance` hits, furball 656, 754, 549 → 1060
 `brain_think` once more when a large ship that is no civilian got darts too: its stand-ins for capitals are such ships.
 `weapon_rows_battle` and `beam_landing` once more on the code joined with the torpedoes that climb and curve, the bow brakes, and disabled ships that
 drift: the same battle now lands 1603, 337, 1867, 2571, 136, 541, 12.
+`beam_landing` once more on the code joined with the gun houses that turn and blasts that land once a ship: each alone keeps the record, together only the
+ships' end state moves; its 1 171 hits and 34 events stay, and three runs agreed before it was recorded.
