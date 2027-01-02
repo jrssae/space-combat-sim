@@ -6,6 +6,8 @@ extends RefCounted
 ## - a **missile or torpedo** as it leaves its cell (`CapitalGuns.missile_launched`), a **mine** as it leaves its ship
 ##   (`MineLayers.dropped`), those of one salvo as one sound.
 ## - the **charging** of a gun that takes all its ship's power (`main_gun_charge`), timed to end as the shot goes.
+## - a **gun**'s shot (`CapitalGuns.shot_fired`), the guns of one weapon that fire together as one sound. A ship's next shot of that weapon
+##   fades the last one out, but of the player's own ship `OWN_RING` ring out side by side, so that the shots of a burst are heard whole.
 ##
 ## They play on the `AudioDirector`'s pooled voices, only within earshot (the player's own ship's always), and a ship is one voice a weapon. All together hold at most
 ## `VOICES`: when those are taken one that matters more (`SoundRanks.rank_of`) takes the least important one's, and the player's own ship always gets one and never loses it. No
@@ -14,6 +16,10 @@ extends RefCounted
 const VOICES: int = 5
 ## Shots of a raining battery this close together are one sound, s.
 const CLUMP_S: float = 0.09
+## Shots of one ship and weapon this close together, a volley's, are one sound, s.
+const VOLLEY_S: float = 0.01
+## How many shots of one weapon ring at once on the player's own ship: a burst's.
+const OWN_RING: int = 3
 ## Launches of one ship and weapon this close together are one sound, s.
 const SALVO_S: float = 0.09
 ## A beam that goes off early fades out this fast; with less than `RING_S` of its sound left it rings to the end instead.
@@ -44,7 +50,8 @@ var _audio: AudioDirector = null
 var _held: Array[Held] = []
 var _charging: Dictionary[int, float] = {}  # by ship: when its main gun's charge is to be heard, sim time
 var _rains: Dictionary[String, bool] = {}  # by weapon: its battery rains in clumps
-var _rain_heard: Dictionary[int, float] = {}  # by ship: when the last clump of its rain was heard
+var _last_shot: Dictionary[int, float] = {}  # by ship and weapon: when its last shot was heard
+var _ring: Dictionary[int, int] = {}  # by weapon of the player's own ship: which of its voices the next shot takes
 var _last_launch: Dictionary[int, float] = {}  # by voice owner: when its last launch was heard
 
 
@@ -106,22 +113,31 @@ func shot(sound: StringName, at: Vector3, volume_db: float, pitch: float, ship_i
 
 func _on_shot(at: Vector3, weapon: String, ship_id: int) -> void:
 	var sound: StringName = HullSounds.gun(_hull_of(ship_id), weapon)
-	if sound != &"" and not _in_a_clump(weapon, ship_id):
-		shot(sound, at, GunSounds.volume_db(sound), GunSounds.jitter(), ship_id, ship_id)
+	if sound == &"" or _in_a_clump(weapon, ship_id):
+		return
+	var owner: int = gun_owner(ship_id, weapon)
+	if _audio.is_own(_ship(ship_id)):
+		_ring[owner] = (_ring.get(owner, 0) + 1) % OWN_RING
+		owner = gun_owner(ship_id, weapon, _ring[owner])
+	shot(sound, at, GunSounds.volume_db(sound), GunSounds.jitter(), ship_id, owner)
 
 
-# Whether a shot of a raining battery (`WeaponSpec.uneven_clumps`) falls together with one of its ship's already heard: a clump is one sound.
+## The voice owner of `ship_id`'s guns of `weapon`, `ring` which of its voices.
+static func gun_owner(ship_id: int, weapon: String, ring: int = 0) -> int:
+	return hash([ship_id, weapon, ring])
+
+
+# Whether a shot falls together with one of its ship's and weapon's already heard: a volley, or a clump of a raining battery
+# (`WeaponSpec.uneven_clumps`), is one sound.
 func _in_a_clump(weapon: String, ship_id: int) -> bool:
 	if not _rains.has(weapon):
 		var spec: WeaponSpec = WeaponSpec.of_weapon(StringName(weapon))
 		_rains[weapon] = spec != null and spec.uneven_clumps > 0
-	if not _rains[weapon]:
-		return false
+	var owner: int = gun_owner(ship_id, weapon)
 	var now: float = SimClock.now()
-	var last: float = _rain_heard.get(ship_id, -INF)
-	if absf(now - last) < CLUMP_S:
+	if absf(now - float(_last_shot.get(owner, -INF))) < (CLUMP_S if _rains[weapon] else VOLLEY_S):
 		return true
-	_rain_heard[ship_id] = now
+	_last_shot[owner] = now
 	return false
 
 
@@ -138,7 +154,7 @@ static func _hull_of(ship_id: int) -> StringName:
 	return ship.type_id if ship != null else &""
 
 
-## The voice owner of `ship_id`'s sounds of `weapon`, apart from its guns' (which are the ship's own id).
+## The voice owner of `ship_id`'s sounds of `weapon`, apart from its guns' (`gun_owner`).
 static func owner_of(ship_id: int, weapon: String) -> int:
 	return hash([ship_id, weapon])
 

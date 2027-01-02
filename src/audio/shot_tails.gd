@@ -1,7 +1,7 @@
 class_name ShotTails
 extends RefCounted
-## One voice per gun-firing ship (M10-T87, Q82): a shot rings for its full length, but when the same ship fires again the
-## previous shot's tail fades out in `FADE_S`, so a ship holds at most two voices and rapid fire stays crisp. Pure
+## One voice per owner, a fighter's guns or one weapon of a capital (`CapitalWeaponSounds.gun_owner`): a shot rings for its full length, but
+## when the same owner fires again the previous shot's tail fades out in `FADE_S`, so rapid fire stays crisp. Pure
 ## bookkeeping over the `AudioDirector`'s voice slots; the director applies the gains and stops a voice whose fade ended.
 
 ## How long a cut-off tail takes to fade out, s (an eighth of a second between shots at 8 a second).
