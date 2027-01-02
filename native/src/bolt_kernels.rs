@@ -75,6 +75,36 @@ pub fn quarantine(buffer: &[f32], last: &[f32], forward: [f32; 3], out: &mut Vec
     count
 }
 
+/// The same for guided rounds, which turn in flight, so their axes say nothing: a slot's occupant is new when its id in `ids`
+/// is not the one in `last_ids` (0: an empty slot).
+pub fn quarantine_guided(buffer: &[f32], ids: &[i64], last_ids: &[i64], out: &mut Vec<f32>) -> usize {
+    out.clear();
+    out.extend_from_slice(buffer);
+    let mut count = 0;
+    for (slot, &id) in ids.iter().enumerate().take(buffer.len() / INSTANCE_FLOATS) {
+        if id != 0 && last_ids.get(slot) != Some(&id) {
+            count += 1;
+            for k in [0, 1, 2, 4, 5, 6, 8, 9, 10] {
+                out[slot * INSTANCE_FLOATS + k] = 0.0;
+            }
+        }
+    }
+    count
+}
+
+/// The id of the owned bolt drawn in each slot of `look`, as `instance_transforms` fills them; 0 for an empty one.
+pub fn instance_ids(bolts: &Bolts, look: u8) -> Vec<i64> {
+    let mut out = vec![0; bolts.slot_count(look)];
+    for i in 0..bolts.owned {
+        if bolts.looks[i] == look && !bolts.spent[i] {
+            if let Some(held) = usize::try_from(bolts.draw_slots[i]).ok().and_then(|slot| out.get_mut(slot)) {
+                *held = bolts.ids[i];
+            }
+        }
+    }
+    out
+}
+
 // The two instance axes across the flight: those other than `forward`'s largest component.
 fn side_axes(forward: [f32; 3]) -> [usize; 2] {
     let a = forward.map(f32::abs);
@@ -693,6 +723,17 @@ mod tail_tests {
         assert_eq!(tail_share(0.0, 0.0), 1.0);
         assert_eq!(tail_share(0.0, 5.0), MIN_TAIL_SHARE as f32);
         assert_eq!(tail_share(7.0, 5.0), 1.0);
+    }
+
+    #[test]
+    fn a_guided_round_keeps_its_slot_by_its_id_however_it_turns() {
+        let slot = |x: f32| [x, 0.0, 1.0, 5.0, 0.0, 1.0, 0.0, 6.0, -1.0, 0.0, x, 7.0];
+        let buffer: Vec<f32> = [slot(0.3), slot(0.6), [0.0; 12]].concat();
+        let mut out = Vec::new();
+        assert_eq!(quarantine_guided(&buffer, &[-4, -9, 0], &[-4, -7], &mut out), 1);
+        assert_eq!(out[..12], buffer[..12], "the same round");
+        assert_eq!(out[12..24], [0.0, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0, 6.0, 0.0, 0.0, 0.0, 7.0], "a new one, a point at its place");
+        assert_eq!(quarantine_guided(&buffer, &[-4, -9, 0], &[], &mut out), 2, "no last frame: all are new");
     }
 
     #[test]

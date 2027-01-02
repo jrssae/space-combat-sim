@@ -192,16 +192,17 @@ func update_from(source: Object, rows_on: bool) -> void:
 			if look < _instances.size():
 				_instances[look].multimesh.visible_instance_count = 0
 			if _motion_vectors:
-				_quarantined().filter(look, PackedFloat32Array())  # drawn empty: every slot starts afresh
+				_quarantined().forget(look)  # drawn empty: every slot starts afresh
 			continue
 		var grown: bool = look >= _capacity.size() or _capacity[look] < count
 		var instance: MultiMeshInstance3D = _instance(look, count)
 		if grown and _motion_vectors:
-			_quarantined().filter(look, PackedFloat32Array())  # a new buffer has no last frame to pair with
+			_quarantined().forget(look)  # a new buffer has no last frame to pair with
 		var buffer: PackedFloat32Array = source.bolt_transforms(look, fraction, drawn_scale(look, Projectile.visual_scale), _child(),
 				_capacity[look], tail_m(look))
 		if _motion_vectors:
-			buffer = _quarantined().filter(look, buffer)
+			buffer = _quarantined().filter_guided(look, buffer, source.bolt_occupants(look)) if has_plume(look) \
+					else _quarantined().filter(look, buffer)
 			collapsed += _quarantine.collapsed
 		MultiMeshUpload.set_buffer(instance.multimesh, buffer)
 		instance.multimesh.visible_instance_count = count

@@ -11,6 +11,7 @@ const FLOATS: int = 12
 class FakeBolts:
 	extends RefCounted
 	var buffers: Dictionary = {}
+	var occupants := PackedInt64Array()
 
 	func bolt_instances(look: int) -> int:
 		var buffer: PackedFloat32Array = buffers.get(look, PackedFloat32Array())
@@ -23,6 +24,9 @@ class FakeBolts:
 		if out.size() < min_instances * 12:
 			out.resize(min_instances * 12)
 		return out
+
+	func bolt_occupants(_look: int) -> PackedInt64Array:
+		return occupants
 
 
 var mesh: BoltMesh
@@ -146,3 +150,24 @@ func test_leaving_taa_draws_the_core_buffer_as_it_is() -> void:
 	assert_eq(drawn.slice(0, FLOATS), source.buffers[look], "no slot check outside TAA: the bolt as the core wrote it")
 	assert_eq(BoltMesh.collapsed_last_frame, 0)
 	assert_eq((weapon.bolt_material as BaseMaterial3D).transparency, BaseMaterial3D.TRANSPARENCY_ALPHA)
+
+
+# A missile turns all the way to its target and its plume grows: it is drawn in every frame but its first, and one that takes its slot is not.
+func test_a_guided_round_is_drawn_while_it_turns() -> void:
+	look = BoltMesh.look_for(WeaponSpec.of_weapon(&"ea_torpedo"))
+	assert_true(BoltMesh.has_plume(look))
+	BoltMesh.set_motion_vectors(true)
+	source.occupants = PackedInt64Array([-7])
+	var at := Vector3.ZERO
+	for frame: int in 30:
+		var turned := Basis(Vector3.RIGHT, 0.05 * frame) * Basis.from_scale(Vector3(1.0, 1.0, 0.1 + 0.02 * frame))
+		at += turned * _forward * 20.0 + Vector3(3.0, 0.0, 0.0)  # the ship it left was under way
+		source.buffers[look] = PackedFloat32Array([turned.x.x, turned.y.x, turned.z.x, at.x, turned.x.y, turned.y.y, turned.z.y, at.y,
+				turned.x.z, turned.y.z, turned.z.z, at.z])
+		mesh.update_from(source, true)
+		assert_eq(_drawn(0), frame > 0, "frame %d" % frame)
+	source.occupants = PackedInt64Array([-8])
+	mesh.update_from(source, true)
+	assert_false(_drawn(0), "the next round in its slot is new")
+	mesh.update_from(source, true)
+	assert_true(_drawn(0))

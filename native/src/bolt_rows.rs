@@ -243,6 +243,24 @@ impl ScsSimCore {
         result
     }
 
+    /// `BoltSlotQuarantine.filter_guided`: as `bolt_quarantine`, a slot's occupant told by its id (`bolt_occupants`).
+    #[func]
+    fn bolt_quarantine_guided(&self, buffer: PackedFloat32Array, ids: PackedInt64Array, last_ids: PackedInt64Array) -> VarArray {
+        let mut out: Vec<f32> = Vec::new();
+        let collapsed = bolt_kernels::quarantine_guided(buffer.as_slice(), ids.as_slice(), last_ids.as_slice(), &mut out);
+        let mut result = VarArray::new();
+        result.push(&PackedFloat32Array::from(out.as_slice()).to_variant());
+        result.push(&(collapsed as i64).to_variant());
+        result
+    }
+
+    /// The id of the bolt `bolt_transforms(look, ...)` draws in each instance now, 0 for an empty one.
+    #[func]
+    fn bolt_occupants(&self, look: i64) -> PackedInt64Array {
+        let look = u8::try_from(look).unwrap_or(crate::rows::LOOK_NONE);
+        PackedInt64Array::from(bolt_kernels::instance_ids(&self.bolts, look).as_slice())
+    }
+
     /// How many instances `bolt_transforms(look, ...)` fills now: the look's highest draw slot plus one (a slot stays
     /// a bolt's for life, so a freed one in the middle is drawn empty until a new bolt takes it).
     #[func]
