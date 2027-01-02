@@ -2,6 +2,8 @@
 //! with many of them never lets go a salvo. A launcher has one tube or more, each reloading by itself from the moment it fired, and
 //! the tubes of a ship's weapon load from one magazine, which only empties. On the pilot's trigger one press is one round.
 
+use godot::builtin::Vector3;
+
 use super::{Mount, Owner, Shot};
 
 /// How much longer than the others the launcher that just fired holds back, s: over a tick, so that two with loaded tubes alternate.
@@ -13,11 +15,13 @@ pub struct Tubes {
     loaded_at: Vec<f64>,
     pub fired_at: f64,
     pub magazine: usize,
+    /// Where each tube's mouth lies from the launcher's place, in its ship's frame; none: they all fire from there.
+    pub mouths: Vec<Vector3>,
 }
 
 impl Tubes {
     pub fn new(count: usize, magazine: usize) -> Tubes {
-        Tubes { loaded_at: vec![f64::NEG_INFINITY; count.max(1)], fired_at: f64::NEG_INFINITY, magazine }
+        Tubes { loaded_at: vec![f64::NEG_INFINITY; count.max(1)], fired_at: f64::NEG_INFINITY, magazine, mouths: Vec::new() }
     }
 
     /// How many are loaded at `now_s`, and how many there are.
@@ -30,12 +34,28 @@ impl Tubes {
         self.loaded_at.iter().copied().fold(f64::INFINITY, f64::min)
     }
 
-    // The one loaded longest fires at `at_s` and is loaded again `reload_s` later.
+    // The one loaded longest, the first of those alike: it fires next.
+    fn first(&self) -> usize {
+        (0..self.loaded_at.len()).min_by(|&a, &b| self.loaded_at[a].total_cmp(&self.loaded_at[b])).unwrap_or(0)
+    }
+
+    // That one fires at `at_s` and is loaded again `reload_s` later.
     fn fire(&mut self, at_s: f64, reload_s: f64) {
         self.fired_at = at_s;
-        if let Some(tube) = self.loaded_at.iter_mut().min_by(|a, b| a.total_cmp(b)) {
-            *tube = at_s + reload_s;
-        }
+        let tube = self.first();
+        self.loaded_at[tube] = at_s + reload_s;
+    }
+
+    /// The mouth of the tube that fires next, from the launcher's place (ship's frame); zero without any.
+    pub fn mouth(&self) -> Vector3 {
+        self.mouths.get(self.first()).copied().unwrap_or(Vector3::ZERO)
+    }
+
+    /// Which of them are loaded at `now_s`, a bit each from the lowest: no more than the `at_most` that fire first.
+    pub fn loaded(&self, now_s: f64, at_most: usize) -> u64 {
+        let mut order: Vec<usize> = (0..self.loaded_at.len()).filter(|&k| self.loaded_at[k] <= now_s + 1e-6).collect();
+        order.sort_by(|&a, &b| self.loaded_at[a].total_cmp(&self.loaded_at[b]));
+        order.iter().take(at_most).fold(0, |bits, &k| bits | 1 << k)
     }
 }
 

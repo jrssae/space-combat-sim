@@ -86,7 +86,7 @@ func _said() -> String:
 ## `presses` clicks one behind the other empty every tube, a pause apart; one more finds none loaded; then each is loaded a reload after
 ## it fired.
 func test_quick_presses_empty_the_tubes_and_each_reloads_by_itself(p: Array = use_parameters([
-		[OMEGA, "MISSILES", 4, 40, 12.0], [&"ea_hyperion", "TORPEDOES", 4, 40, 20.0], [&"ea_warlock", "TORPEDOES", 4, 40, 20.0],
+		[OMEGA, "MISSILES", 4, 40, 12.0], [&"ea_hyperion", "TORPEDOES", 4, 40, 20.0], [&"ea_warlock", "TORPEDOES", 12, 48, 20.0],
 		[&"drazi_sunhawk", "MISSILES", 12, 60, 12.0], [&"drazi_warbird", "MISSILES", 12, 60, 12.0]])) -> void:
 	var seat: FlownCapital = await _seat(p[0])
 	var all: int = p[2]
@@ -107,6 +107,61 @@ func test_quick_presses_empty_the_tubes_and_each_reloads_by_itself(p: Array = us
 	assert_eq(seat.weapons.readiness(), 1.0)
 	await _click(1)
 	assert_eq(_launched_at.size(), all + 1)
+
+
+## Each of the Warlock's twelve torpedoes leaves the tube it was seen in, that tube is empty until it is loaded again, and the last rounds leave the
+## rest empty for good.
+func test_a_torpedo_leaves_the_tube_it_shows_in() -> void:
+	var seat: FlownCapital = await _seat(&"ea_warlock")
+	var cap: CapitalShip = seat.capital
+	var drawn: CapitalTubeRounds = CapitalTubeRounds.of(cap)
+	assert_not_null(drawn, "its loaded tubes are seen")
+	if drawn == null:
+		return
+	var mouths: Dictionary[String, PackedVector3Array] = {}
+	for m: Dictionary in CapitalGunMounts.of_hardpoints(cap.hardpoints(), cap.type_id):
+		if not (m.get("tube_mouths", PackedVector3Array()) as PackedVector3Array).is_empty():
+			var at: PackedVector3Array = m["tube_mouths"]
+			for k: int in at.size():
+				at[k] += m["position"]
+			mouths[m["name"]] = at
+			assert_eq(drawn.shown(m["name"]), 63, "%s: all six loaded" % m["name"])
+	assert_eq(mouths.size(), 2)
+	var used: Dictionary[String, bool] = {}
+	var off: Array[float] = [0.0]
+	var seen: Array[int] = [0]
+	_guns().missile_launched.connect(func(at: Vector3, _weapon: String, _ship: int) -> void:
+		var best: float = INF
+		var tube: Array = []
+		for launcher: String in mouths:
+			for k: int in mouths[launcher].size():
+				var way: Vector3 = cap.to_local(at) - mouths[launcher][k]
+				if Vector2(way.x, way.y).length() < best:
+					best = Vector2(way.x, way.y).length()
+					tube = [launcher, k]
+		used[str(tube)] = true
+		off[0] = maxf(off[0], best)
+		seen[0] += drawn.shown(tube[0]) >> int(tube[1]) & 1)
+	for k: int in 12:
+		await _click(1)
+		await _ticks(16)
+		assert_eq(_ones(drawn.shown("torpedoes_r")) + _ones(drawn.shown("torpedoes_l")), 11 - k, "one fewer shows")
+	assert_eq(used.size(), 12, "one from each tube")
+	assert_lt(off[0], 1.0, "on its tube's own line")
+	assert_eq(seen[0], 0, "the tube is empty as its torpedo leaves")
+	await _fly(21.0)
+	assert_eq([drawn.shown("torpedoes_r"), drawn.shown("torpedoes_l")], [63, 63], "loaded again")
+	_guns().tubes.put(cap, PackedInt32Array([3]))
+	await _ticks(2)
+	assert_eq(_ones(drawn.shown("torpedoes_r")) + _ones(drawn.shown("torpedoes_l")), 3, "the last three")
+
+
+func _ones(bits: int) -> int:
+	var out: int = 0
+	while bits > 0:
+		out += bits & 1
+		bits >>= 1
+	return out
 
 
 func test_holding_the_trigger_launches_one() -> void:
@@ -175,9 +230,26 @@ func test_a_lost_launcher_takes_its_tubes_along() -> void:
 	assert_eq([_said(), seat.weapons.readiness()], ["MISSILES  TUBES LOST", 0.0])
 
 
+## The Warlock's captain launches a torpedo every 5 s, twelve tubes or not, and its brain counts on no more.
+func test_a_brain_counts_the_rounds_its_captain_may_launch() -> void:
+	await _main(ShipCatalog.PLAYER_TYPE)
+	var cap: CapitalShip = CapitalShip.create(&"ea_warlock", Factions.RAIDERS, "Ship", main.world.rest_velocity())
+	main.world.spawn(cap, main.world.to_universe(main.ship.global_position + Vector3(0.0, 9000.0, 0.0)), Basis.IDENTITY)
+	var seen: Dictionary = CapitalBrainSpec.mounts(cap)
+	var counted: float = 0.0
+	var a_round: float = 0.0
+	for m: Dictionary in CapitalGunMounts.of_hardpoints(cap.hardpoints(), cap.type_id):
+		if m["kind"] == "missile":
+			var row: int = (seen["names"] as PackedStringArray).find(m["name"])
+			counted += (seen["packed"] as PackedFloat64Array)[row * CapitalBrainSpec.MOUNT_LEN + 7]
+			a_round = m["packed"][2] * m["packed"][3] * m["packed"][4]
+	assert_gt(a_round, 0.0)
+	assert_almost_eq(counted, a_round / 5.0, 1e-3)
+
+
 ## A captain's rounds go one after another at its weapon's pace, no more than it brought; empty, its launchers count as no weapon for its
 ## brain and its guns fire on.
-func test_a_captain_fires_in_turn_runs_dry_and_fights_on(p: Array = use_parameters([[OMEGA, 1.0], [&"drazi_sunhawk", 1.0]])) -> void:
+func test_a_captain_fires_in_turn_runs_dry_and_fights_on(p: Array = use_parameters([[OMEGA, 1.0], [&"drazi_sunhawk", 1.0], [&"ea_warlock", 5.0]])) -> void:
 	await _main(ShipCatalog.PLAYER_TYPE)
 	var at: Vector3 = main.ship.global_position + Vector3(0.0, 9000.0, 0.0)
 	var pair: Array[CapitalShip] = []
@@ -200,7 +272,7 @@ func test_a_captain_fires_in_turn_runs_dry_and_fights_on(p: Array = use_paramete
 	for k: int in range(1, _launched_at.size()):
 		assert_gte(_launched_at[k] - _launched_at[k - 1], float(p[1]) - 0.02, "in turn")
 	var launchers: PackedStringArray = tubes.dry(pair[0])
-	assert_eq(launchers.size(), 2 if p[0] == OMEGA else 12)
+	assert_eq(launchers.size(), 12 if p[0] == &"drazi_sunhawk" else 2)
 	var stands: PackedByteArray = CapitalBrainSpec.works(pair[0], launchers, PackedStringArray())[0]
 	assert_eq(stands.count(CapitalBrainSpec.DRY), launchers.size(), "no weapon for its brain")
 	assert_false(CapitalBrainSpec.is_disarmed(pair[0]), "its guns are")

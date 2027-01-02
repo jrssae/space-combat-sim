@@ -22,6 +22,9 @@ func add(rows: Object, index: int, ship: CapitalShip, m: Dictionary) -> void:
 		weapons.append(m["weapon"])
 		_stocks[ship] = weapons
 	rows.set_mount_tubes(index, int(m["tubes"]), weapons.find(m["weapon"]), int(m["tubes"]) * int(m["rounds_a_tube"]))
+	var mouths: PackedVector3Array = m["tube_mouths"]
+	if not mouths.is_empty():
+		rows.set_mount_tube_mouths(index, mouths)
 
 
 func leave(ship: CapitalShip) -> void:
@@ -83,6 +86,20 @@ func refill(ship: CapitalShip) -> void:
 	if _stocks.has(ship):
 		_guns.native().refill_magazines(ship.get_instance_id())
 		_tell_brain(ship)
+
+
+## The rounds that show in `ship`'s tubes are those it has loaded: a tube with no round left to load stays empty.
+func draw(ship: CapitalShip) -> void:
+	var drawn: CapitalTubeRounds = CapitalTubeRounds.of(ship)
+	if drawn == null or not _stocks.has(ship):
+		return
+	var left: PackedInt32Array = rounds(ship)
+	var launchers: PackedInt32Array = _launchers(ship)
+	for n: int in launchers.size():
+		var m: Dictionary = _guns.mount_entry(launchers[n])
+		# The last rounds of the ship are shared out among its launchers, the first of them one more when it comes out uneven.
+		var share: int = ceili(float(left[_stocks[ship].find(m["weapon"])] - n) / launchers.size())
+		drawn.show_loaded(str(m["name"]), _guns.native().tubes_loaded(launchers[n], SimClock.now(), maxi(share, 0)))
 
 
 ## After the rows' step: the brains of the ships that fired their last round learn it.

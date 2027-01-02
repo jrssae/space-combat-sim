@@ -38,6 +38,21 @@ impl ScsCapitalGuns {
         })
     }
 
+    /// Launcher `index`'s tubes, each with its mouth at one of `mouths` from the launcher's place, in the ship's frame.
+    #[func]
+    fn set_mount_tube_mouths(&mut self, index: i64, mouths: PackedVector3Array) {
+        if let Some(tubes) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)).and_then(|m| m.tubes.as_mut()) {
+            tubes.mouths = mouths.to_vec();
+        }
+    }
+
+    /// Which of launcher `index`'s tubes are loaded at `now_s`, a bit each from the lowest, no more than the `at_most` that
+    /// fire first; 0 for a mount without.
+    #[func]
+    fn tubes_loaded(&self, index: i64, now_s: f64, at_most: i64) -> i64 {
+        usize::try_from(index).ok().and_then(|i| self.mounts.get(i)).and_then(|m| m.tubes.as_ref()).map_or(0, |t| t.loaded(now_s, at_most.max(0) as usize) as i64)
+    }
+
     /// Whether mount `index` is a launcher with no round left for it.
     #[func]
     fn is_dry(&self, index: i64) -> bool {

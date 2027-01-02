@@ -116,7 +116,7 @@ func test_every_launcher_has_its_tubes_and_rounds() -> void:
 				var sum: Vector2i = carried.get(id, Vector2i.ZERO)
 				carried[id] = sum + Vector2i(m["tubes"], int(m["tubes"]) * int(m["rounds_a_tube"]))
 				assert_gt(int(m["rounds_a_tube"]), 0, id)
-	assert_eq(carried, {"ea_omega": Vector2i(4, 40), "ea_hyperion": Vector2i(4, 40), "ea_warlock": Vector2i(4, 40), "ea_aegis": Vector2i(4, 40),
+	assert_eq(carried, {"ea_omega": Vector2i(4, 40), "ea_hyperion": Vector2i(4, 40), "ea_warlock": Vector2i(12, 48), "ea_aegis": Vector2i(4, 40),
 			"drazi_sunhawk": Vector2i(12, 60), "drazi_warbird": Vector2i(12, 60), "narn_defense_platform": Vector2i(26, 26)})
 
 
