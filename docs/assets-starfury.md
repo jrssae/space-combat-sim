@@ -313,8 +313,8 @@ above, plus a far mesh.
 - **Shape.** 15.54 x 11.66 x 6.16 m. Corners closer than 12 mm are merged, the cut the model was sliced along for printing is closed, the wings are cut
   from the decks and capped. Silhouettes top 0.977, side 0.991, front 0.944 against the model; every section above 0.89 (own test).
 - **Guns.** Nine muzzles, each on its barrel's mouth: the cannon under the nose, two pairs at the chin, two barrels at each wing root. **All nine fire
-  together** (`assets/weapons/thunderbolt_guns.tres`, `fire_linked`): nine bolts of 4 every 0.45 s, the Starfury's hull points a second in a volley and over a
-  long burst. The weapon switch lets them take turns.
+  together** (`assets/weapons/thunderbolt_guns.tres`, `fire_linked`): nine bolts of 4 every 0.6 s, at 7.4 of its 200 of
+  charge a bolt: a full charge lasts 3.3 s, as a Starfury's does, and burst and steady fire are both a quarter weaker (Q756). The weapon switch lets them take turns.
 - **Flight** (`assets/ships/ea_thunderbolt.tres`), against the Starfury: 54 t (an eighth more), mains and turn-in a tenth harder, brakes and side
   thrust the same, top rates 64, 64 and 96 deg/s, hull 360. The mass and inertia are the hull's own (`mass_kg`, `inertia_estimate_kg_m2`). Far off it fights with
   `tier_hit_scale` 2.3: losses of 1.5 Starfuries' hull to one of its own, 1.6 in full.

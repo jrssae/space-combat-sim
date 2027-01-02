@@ -4,10 +4,10 @@
 [ext_resource type="Material" path="res://assets/materials/projectile.tres" id="2_bolt"]
 
 [resource]
-; Nine guns that fire as one: the Starfury's hull points a second, and as long on a full charge, in nine lighter bolts a volley.
+; Nine guns that fire as one, every 0.6 s: nine lighter bolts a volley. A full charge lasts 3.3 s of fire, as long as a Starfury's; burst and steady fire are both a quarter weaker than its.
 script = ExtResource("1_weapon_spec")
 muzzle_speed_mps = 1000.0
-shot_interval_s = 0.05
+shot_interval_s = 0.06666667
 damage = 4.0
 lifetime_s = 4.0
 hit_radius_m = 0.25
@@ -16,7 +16,7 @@ bolt_length_m = 1.5
 bolt_radius_m = 0.05
 bolt_color = Color(0.9, 1.5, 3, 1)
 capacitor_capacity = 200.0
-capacitor_cost_per_shot = 5.6
+capacitor_cost_per_shot = 7.4
 capacitor_recharge_per_s = 50.0
 fire_linked = true
 weapon_id = &"thunderbolt_guns"

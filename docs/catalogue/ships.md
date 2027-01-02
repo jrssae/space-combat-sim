@@ -50,7 +50,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `centauri_sentri` | centauri | fighter | 15.5 x 25.0 x 6.6 | 430 | fixed `sentri_gun` | no | no |
 | `minbari_nial` | minbari | fighter | 16.0 x 7.4 x 6.9 | 380 | fixed `nial_fusion` | no | no |
 | `drazi_sky_serpent` | drazi | fighter | 19.1 x 13.1 x 4.7 | 300 | fixed `sky_serpent_gun` | no | no |
-| `brakiri_falkosi` | brakiri | fighter | 15.0 x 12.1 x 8.7 | 220 | fixed `falkosi_bolt` | no | no |
+| `brakiri_falkosi` | brakiri | fighter | 15.0 x 12.1 x 8.7 | 200 | fixed `falkosi_bolt` | no | no |
 | `vorlon_fighter` | vorlons | fighter | 36.0 x 26.1 x 26.0 | 600 | fixed `vorlon_fighter_lance` | no | no |
 | `shadow_fighter` | shadows | fighter | 40.0 x 23.1 x 10.2 | 400 | fixed `shadow_fighter_ball` | no | no |
 | `centauri_vorchan` | centauri | capital (cruiser) | 303.9 x 392.4 x 253.6 | 9000 | none | no | no |

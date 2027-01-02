@@ -33,12 +33,12 @@ measured table `parts/brakiri_falkosi_data/shells.json` (`tools/refview/brakiri_
 | turn-in (pitch, yaw, roll) | 1.73, 1.73, 3.45 rad/s2 | 1.57, 1.57, 3.14 rad/s2 |
 | top rates | 66, 66, 99 deg/s | 60, 60, 90 deg/s |
 | fuel | 11.6 t (ten minutes of mains) | 28.8 t |
-| hull | 220 | 300 |
+| hull | 200 | 300 |
 | gun | 10 a bolt, two barrels in turn every 0.1 s (100/s for a burst), 50/s sustained | 10 every 0.125 s (80/s), about 36/s sustained |
 
 - **Gun.** `falkosi_bolt`: violet, the Avioki's bolt; 1 000 m/s, the barrels' lines cross at 800 m.
 - **Pilot.** `brakiri_fighter`: skill 0.7, readier to evade (1.0), less aggressive (0.4), and it breaks off at 35 % of its hull.
-- **Balance** (Q282: a Starfury wins about 7 of 10 for now; T90 settles it). `tests/fixtures/scenarios/falkosi_fight.json` at
+- **Balance** (a little weaker than the Starfury, Q744: [T358](../../milestones/m10/T358.md); hull 200 since then, 220 before). As first built, `tests/fixtures/scenarios/falkosi_fight.json` at
   `Engine.time_scale` 1, 300 s, seeds 11 to 20: the Falkosis win 4 of 10 (12, 14, 17, 20), the Starfuries 6. At hull 180 and damage 7 they won none of five, at 240
   and 9 none of five: the punch counts for more than the hull.
 - **The tier's term.** `tier_hit_scale` 1.8, fitted at time scale 1 with six against six Starfuries (seeds 101 to 106): in full the Falkosis win 2 of 6 on 695 hits
