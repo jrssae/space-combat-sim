@@ -83,7 +83,9 @@ static func _run(director: DockingDirector, args: Dictionary) -> ConsoleResult:
 static func _homes_text(director: DockingDirector) -> String:
 	var services: GameServices = director.services
 	var parts := PackedStringArray()
-	var ships: Array[Combatant] = [services.combatant] if services != null and services.combatant != null else ([] as Array[Combatant])
+	var ships: Array[Combatant] = []
+	if services != null and services.combatant != null:
+		ships.append(services.combatant)
 	var wing: Wing = services.wings.player_wing() if services != null and services.wings != null else null
 	if wing != null:
 		ships.append_array(wing.members())

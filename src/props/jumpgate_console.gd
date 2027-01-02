@@ -116,7 +116,7 @@ func _register() -> void:
 				"doc": "The gate vortex's depth behind its mouth (an arm's length)"},
 		&"gate_mouth_z_m": {"get": func() -> float: return host.gate().fit.mouth_z_m if host.gate() != null else 0.0, "unit": "m",
 				"doc": "The gate vortex's mouth along the gate's axis (its front plane)"},
-	}), self)
+	}), host)
 	registry.register_provider(&"gate", ConsoleVars.new({
 		&"count": {"get": func() -> int: return host.gates.size(), "doc": "Jumpgates in the scene"},
 		&"name": {"get": func() -> String: return host.gate().display_name if host.gate() != null else "none", "doc": "The gate's name"},
@@ -159,7 +159,7 @@ func _register() -> void:
 		&"jumps_aborted": {"get": func() -> int: return host.jump.aborted, "doc": "Jumps that ended early"},
 		&"last_abort": {"get": func() -> String: return host.jump.ended_why if not host.jump.ended_why.is_empty() else "none",
 				"doc": "Why the last jump ended early"},
-	}), self)
+	}), host)
 
 
 # Holds the cinematic camera on one of `VIEWS` (no letterbox: it is for captures), or ends it with `off`.

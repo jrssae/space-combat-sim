@@ -29,6 +29,20 @@ func test_the_bay_offers_docking_only_within_its_reach() -> void:
 	assert_false(main.controls_locked())
 
 
+func test_the_console_names_the_homes_and_forgets_the_gate_with_the_scene() -> void:
+	if not await _start():
+		pending("the babylon5_station_ref asset is not generated")
+		return
+	var homes: Dictionary = DebugConsole.registry.read("dock.homes")
+	assert_true(homes["ok"])
+	assert_string_contains(str(homes["value"]), main.combatant.display_name)
+	assert_true(DebugConsole.registry.has_provider(&"gate"))
+	main.queue_free()
+	await _ticks(2)
+	for name_: StringName in [&"gate", &"vortex"]:
+		assert_false(DebugConsole.registry.has_provider(name_), "%s reads a gate that is gone" % name_)
+
+
 func test_the_player_docks_is_repaired_and_launches_again_from_a_cobra_bay() -> void:
 	if not await _start():
 		pending("the babylon5_station_ref asset is not generated")
