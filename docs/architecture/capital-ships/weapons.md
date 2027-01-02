@@ -91,7 +91,7 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   until its beam gives it away; the console); `test_beam_threads`; `test_sim_core`'s guard holds the kernel to the kernels' rules.
 - **Known gaps.** The `capital` brain (T16) names a ship's target and the point to sweep (`set_order_at`), and when it bears the
   beams take it; else they pick their own; a renegade capital is not disguised
-  at spawn (T02 disguises fighters; T14 does capitals); mounts on a rotating piece would aim from the piece at rest; few weapons flash at the mouth (`beam_flash_m`) or the hit (`beam_strike_m`);
+  at spawn (T02 disguises fighters; T14 does capitals); mounts on a rotating piece would aim from the piece at rest; few flash at the mouth (`beam_flash_m`) or the hit (`beam_strike_m`);
   interceptors never stop beams (D12.9).
 
 ### §22.7 Capital guns and missiles (D12.9; T14)
