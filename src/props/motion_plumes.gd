@@ -50,5 +50,5 @@ func show_levels(levels: PackedFloat64Array) -> void:
 		var level: float = levels[_engines[i]]
 		var wide: float = _radii[i] * RADIUS_PER_NOZZLE * lerpf(ThrusterVisuals.MIN_RADIUS_FRACTION, 1.0, level)
 		var size := Vector3(wide, _radii[i] * LENGTH_PER_NOZZLE * maxf(level, HIDE_BELOW), wide)
-		multimesh.set_instance_transform(i, Transform3D(_seats[i].basis * Basis.from_scale(size), _seats[i].origin))
+		MultiMeshUpload.set_instance_transform(multimesh, i, Transform3D(_seats[i].basis * Basis.from_scale(size), _seats[i].origin))
 		multimesh.set_instance_color(i, Color(1.0, 1.0, 1.0, level if level >= HIDE_BELOW else 0.0))

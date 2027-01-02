@@ -84,7 +84,7 @@ func _draw(all: int) -> void:
 	_shown = all
 	for k: int in _places.size():
 		var size: Vector3 = Vector3.ONE if all >> k & 1 else Vector3.ZERO
-		multimesh.set_instance_transform(k, Transform3D(Basis.from_scale(size), _places[k]))
+		MultiMeshUpload.set_instance_transform(multimesh, k, Transform3D(Basis.from_scale(size), _places[k]))
 
 
 static func _mesh_of(model: String) -> Mesh:
