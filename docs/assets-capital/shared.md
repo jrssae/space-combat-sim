@@ -310,7 +310,7 @@ call `assert_far_mesh_holds`.
 
 One-sided skins need a back (`core/far_backing.py`).
 
-The tables here are the first measurement, on the hulls of that time; today's counts are in [far-meshes.md](../architecture/capital-ships/far-meshes.md).
+The first hulls; today's counts: `far-meshes.md`.
 
 | Hull | Full, triangles | Far, triangles | Outline IoU top / side / front | Swap, km | Far texel, m |
 |---|---|---|---|---|---|
@@ -327,7 +327,6 @@ calls with the empty scene's 24 000 and 1 taken off; `scripts/far_mesh_probe.sh`
 | Omega at 1 km / 3 km | 17 858 tris, 3 draws | the same |
 | Omega at 15 km | 17 858 tris, 3 draws | 3 050 tris, 2 draws |
 | Nova at 15 km | 24 136, 2 | 6 170, 1 |
-| Raider carrier at 1 / 3 / 15 km | 10 440 / 4 032 / 1 292, 1 (the importer's levels) | no far mesh: not needed |
 | 16 capitals, 15 to 30 km | 222 814, 23 | 64 840, 13 |
 | 16 capitals, 20 to 40 km | 188 418, 28 | 64 840, 16 |
 
