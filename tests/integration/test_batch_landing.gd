@@ -34,6 +34,9 @@ class Rows:
 	func last() -> Array:
 		return [&"test", Vector3.ZERO, 1, 1]
 
+	func take_kicks() -> Array:
+		return [PackedInt64Array(), PackedVector3Array()]
+
 	func land_us() -> float:
 		return 1.0
 
