@@ -12,7 +12,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	# `_input` runs from the last node of the tree back, so only the root's last child sees a key before anyone else.
 	get_tree().root.child_entered_tree.connect(_on_root_child_entered)
-	_move_last.call_deferred()
+	_move_last_soon()
 	# The chord is followed here: an open popup gets the key before the root's `_input`, but not before this.
 	get_tree().root.window_input.connect(_track)
 	_register_console()
@@ -59,7 +59,13 @@ static func _id(key: InputEventKey) -> Key:
 
 func _on_root_child_entered(node: Node) -> void:
 	if node != self:
-		_move_last.call_deferred()
+		_move_last_soon()
+
+
+# At the next frame, not by a deferred call: waiting for a threaded load runs those early, while the root is still adding a child.
+func _move_last_soon() -> void:
+	if not get_tree().process_frame.is_connected(_move_last):
+		get_tree().process_frame.connect(_move_last, CONNECT_ONE_SHOT)
 
 
 func _move_last() -> void:
