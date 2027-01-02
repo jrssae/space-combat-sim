@@ -153,7 +153,7 @@ def fixed_points() -> list[cp.Hardpoint]:
     return out
 
 
-ROUND_RIG, ROUND_VERSION = "ea_warlock_torpedo", 1  # what shows in a loaded tube, one model for all twelve
+ROUND_RIG, ROUND_VERSION = "ea_warlock_torpedo", 2  # what shows in a loaded tube, one model for all twelve
 
 
 def round_rig(style: Style) -> kit.Rig:

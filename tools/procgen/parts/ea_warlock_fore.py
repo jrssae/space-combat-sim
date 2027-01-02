@@ -250,7 +250,7 @@ def torpedo_head() -> list:
     """What shows of a torpedo in its tube (:func:`pods`), about the tube's mouth: the round head with the cross of its clamps and their hub."""
     r, back = TUBE_M, LID_Z - TUBE_MOUTH_Z
     at = place((0.0, 0.0, back), AHEAD, UP)
-    return [lathe(at, [(0.0, r - 0.35), (0.35, 0.0)], 20, "bore_lip"), slab(at, 13.0, 0.9, 0.7, "fitting"), slab(at, 0.9, 13.0, 0.5, "fitting"), lathe(at, [(0.3, 1.6), (0.95, 1.6), (0.95, 0.0)], 10, "steel")]
+    return [lathe(at, [(0.0, 0.0), (0.0, r - 0.35), (0.35, 0.0)], 20, "bore_lip"), slab(at, 13.0, 0.9, 0.7, "fitting", foot=True), slab(at, 0.9, 13.0, 0.5, "fitting", foot=True), lathe(at, [(0.3, 1.6), (0.95, 1.6), (0.95, 0.0)], 10, "steel")]
 
 
 def masts(kit: Kit) -> list[tuple[float, float, float]]:
