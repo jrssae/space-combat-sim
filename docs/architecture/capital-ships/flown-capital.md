@@ -89,7 +89,7 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   vortex of the gate whose line it stands in. Any ship will do, a friend's too, as for every weapon on the trigger; the rest is `JumpCollapser.fire_at`'s rules. While it is chosen the HUD row COLLAPSER reads READY with
   what it hits and how far off, or why not: NO TARGET, TARGET USES NO JUMP POINT, GATE NOT OPEN, ALREADY HIT, OUT OF REACH, CLOSES TOO SOON (a captain holds
   that shot too), CANNOT FIRE NOW, RECHARGES.
-- **The mass driver** (`Mode.DRIVER`) is a mode of its own too, no mount of the rows: a press begins a shot at the planet ahead ([§22.36](mass-driver.md)).
+- **The mass driver** (`Mode.DRIVER`) is a mode of its own too, no mount of the rows: a press begins a shot at the planet ahead ([§22.37](mass-driver.md)).
 - **Beams go on with a press and off with the next** (Q323, every capital a player flies). `CombatCommand.fire_pressed` is the press.
   Each beam on the trigger holds a `charge` in the rows (`beam_kernels/burning.rs`) and lights at once on any charge at all; empty,
   it goes off until a new press. A full charge does one cycle's damage, drawn as a steady beam, over **5 s, the longest any
@@ -224,6 +224,7 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
     `HULL_SHOTS_S`. Control comes back once the stern is clear.
 - **Its fighters** wait aboard for orders and fly as wings ([A carrier's wings](carrier-wings.md)): the hangar launches and recalls
   nothing by itself, but a badly hurt fighter comes home.
-- **Not offered:** the fighters of a hull that carries them on cradles (it has none aboard), docking.
+- **The raiders' strike carrier** has its fighters on racks outside the hull; flown by the player they are its hangar's wings too (`HangarRacks`).
+- **Not offered:** docking.
 - **Tests.** `test_flown_capital`, `test_flown_weapons`, `test_collapser_mode`, `test_collapser_aim`, `test_own_ship_orders`, `test_own_fade`, `test_own_hold`, `test_own_ship_status`, `test_own_ship_mines`, `test_own_ship_wings`, `test_own_jump_point`, `test_own_jump_rules`, `test_wing_page`, `test_capital_page`, `test_capital_status`, `test_turret_order_threads`, `test_flown_gate`, `test_gate_fit`, `test_gate_hull_run`, `test_free_flight_all_ships`, `test_docking_bay_launch` (every start clear of the traffic),
   `capital_helm::tests`.

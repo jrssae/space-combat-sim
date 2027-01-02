@@ -14,9 +14,12 @@ data/capitals/orders.json          the captain's lines and the sitrep's reach
 
 - **The menu.** With a capital that takes the player's orders selected, `CommsMenuDirector` opens its page under its name instead
   of the wing orders (as Babylon 5's, §18.22, M8-T34): ATTACK, LAUNCH WING (a ring of its wings by callsign, and ALL) and RECALL
-  for carriers, ESCORT, HOLD POSITION, JUMP OUT for hulls that open their own point (Q22, `can_open_jump_point`), SITREP.
+  for carriers, ESCORT, HOLD POSITION, JUMP OUT for hulls that open their own point (Q22, `can_open_jump_point`) or fade (`CapitalData.fades`), SITREP,
+  and REPAIRS while it is near Babylon 5 with something to mend ([repairs](../station/repairs-alongside.md)).
+  The ring shows how many of a recalled wing are home. A carrier of warships lists those on its racks (`WarshipRacks`); a ship made of several
+  (`JoinedPieces`) has the orders to part and to join (`WingPage.PART`, `JOIN`) in place of LAUNCH WING and RECALL.
   Each only when its hull can carry it out (Q171, `CapitalOrderSet`); the captain refuses any other.
-- **The rule** (Q100, `CapitalOrderRule`). Renegades (a faction broadcasting another's transponder) never take orders; Earth
+- **The rule** (Q100, `CapitalOrderRule`). Civilians and platforms take none. Renegades (a faction broadcasting another's transponder) never take orders; Earth
   Alliance capitals always do; any other faction by the mission's word (`MissionApi.set_capital_orders`), else the scenario's
   (`capital_orders: {faction: bool}`), else its relation to the player (friendly yes, neutral or hostile no). The menu asks it of
   the faction the player sees, the deed of the true faction (Q101): a disguised renegade's captain answers as an ally would and
@@ -33,10 +36,10 @@ data/capitals/orders.json          the captain's lines and the sitrep's reach
 - **The rest.** Launch and recall through `CapitalHangar` (`launch_wing(index)`, its wing's own callsign). After the player's
   recall (`recall_and_hold`) the hangar launches nothing of its own until a **new threat**: more hostile fighters or warships
   within its launch reach (15 km) than the fewest there have been since the recall, so a hostile not counted then has come in
-  (`HangarRules.new_threat`); a launch order lifts the hold too. Escort is the brain's charge (the player's ship, followed across
+  (`HangarRules.new_threat`); a launch order lifts the hold too. A ship about to jump refuses a launch. Escort is the brain's charge (the player's ship, followed across
   a respawn). Hold is `set_course` at the World's rest. Jump out sets the order's `out`: the brain withdraws as when hurt
   (`EVENT_WITHDRAW`, `CapitalBrains.withdraw`, a carrier recovering first; a battlecrab fades, [phase-transit.md](phase-transit.md)); refused while its jump drive charges. A hulk answers
   "no power" to all but the sitrep (hull and systems lost, wings out, hostile fighters and warships within 15 km).
 - **The captain** speaks on the comms panel (the mission's when one runs) as a speaker made for the ship: its name as the
-  callsign, its faction's colour.
+  callsign, its faction's color.
 - **Console.** `capcmd <attack|launch|recall|escort|hold|jump|sitrep|repairs|allow>`; provider `capital_orders` (`info.md`).

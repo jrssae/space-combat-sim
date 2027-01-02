@@ -67,7 +67,7 @@ src/capital/recovery_console.gd    the `recovery` provider and command
 native/src/damage_store/healing.rs the healing itself: every quiet wound of every ship in one call
 src/capital/capital_console.gd     the `capital` provider and command
 src/capital/hulk_stages.gd         HulkStages, pure: a disabled hull's wind-down (T10, §22.5)
-src/capital/hulk_roster.gd         HulkRoster, pure: the hulks kept, oldest first, and the cap (T10)
+src/capital/hulk_roster.gd         HulkRoster, pure: the hulks kept, oldest first (T10)
 src/capital/capital_hulk_lights.gd CapitalHulkLights: one disabled ship's own glow materials, dimmed (T10)
 src/capital/capital_tip_lights.gd  CapitalTipLights: the points at its masts' and aerials' tips, dimmed with them
 src/capital/capital_lights.gd      CapitalLights: the switch of its outside lights, and their dying when it is disabled
@@ -152,7 +152,7 @@ src/capital/capital_lights.gd      CapitalLights: the switch of its outside ligh
 - **Known gaps.** A rotor is kinematic, so as heavy as the world to Jolt: a capital ramming another's rotor is stopped as by a
   wall, and a ram on a rotor takes the rotor's motion but not its skin's own turn (a few m/s at the test hull). The tier's
   capital law caps at 2 m/s^2 whatever the hull. Engines with unequal shares fly as equal until the step takes a thrust per
-  nozzle. The raider strike carrier is a `CapitalShip` since M10-T122 (Q155): no retros, side thrusters, its cradle dock as
+  nozzle. The raider strike carrier is a `CapitalShip` since M10-T122 (Q155): weak retros, side thrusters, its cradle dock as
   `ship.pads` (a lost section loses its cradles).
 
 ### §22.3 Organic hulls and the sheen layer (D12.2; T06)
@@ -282,7 +282,7 @@ src/combat/blast_resolver.gd  BlastResolver: queues blasts, drives the batch, an
 
 ```
 src/capital/hulk_stages.gd          HulkStages, pure: the stages, the drive's and the lights' share, the command shaped by stage
-src/capital/hulk_roster.gd          HulkRoster, pure: the hulks kept, oldest first; the ones past the cap
+src/capital/hulk_roster.gd          HulkRoster, pure: the hulks kept, oldest first
 src/capital/capital_hulk_lights.gd  CapitalHulkLights: a disabled ship's glowing surfaces on materials of its own, dimmed
 src/capital/capital_ship.gd         the wind-down wired in: flight_command, flight_assist, advance_hulk, is_hulk, settle_as_hulk, scuttle
 src/capital/capital_flight.gd       advances each disabled ship's wind-down before its command; keeps the roster of hulks

@@ -82,4 +82,4 @@ and through asteroid fields and round their rocks one by one; it goes round a wh
   same way, and alike with 1 and 6 threads and on the delayed step).
 - **Known gaps.** A ship that finds itself at 60 m/s among rocks three times as dense as the game's can still ram one that lies nearer than
   it can bend or stop (3 of 120 flights). A hull with weak retros can miss a goal among rocks twice the game's size and come back to it
-  in long loops, or graze one there. Fields say nothing to where a jump point opens.
+  in long loops, or graze one there.

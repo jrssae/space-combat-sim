@@ -24,7 +24,7 @@ file on 2026-12-14 (T127). The other §22 pages say how each part was built. D12
 - The ship is **disabled** (D12.7) when power or control is gone and no explosive section has blown; it is **destroyed**
   (D12.8) when a reactor, magazine or fuel section blows.
 - Subsystems are targetable (Q17).
-- **Rules (T03, Q53; T65, Q72).** No armour. Sections share the hull by a template per role (docs/assets-capital.md, "Weapons and loadouts (T03)").
+- **Rules (T03, Q53; T65, Q72).** No armor. Sections share the hull by a template per role (docs/assets-capital.md, "Weapons and loadouts (T03)").
   Only the part a shot hits takes its damage: a subsystem (a mount, an engine, a bay, the bridge or reactor section) takes the
   full damage and the hull half; any other hit lowers its section and the hull; a lost section's hits go to the hull. A
   magazine, fuel or reactor section at 0 blows (destroyed), a hulk or not. The bridge at 0, the reactor at or below 10 % (Q78)
@@ -36,16 +36,16 @@ file on 2026-12-14 (T127). The other §22 pages say how each part was built. D12
 ### D12.6 The blast model
 
 - One native kernel for every blast: mines, missiles, torpedoes, explosive sections and every ship's death. A blast has an
-  energy and a radius; the damage to a hull falls smoothly to zero at the radius, measured from the blast's centre to the
+  energy and a radius; the damage to a hull falls smoothly to zero at the radius, measured from the blast's center to the
   hull's nearest hit volume, and the same falloff gives the push on nearby bodies. T09 pins T03's curve in tests.
 - A ship's death is a blast scaled by its class and what is aboard (Q18), replacing the placeholders M4 left on
   `HitInfo` (1e5 J a kilogram of hull, four bounding radii; §17.14) and the mines' flat 200 points. M4-T23's far flashes
   read the same energy.
 - Run in the tick on the main thread like the hit sweep, identical with 1 and 6 threads.
-- **Numbers (T03, Q53).** Each source has a centre damage `D0` and a radius `R` from a table by class and section kind
+- **Numbers (T03, Q53).** Each source has a center damage `D0` and a radius `R` from a table by class and section kind
   (docs/assets-capital.md, "Weapons and loadouts (T03)"): falloff `(1 - (d/R)^2)^2`, damage to the nearest section; push `dv = I0 f(d) A / m`, capped at
-  50 m/s; the flashes' energy `5e6 J x D0`. A fighter's death hurts within about 100 m (60 at the centre), a capital's
-  reactor 4 500 out to 2.5 km, a dreadnought's 7 500 out to 3.5 km. The table lives in `data/capitals/capitals.json`;
+  50 m/s; the flashes' energy `5e6 J x D0`. `R` is the fireball times 1.2: a fighter's death hurts within 30 m (60 at the center), an Omega's
+  reactor out to about 1 km, a dreadnought's at most 1.26 km (7 500 at the center). The table lives in `data/capitals/capitals.json`;
   the manifest's `sections[].blast_energy_j` becomes a lookup by class and kind.
 
 ### D12.7 Disabled hulks
@@ -58,7 +58,7 @@ file on 2026-12-14 (T127). The other §22 pages say how each part was built. D12
 ### D12.8 Staged break-up
 
 - A capital's death is a plan, not one effect: secondary blasts walk from the explosive section outward, sections come
-  apart as chunks on their own motion (M3's `StagedWreck` and `BreakupPlan`, generalised from the Starfury to sections),
+  apart as chunks on their own motion (M3's `StagedWreck` and `BreakupPlan`, generalized from the Starfury to sections),
   fires and venting, the reactor's blast last; each blast is a D12.6 blast and a far flash.
 - Explosions pooled with shared meshes and materials (M4's review item L10).
 
@@ -71,13 +71,13 @@ Settled in T03 (Q53). Kinds, numbers, every hull's loadout, mines and the balanc
   pulsed beams (one tick, first hull on the line) and sustained beams (each tick for a few seconds, sweeping) as beam
   rows with no node per shot, drawn in one batch per kind (M4-T20 measured about 20 us a beam through a `Projectile`);
   missiles and torpedoes on M4-T20's guidance path; interceptors (the grid battery, §20.3); two mine kinds (Q20).
-  Each faction's show weapons are `WeaponSpec`s of these kinds with their own numbers and at most one trait: `kinetic`
-  (an interceptor needs 2 pulses) or `push`. The Shadow and Vorlon beams are placeholders until T04.
-- **No armour.** Fighter numbers stay as M5 left them. Hull points from 4 000 (Sunhawk) through 30 000 (Omega) to
-  75 000 (Victory); anti-capital damage set so equal capitals take 4 to 8 min; anti-fighter guns at fighter scale.
-- **Interceptors** (Q9) on the Omega 8, Warlock 8, Nova 6, Hyperion 2, Victory 10, Stormfalcon 1 at half
-  rate: 4 pulses a second, 1.5 km reach, hostile shots that will meet their hull or a covered friend's; a pulse stops a
-  bolt or missile, 2 a heavy or kinetic bolt, 3 a torpedo; never beams, blasts or rams. They fire first.
+  Each faction's show weapons are `WeaponSpec`s of these kinds with their own numbers and at most one trait, `kinetic`
+  (an interceptor needs 2 pulses).
+- **No armor.** Fighter numbers stay as M5 left them. Hull points from 5 000 (Sunhawk) through 30 000 (Omega), 75 000 (Victory)
+  and 90 000 (Sharlin) to 120 000 (Vorlon heavy cruiser); anti-capital damage set so equal capitals take 4 to 8 min; anti-fighter guns at fighter scale.
+- **Interceptors** (Q9) on the Omega 6, Warlock 12, Hyperion 2, Victory 15, and at half rate the Nova 4 and the Stormfalcon 1:
+  4 pulses a second, 1.5 km reach, hostile shots that will meet their hull or a covered friend's; a pulse stops a
+  bolt or missile, 2 a heavy or kinetic bolt, 3 a torpedo (a weapon may set its own `toughness`); never beams, blasts or rams. They fire first.
 - **Mines:** `mine_prox` in scenario minefields for every younger faction; in battle only the G'Quan's energy mines,
   dropped astern. Radar shows a hostile mine within 1 km.
 - Every kind's per-tick work is in the native core, threads identical, parity recordings green. M4's stand-ins
@@ -91,10 +91,10 @@ Settled in T03 (Q16, Q17, Q53).
   join against the pilot's stamp. It absorbs T07's GDScript `CapitalHelm` (about 52 us a tick for one capital): the helm
   (reaction with retros or a flip; gravitic) runs every tick in Rust, the brain thinks at 5 Hz staggered; budget about
   8 us a tick a capital, threads identical, parity recordings for the helm.
-- **States.** Approach; Engage: hold 0.7 x the main weapon's range and take the attitude that maximises mount dps times
-  bearing (broadside for turret ships, bow-on for fixed bow guns or a hull that asks for it (Q197), belly-on strafing passes for the Xill); Screen: an
-  escort holds 0.8 to 1.2 km off its charge; Launch: a carrier launches on a hostile within 15 km and recalls before a
-  jump; Withdraw at hull under 30 %, reactor under 50 % or every main engine lost: through its own point, else a friendly
+- **States.** Approach; Engage: hold 0.7 x the main weapon's range and take the attitude that maximizes mount dps times
+  bearing (broadside for turret ships, bow-on for fixed bow guns or a hull that asks for it (Q197), belly-on for the Xill, without passes); Screen: an
+  escort holds 0.8 to 1.2 km off its charge; Launch: a carrier launches on a hostile within 15 km; before a jump it docks its
+  fighters, or in a fight has them form up and follow it through; Withdraw at hull under 30 %, reactor under 50 % or every main engine lost: through its own point, else a friendly
   point within 20 km, else a gate, else it fights on (a disabled ship cannot); Hold on orders (the player's: M10-T168).
 - **Targets:** `threat x value / time_to_kill` with doctrine weights per faction (`capitals.json`). Anti-capital mounts
   take the brain's target; anti-fighter mounts pick their own on the turret rows, without the grid's "never first".
@@ -103,8 +103,8 @@ Settled in T03 (Q16, Q17, Q53).
   target's mounts bearing on it when outgunned (enemy dps over 1.5x its own), a withdrawing target's engines under the Centauri
   and Drazi "cripple" doctrine, then its reactor, magazine and bridge; re-picked at each think.
 - **Fighters' attack runs:** approach along the direction least covered by the target's arcs (beams weighed most),
-  re-planned every 2 s; fire from 1 500 to 400 m at a subsystem (mounts covering the approach, interceptors, engines,
-  bays; torpedo craft the reactor), break off across the nearest beam arc, open to 3 km, repeat; abort at half the
+  re-planned every 2 s; fire on the run in from 1 500 m at a subsystem (mounts covering the approach, interceptors, engines,
+  bays; torpedo craft the reactor), then circle 350 to 700 m off the skin in darts and bursts of fire; abort at half the
   squadron lost, regroup at 5 km. Raiders leave a warship alone unless it shoots at them (Q465); what they do to a civilian is in [brain.md](brain.md) "Raiders' runs".
 - **Carriers** launch their faction's fighters (Q53's counts) from their bays and tubes through the ship pool, replacing
   M4's stand-in launches; M7's launch sequence for AI ships is reused where it fits. Recovery into their bays as the raider carrier's (Q73, T17).
