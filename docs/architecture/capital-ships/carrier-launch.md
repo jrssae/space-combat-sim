@@ -31,6 +31,7 @@ src/capital/joined_pieces.gd        JoinedPieces (extends WarshipRacks): a ship 
 src/capital/parted_hull.gd          PartedHull: what the ship is without them: its mesh, shapes, mass, guns, drives; piece_hulls.gd (PieceHulls): the ships they are
 src/capital/piece_shares.gd         PieceShares, pure: whose hull points a hit on the joined ship took
 native/src/dock_kernels.rs          the docking rows (T19's), with bay rows: a run out of the mouth, the lift up, the wait, down
+native/src/dock_kernels/draw.rs     a rack that pulls its warships in: the force, the bent way to the rack, the last of it inside
 native/src/dock_kernels/ahead.rs    whether a hull or a wreck lies in a launch's way out or a returning craft's way in; native/src/dock_watch.rs its shell
 src/capital/dock_lookout.gd         DockLookout: the launches that wait for a clear lane, the craft coming home steered clear
 native/src/capital_brain/launch.rs  the brain's count of hostiles within `launch_m` for a carrier's hangar
@@ -157,7 +158,11 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
 - **Warships on racks** (`WarshipRacks`, Q264, Q315, Q318, Q732). The Drakh carrier's 40 raiders are capitals, with sections, a beam and a captain's brain, so
   no cradle dock and no ship pool can hold them. Any hull whose loadout `launches` a capital gets racks from its `cradles`.
   - **A pool of its own.** Those that hang are counts, each drawn as one far mesh (`RackLook`). As many real hulls as may be out at once are built
-    when the carrier comes into play and stowed between sorties, since building a capital in a fight would hitch. One that comes home hangs again as new.
+    once the carrier is in play and stowed between sorties, since building a capital in a fight would hitch. They are built one after the other, each in
+    two steps four ticks apart (`RackHulls.work`; forty take 5 s), since forty in one tick were a freeze of 0.7 s; what is loaded and worked out once for their
+    kind has steps of its own. The joined Exile warship's pieces are built the same way. The core keeps the faces of hulls it has seen
+    (`Shapes`, `surface_rows.rs`), so the second raider's surface is a copy and five that drop together cost one frame 17 ms. A wing sent before its hulls are there
+    drops, whole, once they are. One that comes home hangs again as new.
     A destroyed one serves again after 30 s (`RackHulls.SPENT_S`), and a launch with no hull ready waits for it. One lost for good (it drifts disabled) is built
     again with nothing hostile near, one every 5 s; in a fight only when a launch has none to wait for.
   - **Wings** (`RackWings`, `RackWing`). `carrier_launch.hulls.<type>.wings` cuts the racks into wings, front row first: the Drakh carrier's eight of
@@ -165,9 +170,19 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   - **How many are out.** A pilot's carrier: all of them. A captain's: `out_at_once` (5, one wing), or a fleet's or a scenario's own number. He sends
     whole wings: once the one out is lost or back aboard the next goes after `relief_s` (15 s), the fullest first, so a fight never meets forty.
   - **Out and home.** A raider drops straight down `clear_m` (150 m), its whole wing with it, the next wing `launch_gap_s` (1.5 s) later, and its captain has it. Coming home it
-    flies round the hull to a point below its rack and is drawn up. Only while it drops and is drawn in do the two pass through each other: at any
+    flies round the hull until it is below the keel, then along one bent way to its rack. Only while it drops and is drawn in do the two pass through each other: at any
     other time the hull is as hard for its own raiders as for anybody.
     A carrier with nothing hostile near holds its course while they come in, unless a pilot or an order flies it.
+  - **The racks pull them in** (`draw_mps2` of `carrier_launch`, 40 m/s2; `native/src/dock_kernels/draw.rs`, `RackFlights._pull`). A raider's side thrusters
+    alone (13.5 m/s2) need half a minute for the 2 km from its place in formation, and two stops on the way made it 69 to 87 s. From 3.8 km on, in full from
+    2.8 km, its rack adds a force to what its engines push, never more than the way asks for, built up over 0.7 s. It gets into the plane of its own row
+    first, so wings from port and starboard pass each other in neighboring rows; stays 1.2 m lower for each meter it is beside its rack; and is taken at
+    55 m/s, without a stop, to slow down inside the recess. Those on their way in keep apart as boxes (`box_apart`), not as balls: side by side they are
+    half as wide as they are long. Each looks at all the others in turn until it closes on none faster than it can still stop, one that comes up
+    below another can stop when that one does, one that needs to pass another goes under it, and none rises past the keel before it is cleared in.
+    All forty hang on their racks 25 s after the order, one wing after 23 s, one whose carrier swings round meanwhile after 28 s. Far from the carrier
+    they fly round stations like anyone (`close_in` only within 3.8 km of the rack). A hull without `draw_mps2` (the joined Exile warship) takes its
+    own in at a walk, as before.
   - **Off the hull** (`native/src/off_hull.rs`). The tips of a 7 km hull at 6 degrees a second move at 360 m/s, faster than a raider gets away from
     rest. So a raider's captain keeps out of the ball the hull can sweep, and leaves it by the shortest way that stays clear (`capital_brain/own_carrier.rs`).
     One that forms up or comes home flies inside it, below the keel near the middle, where the hull moves least: the docking rows look 16 s ahead
@@ -215,6 +230,6 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   hall's back and mid-hall, shared lanes, the lift's states, a scenario's `hangar`), `test_wing_fold`, `test_carrier_launch` (wings,
   lift, doors, a fold, threat and calm, the jump's wait, a hulk), `test_carrier_traffic` (three carriers get every craft home
   through a launch, no ram), `test_hangar_motion`, `test_hangar_recall` with `_omega` (slow), `_orders` and `_threads` (all recalled at once and sent out again, three rounds, at rest,
-  on the mains and through hard turns), `test_strike_carrier_recall`, `test_hangar_section_loss` with `test_bay_loss` (a lost section on every kind of hangar), `test_warship_racks` with `_threads`, `test_own_ship_racks` (warships on racks), `test_piece_shares`, `test_joined_pieces` with `_threads`, `test_own_joined_pieces` (a ship of three), `test_bay_holds` and `test_carrier_launch_threads` (a Nova and an Omega launching through the seeded battle, 1 and 6 threads
+  on the mains and through hard turns), `test_strike_carrier_recall`, `test_hangar_section_loss` with `test_bay_loss` (a lost section on every kind of hangar), `test_warship_racks` with `_threads`, `test_own_ship_racks`, `test_rack_recall` with Rust `dock_kernels::tests::draw` (warships on racks), `test_piece_shares`, `test_joined_pieces` with `_threads`, `test_own_joined_pieces` (a ship of three), `test_bay_holds` and `test_carrier_launch_threads` (a Nova and an Omega launching through the seeded battle, 1 and 6 threads
   byte for byte).
 - **Known gaps.** A craft flying home is steered in GDScript (`CarrierPads.steer`). The Nova's lift is drawn over the hall's floor, not cut into it; craft aboard are not drawn.

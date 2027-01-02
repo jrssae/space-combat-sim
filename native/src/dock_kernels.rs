@@ -24,12 +24,13 @@
 // A bay's lane may bend once (`lane.rs`, `Row::bend`: the Victory's, which dips over its chin and under its bow): a launch and a
 // capture follow it, turning with it, and everything out past the approach point goes by the way it has there. A fighter may also stand
 // beside its lane (`Row::stand`): LIFT then brings it over into the lane before its launch, and LOWER back once it is drawn in.
-// What lies across a lane is looked for in `ahead.rs`.
+// What lies across a lane is looked for in `ahead.rs`. A rack may pull its warships in (`draw.rs`).
 use godot::builtin::{Basis, Vector3};
 
 use crate::v3::{add, col_b, col_c, cross, dot, length, neg, normalized, scale, sub, xform, xform_inv};
 
 pub mod ahead;
+pub mod draw;
 pub mod lane;
 use lane::Bend;
 
@@ -196,6 +197,8 @@ pub struct Row {
     pub room_m: f32,
     /// A warship this far out from the carrier's middle along its way out is well under the keel, m (0: it is not told).
     pub keel_m: f32,
+    /// The rack pulls its warship in on its way home (none: the ship comes up to it by itself).
+    pub draw: Option<draw::Draw>,
 }
 
 /// What the row asks for this tick. LAUNCH and CAPTURE: the fighter's pose and velocity (World). RETURN: the velocity to
@@ -236,6 +239,7 @@ impl Row {
             barred: false,
             room_m: 0.0,
             keel_m: 0.0,
+            draw: None,
         }
     }
 
@@ -268,6 +272,15 @@ impl Row {
         } else {
             CAPTURE_S
         };
+    }
+
+    /// The rack takes its warship as it comes up to it, moving with `velocity` (the carrier's frame).
+    pub fn begin_draw(&mut self, position: Vector3, basis: Basis, velocity: Vector3) {
+        self.begin_capture(position, basis);
+        if let Some(draw) = &mut self.draw {
+            draw.velocity = velocity;
+            self.capture_s = draw::draw_s(dot(sub(position, docked_origin(self, 0.0)), self.out_axis), -dot(velocity, self.out_axis));
+        }
     }
 
     /// The lift takes a fighter waiting on the bay's floor down to the hangar deck.
@@ -661,6 +674,8 @@ pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: V
             row.age_s += delta;
             let (local, sits, speed) = if row.bend.is_some() {
                 capture_along(row)
+            } else if row.draw.is_some() {
+                draw::drawn_in(row)
             } else {
                 let share = capture_share_over(row.age_s, row.capture_s) as f32;
                 let local = add(scale(row.start_position, 1.0 - share), scale(docked_origin(row, 0.0), share));
@@ -746,14 +761,22 @@ pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: V
             let ride = ride_share(row, length(offset), shell_m);
             let frame_velocity = add(carrier.velocity, scale(cross(carrier.spin, offset), ride));
             let relative = f64::from(length(sub(velocity, frame_velocity)));
-            let closing = if last_leg && row.bay && row.hold.is_none() {
+            let drawn = draw::comes_in(row, local);
+            let closing = if drawn {
+                let push = (brake_mps2 - length(carrier.thrust)).max(LEAST_BRAKE_MPS2 as f32);
+                xform(&carrier.basis, draw::drawn_velocity(row, local, push))
+            } else if last_leg && row.bay && row.hold.is_none() {
                 xform(&carrier.basis, lane_velocity(row, local, f64::from(brake_mps2), xform_inv(&carrier.basis, carrier.thrust)))
             } else {
                 scale(normalized(to_aim), speed as f32)
             };
             let wanted = add(frame_velocity, closing);
             Out {
-                event: if row.hold.is_none() && to_goal < CAPTURE_RADIUS_M && relative < CAPTURE_MPS { EVENT_AT_APPROACH } else { EVENT_NONE },
+                event: if row.hold.is_none() && (to_goal < CAPTURE_RADIUS_M && relative < CAPTURE_MPS || drawn && draw::at_hand(row, local, relative as f32)) {
+                    EVENT_AT_APPROACH
+                } else {
+                    EVENT_NONE
+                },
                 position: aim_world,
                 basis: if row.bend.is_some() { carrier.basis * on_lane(row, row.approach_m).2 } else { attitude },
                 velocity: wanted,

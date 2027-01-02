@@ -33,6 +33,7 @@ const DEFAULTS: Dictionary = {
 	"door_lead_m": 1500.0,  # a door opens for a returning craft this far out
 	"door_idle_s": 3.0,  # and shuts this long after its bay was last used
 	"out_at_once": 4,  # a carrier of warships has no more than this many of them out
+	"draw_mps2": 0.0,  # its racks pull one on its way home in with so much more than its own engines push
 	"regrow_s": 0.0,  # a lost fighter grows again after this long, one at a time (0: never)
 	"relief_s": 30.0,  # and sends another for a lost one after this long
 }

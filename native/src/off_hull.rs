@@ -127,7 +127,9 @@ pub fn guard(hull: &Hull, m: &Motion, p: Vector3, v: Vector3, wanted: Vector3, p
         return wanted;
     }
     let mut best = (least_gap(hull, m, p, v, wanted, push, place), wanted);
-    if best.0 >= ROOM_M {
+    // A place that lies nearer than that is no danger by itself.
+    let room = place.map_or(ROOM_M, |at| ROOM_M.min(gap(hull, at) - BETTER_M));
+    if best.0 >= room {
         return wanted;
     }
     let local = xform_inv(&m.basis, r);

@@ -79,12 +79,12 @@ func empty() -> void:
 	_show()
 
 
-## Builds the hulls that may go out, while nobody minds the time it takes.
+## Has the hulls built that may go out, before they are needed.
 func prepare() -> void:
 	if _ready_hulls or aboard() == 0 or not _ship.is_inside_tree():
 		return
 	_ready_hulls = true
-	_hulls.prepare(mini(out_most, aboard()))
+	_hulls.want(mini(out_most, aboard()))
 
 
 func _show() -> void:

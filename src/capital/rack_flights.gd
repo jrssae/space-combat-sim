@@ -29,6 +29,13 @@ const FACE_DV_MPS: float = 40.0
 ## One nearer its place than this goes there sideways, its nose the carrier's way, m: off their racks they are closer side by side than one is
 ## long, and turning together they would strike each other.
 const ABREAST_M: float = 3000.0
+## A rack that pulls (`pull_mps2`) has all of its pull this near its approach point and none from so far on, m. Its ships make a change of velocity
+## good in the third, s, and it lets go and takes hold over the fourth. Theirs is the wider cone on the way up to the rack.
+const PULL_FULL_M: float = 2800.0
+const PULL_NONE_M: float = 3800.0
+const PULL_CLOSE_S: float = 0.5
+const PULL_RISE_S: float = 0.7
+const PULL_COS: float = 0.68
 ## Forming up where `places` says nothing each stands this far under the keel below its rack, the rows and the ships in a row that much
 ## farther apart than the racks are; one this near its place is there, m.
 const FORM_BELOW_M: float = 620.0
@@ -37,6 +44,8 @@ const FORMED_M: float = 150.0
 
 var cradles: CarrierCradles = null
 var launch_m: float = 150.0
+## What a rack pulls its ship in with on its way home, over the ship's own engines, m/s2; 0: it comes up by itself.
+var pull_mps2: float = 0.0
 ## The room they leave each other, in lengths of one (`ROOM`); 0: they go through each other, as pieces that leave one hull side by side do.
 var room: float = ROOM
 ## Where the ship of each rack stands in formation, the carrier's frame; empty: below its rack.
@@ -121,6 +130,9 @@ func call_home(hull: CapitalShip) -> bool:
 	_add_row(key, CarrierDock.PHASE_RETURN)
 	var index: int = entry["rack"]
 	_rows.hold_at(key, cradles.lane_point(index, cradles.approach_m[index] + BELOW_M), 0.0)
+	if pull_mps2 > 0.0:
+		entry["pull"] = Vector3.ZERO
+		_rows.set_pull(key, pull_mps2, PULL_FULL_M, PULL_NONE_M, hull.outline().size)
 	return true
 
 
@@ -209,7 +221,7 @@ func step(delta: float) -> void:
 		return
 	var keys: PackedInt64Array = out[1]
 	for i: int in keys.size():
-		_steer(_out[keys[i]], (out[2] as PackedVector3Array)[i], (out[3] as PackedVector3Array)[i])
+		_steer(_out[keys[i]], (out[2] as PackedVector3Array)[i], (out[3] as PackedVector3Array)[i], delta)
 	_carried = Vector3.ZERO
 	var pairs: PackedInt64Array = out[0]
 	for k: int in range(0, pairs.size(), 2):
@@ -239,20 +251,37 @@ func look() -> void:
 		if entry["stage"] == Stage.HOMING and not _motion.sweeping:
 			var index: int = entry["rack"]
 			var off: Vector3 = into * (entry["ship"] as CapitalShip).global_position - cradles.approach_point(index)
-			if off.dot(cradles.out_axis(index)) > LANE_COS * off.length() and off.length() < 2.0 * BELOW_M:
+			if off.dot(cradles.out_axis(index)) > (PULL_COS if pull_mps2 > 0.0 else LANE_COS) * off.length() and off.length() < 2.0 * BELOW_M:
 				_rows.clear_in(key)
 
 
 # The rows' wish for a ship on its way becomes its helm's course. What the carrier's own drive gives it the ship needs as well.
-func _steer(entry: Dictionary, wanted: Vector3, nose: Vector3) -> void:
+func _steer(entry: Dictionary, wanted: Vector3, nose: Vector3, delta: float) -> void:
 	var hull: CapitalShip = entry["ship"]
 	var change: Vector3 = wanted - hull.linear_velocity
 	var thrust: Vector3 = _motion.thrust - (_carried if entry["stage"] == Stage.FORMING else Vector3.ZERO)
 	var index: int = entry["rack"]
 	var place: Vector3 = form_place(index) if entry["stage"] == Stage.FORMING else cradles.approach_point(index)
 	var abreast: bool = room > 0.0 and hull.global_position.distance_to(_carrier.global_transform * place) < ABREAST_M
-	hull.set_course(change.normalized() if change.length() > FACE_DV_MPS and not abreast else nose,
-			hull.linear_velocity + HELM_S * (change / CLOSE_S + thrust), true)
+	var push: Vector3 = change / CLOSE_S + thrust
+	if pull_mps2 > 0.0 and entry["stage"] == Stage.HOMING:
+		push = change / PULL_CLOSE_S + thrust
+		push -= _pull(entry, push, delta)
+	# Only beside the carrier, which may lie close to a station, does its helm not fly round stations by itself.
+	var beside: bool = hull.global_position.distance_to(_carrier.global_transform * place) < PULL_NONE_M
+	hull.set_course(change.normalized() if change.length() > FACE_DV_MPS and not abreast else nose, hull.linear_velocity + HELM_S * push, beside)
+
+
+# The rack pulls at a ship on its way home with what that needs, m/s2, beyond its own engines. Returns what it pulls with.
+func _pull(entry: Dictionary, needed: Vector3, delta: float) -> Vector3:
+	var hull: CapitalShip = entry["ship"]
+	var able: ShipCapability = entry["capability"]
+	var far: float = hull.global_position.distance_to(_carrier.global_transform * cradles.approach_point(int(entry["rack"])))
+	var most: float = pull_mps2 * clampf((PULL_NONE_M - far) / (PULL_NONE_M - PULL_FULL_M), 0.0, 1.0)
+	var pull: Vector3 = needed.normalized() * clampf(needed.length() - minf(able.a_rcs.x, able.a_rcs.y), 0.0, most)
+	entry["pull"] = (entry["pull"] as Vector3).move_toward(pull, pull_mps2 * delta / PULL_RISE_S)
+	hull.apply_central_force(entry["pull"] * hull.mass)
+	return entry["pull"]
 
 
 func _on_event(key: int, event: int) -> void:
@@ -268,7 +297,12 @@ func _on_event(key: int, event: int) -> void:
 			entry["stage"] = Stage.DRAWN_IN
 			hull.add_collision_exception_with(_carrier)
 			var into: Transform3D = _carrier.global_transform.affine_inverse()
-			_rows.begin_capture(key, into * hull.global_position, (into.basis * hull.global_basis).orthonormalized())
+			var basis: Basis = (into.basis * hull.global_basis).orthonormalized()
+			if pull_mps2 > 0.0:
+				var round: Vector3 = _carrier.angular_velocity.cross(hull.global_position - _carrier.global_position)
+				_rows.begin_draw(key, into * hull.global_position, basis, into.basis * (hull.linear_velocity - _carrier.linear_velocity - round))
+			else:
+				_rows.begin_capture(key, into * hull.global_position, basis)
 		CarrierDock.EVENT_DOCKED:
 			_out.erase(key)
 			_rows.forget_out(key)
