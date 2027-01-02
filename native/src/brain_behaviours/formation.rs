@@ -4,6 +4,7 @@ use std::f64::consts::TAU;
 use godot::builtin::Vector3;
 
 use crate::brain_maths::{self, FlightCmd};
+use crate::hull_ahead::turns_about;
 use crate::kernels::pilot;
 use crate::kernels::round::Side;
 use crate::relations;
@@ -261,6 +262,7 @@ impl FormationState {
             if on_hull {
                 // A place beside a carrier turns with its hull, however little of its way it is under.
                 let spin = limit_length(tick.rows.angular[l], Self::MAX_PATH_RATE_RAD_S);
+                let arm = sub(slot, turns_about(tick.rows, l));
                 slot_velocity = add(slot_velocity, cross(spin, arm));
                 slot_accel = add(leader_accel, cross(spin, cross(spin, arm)));
             } else if followed {

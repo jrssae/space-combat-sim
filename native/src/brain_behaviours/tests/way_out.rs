@@ -12,7 +12,7 @@ const HALF_Z: f64 = 800.0;
 pub(super) struct Flight {
     pub(super) bench: Bench,
     pub(super) brain: Brain,
-    spin: Vector3,
+    pub(super) spin: Vector3,
     pub(super) seconds: f64,
     // The least distance to the craft beside it, if there is one.
     mate_m: f64,

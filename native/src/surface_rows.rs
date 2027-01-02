@@ -56,6 +56,7 @@ impl ScsSimCore {
             made.named_by = had.named_by;
             made.turns = had.turns;
             made.vital = had.vital;
+            made.middle = had.middle;
         }
         Arc::make_mut(&mut self.surfaces).insert(body_id, Arc::new(made));
         self.touch(body_id);
@@ -78,6 +79,14 @@ impl ScsSimCore {
             let held = Arc::make_mut(held);
             held.named_by = named_by;
             held.port = port;
+        }
+    }
+
+    /// Says where body `body_id` has its center of mass, body frame: it turns about that. No-op without a surface.
+    #[func]
+    fn set_surface_middle(&mut self, body_id: i64, at: Vector3) {
+        if let Some(held) = Arc::make_mut(&mut self.surfaces).get_mut(&body_id) {
+            Arc::make_mut(held).middle = at;
         }
     }
 

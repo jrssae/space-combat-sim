@@ -4,14 +4,16 @@ use std::sync::Arc;
 use godot::builtin::{Basis, Vector3};
 
 use crate::brain_maths::Pose;
-use crate::capital_brain::{CapitalSpec, POINT_ENGINE, RunTuning};
+use crate::capital_brain::{CapitalSpec, POINT_ENGINE};
+use crate::capital_brain::runs::RunTuning;
 use crate::civilian;
+use crate::hull_ahead::turns_about;
 use crate::kernels::pilot;
 use crate::prey;
 use crate::relations;
 use crate::rows::{FLAG_HULL_ACTIVE, FLAG_TIER, Rows};
 use crate::surface;
-use crate::v3::{add, col_b, col_c, dist_sq, length, maxf, neg, normalized, sub};
+use crate::v3::{add, col_b, col_c, cross, dist_sq, length, maxf, neg, normalized, sub};
 
 use super::capital_run::KIND_CAPITAL;
 use super::{Context, Field, SubPoint};
@@ -323,7 +325,8 @@ impl Tick<'_> {
                 self.rows.velocities[j],
                 surface::surface_velocity(&self.rows.bases[j], self.rows.positions[j], s.spin_rad_s, at),
             ),
-            _ => self.rows.moves_at(j),
+            Some(_) => add(self.rows.moves_at(j), cross(self.rows.angular[j], sub(at, turns_about(self.rows, j)))),
+            None => self.rows.moves_at(j),
         }
     }
 

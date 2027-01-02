@@ -46,7 +46,10 @@ Frame: x starboard, y up, z aft from the snout's rim, authored. The model maps `
 - **Mass and inertia** from the skin that shows: 81.7 t, (5 466 900, 6 640 200, 1 969 800) kg m2.
 - **Flight** (set by hand): 36 m/s2 ahead and astern, 70, 70, 105 deg/s; gravitic. Hull 400: with its ball about two Starfuries, settled by
   the fight bench (M10-T90). `tier_hit_scale` 2.8 is the Nial's, not fitted for this ship.
-- **Pilot.** `shadow_fighter`: the Vorlon fighter's.
+- **Pilot.** `shadow_fighter`: the Vorlon fighter's, pressing harder (aggression 0.9), with attack numbers of its own (`shadow_tactics.tres`).
+  Its ball is slow and comes every 1.5 s, so it circles near (250 to 550 m), and it uses its thrust: passes at up to 300 m/s, and a new
+  course every 1.5 s, which brings the next slashing pass sooner. Four beat four Starfuries in 30 of 30 fights; with the Starfury's numbers in
+  14 of 20.
 - **Tests.** `tools/procgen/tests/test_shadow_fighter.py`, `test_shadow_craft_style.py`; `tests/unit/test_shadow_fighter.gd`, `test_snout_light.gd`,
   `test_bolt_shape.gd`, `test_shadow_skin_material.gd`; `tests/integration/test_shadow_fighter_in_flight.gd`; the fight in `test_faction_fights.gd`
   (`shadow_fight.json`).

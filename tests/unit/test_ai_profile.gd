@@ -93,10 +93,15 @@ func test_the_ancients_fighter_pilots_press_on_longer_than_an_allied_starfurys()
 		var pilot: AiProfile = AiProfile.load_named(id)
 		assert_eq(pilot.skill, ally.skill, id)
 		assert_eq(pilot.aim_error_deg, ally.aim_error_deg, id)
-		assert_eq(pilot.tactics, ally.tactics, "%s: the same gun runs" % id)
 		assert_gt(pilot.aggression, ally.aggression, id)
 		assert_lt(pilot.retreat_below, ally.retreat_below, id)
 		assert_true(pilot.fires, id)
+	assert_eq(AiProfile.load_named(&"vorlon_fighter").tactics, ally.tactics, "the Vorlons fly the same gun runs")
+	# The Shadow fighter's ball is slow and its ship fast: it passes faster and circles nearer.
+	var shadow: RaiderTactics = AiProfile.load_named(&"shadow_fighter").tactics
+	assert_gt(shadow.max_speed_mps, ally.tactics.max_speed_mps)
+	assert_gt(shadow.closing_far_mps, ally.tactics.closing_far_mps)
+	assert_lte(shadow.circle_far_m, ally.tactics.circle_near_m)
 
 
 func test_the_brakiri_fighter_pilot_flies_as_well_as_an_allied_starfury_and_guards_its_thin_hull() -> void:
@@ -128,8 +133,8 @@ func test_the_starfury_tactics_fit_its_gun_and_differ_from_the_raiders() -> void
 	assert_lt(ally.fire_range_m, starfury_gun.muzzle_speed_mps * starfury_gun.lifetime_s, "inside the bolt's reach")
 	assert_lt(raider.fire_range_m, raider_gun.muzzle_speed_mps * raider_gun.lifetime_s)
 	assert_gt(ally.fire_range_m, raider.fire_range_m, "1 000 m/s bolts reach further")
-	assert_gt(ally.break_range_m, 0.0)
-	assert_lt(ally.break_range_m, ally.fire_range_m)
+	assert_gt(ally.circle_near_m, 0.0)
+	assert_lt(ally.circle_near_m, ally.fire_range_m)
 
 
 func test_a_weight_the_profile_does_not_name_is_one() -> void:

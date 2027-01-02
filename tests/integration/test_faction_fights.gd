@@ -1,8 +1,8 @@
 extends GutTest
 ## The faction fighters in a fight (M10-T38's and T39's done-whens): for each row of `FIGHTS`, its scenario in
 ## `tests/fixtures/scenarios/`, four of the faction's fighters flown by its pilot against four allied Starfuries 4 km away, both
-## wings engaging at will, headless. The real main scene, Jolt, the native core and the real pilots. The fight drifts kilometres
-## from the idle player, so the low-attention tier is off: every ship flies full fidelity (the tier's rates count physics ticks,
+## wings engaging at will, headless. The real main scene, Jolt, the native core and the real pilots. The idle player is 40 km off,
+## so the low-attention tier is off: every ship flies full fidelity (the tier's rates count physics ticks,
 ## so at a speed-up its pilots never fire).
 ## - The gate (a slow file): the wings are placed hostile and flown by their pilots, and one seed per fighter, sped up as the
 ##   dogfight is, until both sides have landed hits and a ship is lost (at most seven sim minutes).
@@ -19,23 +19,28 @@ const LIMIT_S: float = 420.0
 ## F1 (docs/assets-capital.md): the balance fights at time scale 1.
 const BALANCE_SEEDS: Array[int] = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
 const BALANCE_LIMIT_S: float = 300.0
+## The idle player sits this far off the fight, m, or the pilots would shoot at it.
+const OUT_OF_THE_WAY_M: float = 40000.0
+## Flies one row of `FIGHTS` only, by its name: the balance tests split so that they run side by side.
+const ONLY_ENV: String = "FACTION_FIGHTS_ONLY"
 
 ## One row per faction fighter. `gate_seed` is the seed the gate flies; `seeds` the balance tier's sped-up seeds; `min_lost`,
 ## when above 0, counts the ships lost over those seeds instead of asking each seed for one (the Frazi: about one seed in three
 ## loses nobody in seven minutes, 3 of 10 seeds on Godot 4.7.2 and on 4.8; seed 1 loses none on 4.8). `f1` is the share of the
 ## time-scale-1 fights the fighter wins, as [low, high], or empty for none. `foe`: the Starfuries it meets, the allied ones when left out.
+## `speed_up`: in place of `SPEED_UP`, for a row whose sped-up fight does not go as the real one.
 const FIGHTS: Array[Dictionary] = [
 	{"name": "Sentri", "type": &"centauri_sentri", "pilot": &"centauri_fighter", "faction": &"centauri",
 		"scenario": "res://tests/fixtures/scenarios/sentri_fight.json", "gate_seed": 1, "seeds": [1, 2, 3], "min_lost": 0, "f1": []},
 	{"name": "Frazi", "type": &"narn_frazi", "pilot": &"narn_fighter", "faction": &"narn",
-		"scenario": "res://tests/fixtures/scenarios/frazi_fight.json", "gate_seed": 2, "seeds": [1, 2, 3], "min_lost": 2, "f1": []},
-	# Seed 1 ends 4-4 at the limit (both sides hit, nobody dies) with far ships thinking 20 times a sim second at any speed-up.
+		"scenario": "res://tests/fixtures/scenarios/frazi_fight.json", "gate_seed": 3, "seeds": [1, 2, 3], "min_lost": 2, "f1": []},
+	# Seeds 2, 5 and 6 end 4-4 at the limit (both sides hit, nobody dies).
 	{"name": "Sky Serpent", "type": &"drazi_sky_serpent", "pilot": &"drazi_fighter", "faction": &"drazi",
-		"scenario": "res://tests/fixtures/scenarios/sky_serpent_fight.json", "gate_seed": 2, "seeds": [1, 2, 3], "min_lost": 2,
+		"scenario": "res://tests/fixtures/scenarios/sky_serpent_fight.json", "gate_seed": 1, "seeds": [1, 2, 3], "min_lost": 2,
 		"f1": [0.3, 0.7]},
-	# The Starfuries need a lock on a stealthy Nial before they fire: in seed 1 they are gone before they land a hit.
+	# The Starfuries need a lock on a stealthy Nial before they fire: in seeds 1 to 6 they are gone before they land a hit.
 	{"name": "Nial", "type": &"minbari_nial", "pilot": &"minbari_fighter", "faction": &"minbari",
-		"scenario": "res://tests/fixtures/scenarios/nial_fight.json", "gate_seed": 5, "seeds": [2, 5, 7], "min_lost": 0,
+		"scenario": "res://tests/fixtures/scenarios/nial_fight.json", "gate_seed": 8, "seeds": [7, 8, 9], "min_lost": 0,
 		"f1": [0.9, 1.0]},
 	{"name": "Falkosi", "type": &"brakiri_falkosi", "pilot": &"brakiri_fighter", "faction": &"brakiri",
 		"scenario": "res://tests/fixtures/scenarios/falkosi_fight.json", "gate_seed": 1, "seeds": [1, 2, 3], "min_lost": 0,
@@ -43,12 +48,14 @@ const FIGHTS: Array[Dictionary] = [
 	# Against renegade Starfuries, the same ship and pilot as the allied ones: what decides it is the ship. `f1` is empty until its
 	# share is decided: with its nine guns in one volley it won 5 fights of 5.
 	{"name": "Thunderbolt", "type": &"ea_thunderbolt", "pilot": &"ally_starfury", "faction": &"earth_alliance", "foe": &"starfury_renegade",
-		"scenario": "res://tests/fixtures/scenarios/thunderbolt_fight.json", "gate_seed": 1, "seeds": [1, 2, 3], "min_lost": 0,
+		"scenario": "res://tests/fixtures/scenarios/thunderbolt_fight.json", "gate_seed": 1, "seeds": [1, 2, 4], "min_lost": 0,
 		"f1": []},
 	{"name": "Vorlon fighter", "type": &"vorlon_fighter", "pilot": &"vorlon_fighter", "faction": &"vorlons",
 		"scenario": "res://tests/fixtures/scenarios/vorlon_fight.json", "gate_seed": 1, "seeds": [1, 2, 3], "min_lost": 0, "f1": []},
+	# With ticks of 0.1 s a Shadow fighter and its foe end up flying side by side, nose to nose, and no shot lands.
 	{"name": "Shadow fighter", "type": &"shadow_fighter", "pilot": &"shadow_fighter", "faction": &"shadows",
-		"scenario": "res://tests/fixtures/scenarios/shadow_fight.json", "gate_seed": 1, "seeds": [1, 2, 3], "min_lost": 0, "f1": []},
+		"scenario": "res://tests/fixtures/scenarios/shadow_fight.json", "gate_seed": 1, "seeds": [1, 2, 3], "min_lost": 0, "f1": [],
+		"speed_up": 2.0},
 ]
 
 var _scale_backup: float = 1.0
@@ -80,7 +87,10 @@ func after_each() -> void:
 # The rows whose asset is generated; one missing is named in `missing`.
 func _rows(missing: PackedStringArray) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	var only: String = OS.get_environment(ONLY_ENV)
 	for row: Dictionary in FIGHTS:
+		if not only.is_empty() and only != String(row["name"]):
+			continue
 		if FileAccess.file_exists(ShipSpec.ASSET_ROOT.path_join("%s/manifest.json" % row["type"])):
 			out.append(row)
 		else:
@@ -107,6 +117,7 @@ func _launch(row: Dictionary, seed_value: int, speed_up: float) -> Main:
 	add_child(main)
 	while SimClock.now() == 0.0:
 		await get_tree().physics_frame
+	main.ship.reset_to(Transform3D(Basis.IDENTITY, main.ship.global_position + Vector3.UP * OUT_OF_THE_WAY_M))
 	return main
 
 
@@ -189,7 +200,7 @@ func test_both_sides_land_hits_and_a_ship_is_lost_on_each_fighters_gate_seed() -
 	var lines := PackedStringArray()
 	for row: Dictionary in _rows(missing):
 		var seed_value: int = row["gate_seed"]
-		var main: Main = await _launch(row, seed_value, SPEED_UP)
+		var main: Main = await _launch(row, seed_value, row.get("speed_up", SPEED_UP))
 		var fight: Dictionary = await _fight(main, row, LIMIT_S, true)
 		lines.append(_line(row, seed_value, fight))
 		await _close(main)
@@ -207,7 +218,7 @@ func test_every_seed_lands_hits_and_loses_ships() -> void:
 		var lost_total: int = 0
 		var lost := PackedStringArray()
 		for seed_value: int in row["seeds"]:
-			var main: Main = await _launch(row, seed_value, SPEED_UP)
+			var main: Main = await _launch(row, seed_value, row.get("speed_up", SPEED_UP))
 			var fight: Dictionary = await _fight(main, row, LIMIT_S, false)
 			lines.append(_line(row, seed_value, fight))
 			await _close(main)

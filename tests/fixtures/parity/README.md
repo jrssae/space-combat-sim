@@ -467,3 +467,12 @@ moved; all 1 171 beam hits are the same tick by tick. The code before still give
 `flight_parity_fight`, `row_commands`): the raider's braking jets moved 5 m forward along their own line, so their push and their turning force are
 the same, but the last bits round differently. Places move by millimeters after 10 s; thinks and hits stay as they were, but for `spread_50_seed_1`,
 699 → 698 hits. With the raider's asset from before the same code still matches all six earlier recordings. Run as M7-T16's command above.
+
+**The gun run circles its target** (Q734): a pilot no longer breaks off and flies out after each pass, so every battle with an attack in it flies anew.
+Recorded again with `ParityFixture.rerecorded` and the recorders, then replayed bit for bit: `brain_think`, `brain_tolerance`, `flight_parity_fight`,
+`weapon_rows_battle`, `bolt_rows`, `core_state`, `driver_step`, `row_commands`, and `beam_landing` (its fighters; the first 100 ticks are as they were).
+What moved (old → new): `brain_tolerance` hits, furball 656, 754, 549 → 1060, 1174, 768, spread 698, 667, 540 → 1031, 843, 911; `weapon_rows_battle`
+1461, 386, 1720, 2789, 561, 13 → 1551, 323, 1859, 2458, 559, 19. The kernels' own recordings are byte for byte as they were.
+`brain_think` once more when a large ship that is no civilian got darts too: its stand-ins for capitals are such ships.
+`weapon_rows_battle` and `beam_landing` once more on the code joined with the torpedoes that climb and curve, the bow brakes, and disabled ships that
+drift: the same battle now lands 1603, 337, 1867, 2571, 136, 541, 12.

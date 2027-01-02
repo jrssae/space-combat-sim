@@ -11,7 +11,8 @@ use std::sync::Arc;
 use godot::builtin::Vector3;
 
 use crate::brain_maths::{self, Capability, FlightCmd, Temperament, hash_seed};
-use crate::capital_brain::{CapitalSpec, RunTuning};
+use crate::capital_brain::CapitalSpec;
+use crate::capital_brain::runs::RunTuning;
 use crate::keep_out::KeepOut;
 use crate::kernels::{contact, pilot};
 use crate::prey;
@@ -119,12 +120,10 @@ pub struct Tactics {
     pub fire_range_m: f64,
     pub fire_cone_deg: f64,
     pub fire_miss_m: f64,
-    pub break_range_m: f64,
-    pub max_time_on_target_s: f64,
-    pub break_speed_mps: f64,
-    pub break_duration_s: f64,
-    pub extend_min_s: f64,
-    pub extend_range_m: f64,
+    pub circle_near_m: f64,
+    pub circle_far_m: f64,
+    pub circle_mps: f64,
+    pub course_s: f64,
     pub max_speed_mps: f64,
 }
 
@@ -164,7 +163,7 @@ impl Profile {
         out.aim_error_deg = self.aim_error_deg * t.aim_factor();
         out.tactics.fire_miss_m = self.tactics.fire_miss_m * t.miss_factor();
         out.tactics.near_range_m = self.tactics.near_range_m * t.press_factor();
-        out.tactics.break_range_m = self.tactics.break_range_m * t.press_factor();
+        out.tactics.circle_near_m = self.tactics.circle_near_m * t.press_factor();
         out
     }
 }

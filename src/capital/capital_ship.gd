@@ -512,7 +512,7 @@ func _register_surfaces() -> void:
 	var sim: SimCore = SimCore.for_tree(get_tree())
 	if sim == null or sim.core == null:
 		return
-	surfaces.register(sim.core, get_instance_id(), name, rotors, damageable, damage)
+	surfaces.register(sim.core, get_instance_id(), name, rotors, damageable, damage, center_of_mass)
 	surfaces.lay_doors(self)
 
 

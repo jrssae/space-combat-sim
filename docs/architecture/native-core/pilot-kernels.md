@@ -65,7 +65,12 @@ native/src/pilot_kernels.rs              ScsPilotKernels: binds the core's rows 
   - *With a berth* (civilians that run, a wing changing sides) everybody bound for the far side goes the same way round the long axis.
   - *Not for* a docking lane, a rammer, a wing keeping clear of its carrier (`sweep.rs`), a captain (§22.25), nor a far-off ship on the
     lean think unless it attacks. The player's hands are never on it. No guns are fired while going round.
-- **Big hulls that move, turn and break up.** The filter alone takes a hull as it stands. Three things go with it:
+- **Big hulls that move, turn and break up.** The filter alone takes a hull as it stands. Six things go with it:
+  - *A hull turns about its center of mass*, which is not where its body lies (342 m aft of it in the Drakh carrier, 81 m in the Nova):
+    `capital_surfaces.gd` tells the core with the hull's volumes, and `hull_ahead::turns_about` gives the point.
+  - *In the box but not in the hull.* The boxes the filter goes by stand up to 100 m off the skin, and a turn can put a ship inside one. In there
+    it goes by the convex hull the box was fitted to (`surface/inside.rs`), and a ship in the solid itself is shown one way: the shortest out of
+    all the volumes it is in.
   - *A hull's pieces go with their ship.* A drum or a hold's gears has a row of its own with no velocity; `Rows::carried` names the
     row of the ship it rides on, and `Rows::moves_at` gives that ship's velocity. One that goes round (`Surface::turns`) is kept off
     as the ring it sweeps, near the player and far off, where its body in Jolt rests at the turn it was built with.
@@ -76,7 +81,9 @@ native/src/pilot_kernels.rs              ScsPilotKernels: binds the core's rows 
     thrusters at once and mains once the nose is round. It waits until the last moment: while some way out would still be clear 0.6 s
     later the ship flies on, so an attack run that breaks off by itself is left alone. A slow ship also sees big hulls sooner
     (`SURFACE_SIGHT_MAX_M`). A way that would bring it within 15 m of another small ship near it in the next 5 s is no way out; only
-    when no other keeps off the hulls is one of those flown, for a hull is worse than a wingmate. The hull is followed by
+    when no other keeps off the hulls is one of those flown, for a hull is worse than a wingmate. With no way clear at all it stays on the
+    one it is on unless another gives it half a second more: each change costs it a turn of the nose. A hull kilometers long counts as
+    turning, and its turn as growing or going over into another, by what its ends do (20 m/s, 30 m/s2), not by its rate alone. The hull is followed by
     `hull_ahead.rs`, which the docks use too ([§22.11](../capital-ships/carrier-launch.md)). A docking lane, a wing keeping clear of its
     carrier (`sweep.rs`) and a rammer's target are left out.
   - *The pieces of a wreck* (`wreckage.rs`). `CapitalWrecks` names its chunks to the brains (`set_wrecks`) when a ship comes apart; each

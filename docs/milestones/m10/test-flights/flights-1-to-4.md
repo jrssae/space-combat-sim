@@ -104,3 +104,5 @@
     your wing again: they form up on you. (T358)
 13. Beside the jumpgate call Babylon 5 and launch your wing, and jump while it still launches. Those on the rail go on; for the others the HUD says "ALPHA WING",
     "LAUNCH CANCELED: JUMPING", and Control tells them to cancel. Nobody launches behind you, and after the jump the rest of the wing launches as ever. (T358)
+14. Try again: with four of your wing out, target a freighter, then a raider strike carrier, and order ATTACK MY TARGET. They stay around it on different sides and
+    keep shooting: without pause at the freighter, and at the carrier in short bursts a few seconds apart. Nobody flies off. (T358)

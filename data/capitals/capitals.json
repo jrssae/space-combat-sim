@@ -468,7 +468,7 @@
    "narn_defense_platform": [0.227, 0.155, 0.152], "ea_aegis": [0.2, 0.19, 0.18]}
  },
  "capital_brain": {
-  "_doc": "M10-T16 (D12.10): the capital brain's numbers. think_hz thinks a second, staggered; engage_share of the main weapon's range is held; approach_mps and arrive_s pace closing and opening; leave_mps is the pace to a way out, one its fighters keep up with round the turns before it; sensor_m is how far it looks; an escort screens screen_min_m to screen_max_m off its charge; it withdraws under withdraw_hull of its hull or withdraw_reactor of its reactor (or with every main engine lost); outgunned_ratio of the target's dps over its own sends its heavy weapons at the mounts bearing on it; keep_bonus and attitude_margin hold a target and an attitude against near ties. launch_m (M10-T17): a carrier counts the hostiles within this for its hangar and holds its course while launching. clear_shot_wait_s and clear_shot_most_m: with a friendly capital or station in its line that long it moves to a place with a clear one, at most that far (0: never). class_value: a class's worth as a target. doctrine: per faction, threat_w and value_w are the exponents of threat and value in threat x value / time_to_kill, cripple aims at a withdrawing target's engines (default for any faction not listed). fighter_runs: the fighters' attack runs on a capital (fire_from_m to fire_to_m at a subsystem, open to open_m, re-plan every replan_s, regroup at regroup_m after the squadron loses abort_share). raiders: how raiders stop a civilian ship: they come round to open_m from an engine, within astern_deg of dead astern, or from a gun, on its side of the hull, no farther than they are, planning again every replan_s, then shoot from fire_from_m in and stay hold_m off; shot_at_s after the last shot that came at them they go back to the engines; part_m is how near a big ship's engine or mount a shot must land.",
+  "_doc": "M10-T16 (D12.10): the capital brain's numbers. think_hz thinks a second, staggered; engage_share of the main weapon's range is held; approach_mps and arrive_s pace closing and opening; leave_mps is the pace to a way out, one its fighters keep up with round the turns before it; sensor_m is how far it looks; an escort screens screen_min_m to screen_max_m off its charge; it withdraws under withdraw_hull of its hull or withdraw_reactor of its reactor (or with every main engine lost); outgunned_ratio of the target's dps over its own sends its heavy weapons at the mounts bearing on it; keep_bonus and attitude_margin hold a target and an attitude against near ties. launch_m (M10-T17): a carrier counts the hostiles within this for its hangar and holds its course while launching. clear_shot_wait_s and clear_shot_most_m: with a friendly capital or station in its line that long it moves to a place with a clear one, at most that far (0: never). class_value: a class's worth as a target. doctrine: per faction, threat_w and value_w are the exponents of threat and value in threat x value / time_to_kill, cripple aims at a withdrawing target's engines (default for any faction not listed). fighter_runs: the fighters' attack runs on a capital (set up open_m off, re-planning every replan_s, fire at a subsystem from fire_from_m, circle fire_to_m to circle_to_m off the hull, darting for dart_s and firing for burst_s in turns (station_dart_s at a station, hauler_dart_s at a hauler that is no civilian), regroup at regroup_m after the squadron loses abort_share). raiders: how raiders stop a civilian ship: they come round to open_m from an engine, within astern_deg of dead astern, or from a gun, on its side of the hull, no farther than they are, planning again every replan_s, then shoot from fire_from_m in and stay hold_m off; shot_at_s after the last shot that came at them they go back to the engines; part_m is how near a big ship's engine or mount a shot must land.",
   "think_hz": 5.0,
   "engage_share": 0.7,
   "approach_mps": 80.0,
@@ -524,7 +524,12 @@
   },
   "fighter_runs": {
    "fire_from_m": 1500.0,
-   "fire_to_m": 400.0,
+   "fire_to_m": 350.0,
+   "circle_to_m": 700.0,
+   "dart_s": 3.6,
+   "burst_s": 0.8,
+   "station_dart_s": 11.0,
+   "hauler_dart_s": 0.4,
    "open_m": 3000.0,
    "replan_s": 2.0,
    "regroup_m": 5000.0,

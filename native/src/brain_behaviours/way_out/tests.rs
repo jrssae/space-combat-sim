@@ -14,7 +14,7 @@ fn a_swing_that_begins_is_seen_on_every_hull_near() {
         for id in 1..=TURNS_KEPT as i64 {
             // Each gathers way at its own pace.
             let gain = 0.1 * id as f64;
-            let turn = out.turn_of(id, spin(0.05 + gain * now_s), now_s);
+            let turn = out.turn_of(id, spin(0.05 + gain * now_s), 500.0, now_s);
             let want = if look == 0 { 0.0 } else { gain };
             assert!((turn.gain - want).abs() < 1e-4, "hull {id} at look {look}: {} for {want}", turn.gain);
         }
@@ -25,8 +25,8 @@ fn a_swing_that_begins_is_seen_on_every_hull_near() {
 fn the_hull_not_seen_for_the_longest_makes_room() {
     let mut out = WayOut::default();
     for id in 1..=TURNS_KEPT as i64 + 1 {
-        out.turn_of(id, spin(0.05), 1.0 + 0.01 * id as f64);
+        out.turn_of(id, spin(0.05), 500.0, 1.0 + 0.01 * id as f64);
     }
-    assert!(out.turn_of(2, spin(0.1), 1.15).gain > 0.0, "still known");
-    assert_eq!(out.turn_of(1, spin(0.1), 1.15).gain, 0.0, "new again");
+    assert!(out.turn_of(2, spin(0.1), 500.0, 1.15).gain > 0.0, "still known");
+    assert_eq!(out.turn_of(1, spin(0.1), 500.0, 1.15).gain, 0.0, "new again");
 }

@@ -151,7 +151,7 @@ func apply(base: AiProfile) -> AiProfile:
 		var t := base.tactics.duplicate() as RaiderTactics
 		t.fire_miss_m = base.tactics.fire_miss_m * miss_factor()
 		t.near_range_m = base.tactics.near_range_m * press_factor()
-		t.break_range_m = base.tactics.break_range_m * press_factor()
+		t.circle_near_m = base.tactics.circle_near_m * press_factor()
 		out.tactics = t
 	return out
 

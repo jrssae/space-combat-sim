@@ -763,3 +763,51 @@ fn the_way_out_of_a_volume_points_from_its_skin_and_is_none_inside() {
     let k = std::f64::consts::FRAC_1_SQRT_2;
     assert!(((side[0] - k).abs() + side[1].abs() + (side[2] - k).abs()) < 1e-9, "round the capsule: {side:?}");
 }
+
+// A wedge 1200 m long that rises from nothing to 300 m, in a box of its full height, beside a block it overlaps, as a row.
+fn wedge_rows() -> Rows {
+    let mut packed = packed_box([0.0, 150.0, 0.0], [600.0, 150.0, 200.0]);
+    packed.extend(packed_box([640.0, 150.0, 0.0], [60.0, 150.0, 200.0]));
+    let mut s = from_packed(&packed, 0.0);
+    let mut flat = vec![0.0, 6.0];
+    for z in [-200.0, 200.0] {
+        flat.extend([-600.0, 0.0, z, 600.0, 0.0, z, 600.0, 300.0, z]);
+    }
+    add_hulls(&mut s, &flat);
+    row_with(s, Vector3::ZERO, Basis::IDENTITY)
+}
+
+#[test]
+fn a_ship_in_the_box_of_a_hull_sees_the_hull_itself() {
+    let rows = wedge_rows();
+    // 200 m over the slope's low end: in the box, a long way off the hull.
+    let p = Vector3::new(-400.0, 250.0, 0.0);
+    let mut seen = Vec::new();
+    near_volumes(&rows, 0, p, 400.0, |at, d| seen.push((at, d)));
+    let (at, d) = seen[0];
+    assert!((d - 194.03).abs() < 0.1, "{d}");
+    assert!(f64::from((p - at).normalized().dot(Vector3::new(-0.2425, 0.9701, 0.0))) > 0.999, "the way off it is square to the slope");
+    assert!((gap_to(&rows, 0, p, false, 400.0) - d).abs() < 1e-6);
+    // Falling at the slope it is met, by the slope's own face.
+    let (t, n) = path_entry(&rows, 0, p, Vector3::new(0.0, -100.0, 0.0), 5.0, 20.0).unwrap();
+    assert!((t - (200.0 - 20.0 * 1.0308) / 100.0).abs() < 0.01, "{t}");
+    assert!(n.y > 0.95 && n.x < -0.2, "{n}");
+}
+
+#[test]
+fn a_ship_in_the_solid_is_shown_one_way_out_past_every_volume() {
+    let rows = wedge_rows();
+    // Deep at the wedge's thick end, 10 m from its end face, but the block stands behind that: out is up through the slope.
+    let p = Vector3::new(590.0, 260.0, 0.0);
+    let mut seen = Vec::new();
+    near_volumes(&rows, 0, p, 400.0, |at, d| seen.push((at, d)));
+    let (at, d) = seen[0];
+    let out = (p - at).normalized();
+    assert_eq!(d, 0.0);
+    assert!(out.y > 0.9, "{out}");
+    assert!(seen[1..].iter().all(|(at, _)| (p - *at).dot(out) >= 0.0), "nothing pushes it back in: {seen:?}");
+    // It is out at the end of that way, and a ship outside is shown none.
+    let gone = p + out * 60.0;
+    assert!(nearest_of_row(&rows, 0, gone).unwrap().1 > 0.0);
+    near_volumes(&rows, 0, gone, 400.0, |_, d| assert!(d > 0.0));
+}

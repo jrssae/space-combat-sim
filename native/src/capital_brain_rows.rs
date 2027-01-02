@@ -11,8 +11,9 @@ use crate::capital_brain::bystanders::line::{Line, holds_bow};
 use crate::capital_brain::fields::Field;
 use crate::capital_brain::{
     Answer, BrainMount, BrainPoint, CapitalJob, CapitalSpec, Doctrine, EVENT_ORDER, EVENT_THREAT, EVENT_WITHDRAW, EXIT_AHEAD, EXIT_FOUND, EXIT_NONE,
-    EXIT_UNKNOWN, Entry, MODE_AUTO, MODE_HELD, Memory, RunTuning, STATE_NAMES, Status, Tuning,
+    EXIT_UNKNOWN, Entry, MODE_AUTO, MODE_HELD, Memory, STATE_NAMES, Status, Tuning,
 };
+use crate::capital_brain::runs::RunTuning;
 use crate::capital_helm::post::Post;
 use crate::capital_helm::{self as ch, Helm, HelmSpec};
 use crate::frame_rows::to_game;
@@ -33,7 +34,7 @@ const RETROS_FULL: f64 = 1.0;
 const RETROS_WEAK: f64 = 2.0;
 /// `capital_set_tuning`'s numbers, in `Tuning`'s field order, the fighters' runs (`RunTuning`) and the raiders' numbers (`prey::Tuning`, the way
 /// astern in degrees) last.
-pub const TUNING_LEN: usize = 29;
+pub const TUNING_LEN: usize = 34;
 /// Numbers per field in `set_rock_fields`: its middle off its rock (3), its x, y and z axes (9), half sizes (3), the space between rocks and
 /// their size (m).
 pub const FIELD_LEN: usize = 17;
@@ -266,18 +267,23 @@ impl ScsSimCore {
             runs: RunTuning {
                 fire_from_m: n[17],
                 fire_to_m: n[18],
-                open_m: n[19],
-                replan_s: n[20],
-                regroup_m: n[21],
-            },
-            raiders: crate::prey::Tuning {
-                fire_from_m: n[22],
-                hold_m: n[23],
+                circle_to_m: n[19],
+                dart_s: n[20],
+                burst_s: n[21],
+                station_dart_s: n[22],
+                hauler_dart_s: n[23],
                 open_m: n[24],
                 replan_s: n[25],
-                shot_at_s: n[26],
-                astern_cos: libm::cos(n[27].to_radians()),
-                part_m: n[28],
+                regroup_m: n[26],
+            },
+            raiders: crate::prey::Tuning {
+                fire_from_m: n[27],
+                hold_m: n[28],
+                open_m: n[29],
+                replan_s: n[30],
+                shot_at_s: n[31],
+                astern_cos: libm::cos(n[32].to_radians()),
+                part_m: n[33],
             },
         };
         true

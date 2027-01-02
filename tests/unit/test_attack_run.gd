@@ -1,6 +1,6 @@
 extends AiPilotCase
 ## The attack's gun run (architecture §15.8) in the native brain, on hand-built perceptions with the default
-## `RaiderTactics`: approach, break and extend, the fire gate, the lead from the muzzles and the speed caps. The attacker sits
+## `RaiderTactics`: approach and circle, the fire gate, the lead from the muzzles and the speed caps. The attacker sits
 ## at the origin with its nose on -Z and can do nothing but attack; no ship, no physics.
 
 const TARGET_ID: int = 5
@@ -41,13 +41,6 @@ func _closing() -> Vector3:
 
 func _state() -> String:
 	return pilot.describe()["state"]
-
-
-## Flies `pilot` through a break into its extension.
-func _into_extension() -> void:
-	_think(pilot, _at(250.0, _closing()))
-	_tick(pilot, _at(250.0, _closing()), tactics.break_duration_s + 0.1)
-	assert_eq(_state(), "extend")
 
 
 func test_without_a_hostile_target_it_commands_nothing() -> void:
@@ -104,88 +97,69 @@ func test_the_cone_tightens_with_range() -> void:
 	assert_false(_think(_attacker(), _at(1100.0, _closing(), Vector3.ZERO, inside)).combat.fire, "the same angle misses at 1 100 m")
 
 
-func test_it_breaks_off_inside_the_break_range() -> void:
-	_think(pilot, _at(tactics.break_range_m + 10.0, _closing()))
+func test_it_circles_from_the_circle_s_far_edge_in_and_closes_again_when_it_loses_the_range() -> void:
+	_think(pilot, _at(tactics.circle_far_m + 10.0, _closing()))
 	assert_eq(_state(), "approach")
-	_think(pilot, _at(tactics.break_range_m - 10.0, _closing()))
-	assert_eq(_state(), "break")
+	_think(pilot, _at(tactics.circle_far_m - 10.0, _closing()))
+	assert_eq(_state(), "circle")
+	_think(pilot, _at(tactics.fire_range_m - 10.0))
+	assert_eq(_state(), "circle", "still in gun range")
+	_think(pilot, _at(tactics.fire_range_m + 10.0))
+	assert_eq(_state(), "approach", "out of it: it comes back at once")
 
 
-func test_it_breaks_off_after_eight_seconds_on_target() -> void:
-	var p := _at(1100.0, _closing())
-	_tick(pilot, p, tactics.max_time_on_target_s - 0.5)
-	assert_eq(_state(), "approach")
-	_tick(pilot, p, 1.0)
-	assert_eq(_state(), "break")
+func test_a_circling_pilot_goes_sideways_with_its_nose_on_the_target_and_fires() -> void:
+	var seen: float = 0.0
+	for i: int in roundi(12.0 / DT):
+		var cmd: PilotCommand = _think(pilot, _at(600.0))
+		assert_true(cmd.combat.fire, "firing all the while")
+		assert_almost_eq(cmd.flight.rot, Vector3.ZERO, Vector3.ONE * 1e-3, "the nose stays on it")
+		seen = maxf(seen, Vector2(pilot.desired_velocity.x, pilot.desired_velocity.y).length())
+	assert_gt(seen, 50.0, "moving across the line of sight")
+	assert_lte(seen, tactics.circle_mps + 1e-3)
 
 
-func test_time_on_target_only_counts_inside_the_fire_range() -> void:
-	_tick(pilot, _at(tactics.fire_range_m + 100.0, _closing()), 20.0)
-	assert_eq(_state(), "approach")
+func test_a_circling_pilot_too_near_backs_off_and_one_too_far_out_comes_in() -> void:
+	_think(pilot, _at(tactics.circle_near_m * 0.3))
+	assert_gt(pilot.desired_velocity.z, 0.0, "away from it")
+	_think(pilot, _at(tactics.fire_range_m - 10.0))
+	assert_lt(pilot.desired_velocity.z, 0.0, "toward it")
 
 
-func test_the_break_flies_across_the_line_of_sight_and_does_not_fire() -> void:
-	_think(pilot, _at(250.0, _closing()))
-	var cmd: PilotCommand = _think(pilot, _at(250.0, _closing()))
-	assert_eq(_state(), "break")
-	assert_almost_eq(absf(pilot.desired_velocity.x), tactics.break_speed_mps, 1e-3, "across it")
-	assert_almost_eq(pilot.desired_velocity.z, 0.0, 1e-3)
-	assert_ne(cmd.flight.rot.y, 0.0, "turning away")
-	assert_false(cmd.combat.fire)
-
-
-func test_the_break_ends_after_its_duration_and_the_extension_after_range_and_time() -> void:
-	_into_extension()
-	_tick(pilot, _at(500.0), tactics.extend_min_s + 1.0)
-	assert_eq(_state(), "extend", "long enough but still too close")
-	_think(pilot, _at(tactics.extend_range_m + 100.0))
-	assert_eq(_state(), "approach", "far enough and long enough: back to the attack")
-	pilot = _attacker()
-	_into_extension()
-	_tick(pilot, _at(tactics.extend_range_m + 100.0), tactics.extend_min_s - 0.5)
-	assert_eq(_state(), "extend", "far enough but not long enough")
-	_tick(pilot, _at(tactics.extend_range_m + 100.0), 1.0)
-	assert_eq(_state(), "approach")
-	_tick(pilot, _at(1100.0, _closing()), tactics.max_time_on_target_s - 0.5)
-	assert_eq(_state(), "approach", "the new approach starts its clock afresh")
-
-
-func test_the_extension_flies_away_from_the_target_and_holds_its_fire() -> void:
-	_into_extension()
-	var cmd: PilotCommand = _think(pilot, _at(500.0, Vector3(0.0, 0.0, -50.0)))
-	assert_almost_eq(pilot.desired_velocity, Vector3(0.0, 0.0, tactics.closing_far_mps), Vector3.ONE * 1e-3)
-	assert_gt(cmd.flight.retro_left, 0.0, "moving toward it: reverse first")
-	assert_false(cmd.combat.fire)
+func test_it_changes_its_course_around_the_target() -> void:
+	var courses: Array[Vector2] = []
+	for i: int in roundi(20.0 / DT):
+		_think(pilot, _at(600.0))
+		var way := Vector2(pilot.desired_velocity.x, pilot.desired_velocity.y).normalized()
+		if courses.is_empty() or courses[-1].distance_to(way) > 1e-3:
+			courses.append(way)
+	assert_between(courses.size(), 3, 7, "a new course every few seconds")
 
 
 func test_it_never_brakes() -> void:
-	var seen: Dictionary[String, bool] = {}
 	for range_m: float in [3000.0, 1000.0, 500.0, 250.0, 100.0, 500.0, 3000.0]:
 		for i: int in roundi(1.5 / DT):
 			assert_false(_think(pilot, _at(range_m, Vector3(0.0, 0.0, -80.0))).flight.brake)
-			seen[_state()] = true
-	for state: String in ["approach", "break", "extend"]:
-		assert_true(seen.has(state), "flown through: " + state)
 
 
-func test_the_same_seed_breaks_to_the_same_side_and_another_may_not() -> void:
-	var sides: Array[float] = []
+func test_the_same_seed_circles_on_the_same_side_and_others_on_their_own() -> void:
+	var sides: Array[Vector3] = []
 	for seed_value: int in [1, 2, 3, 4, 5, 6, 7, 8]:
-		sides.append(_break_side(seed_value))
-	assert_true(sides.has(1.0) and sides.has(-1.0), "both sides occur across seeds")
-	assert_eq(_break_side(4), sides[3])
+		sides.append(_side(seed_value))
+	assert_true(sides.any(func(v: Vector3) -> bool: return v.x > 20.0) and sides.any(func(v: Vector3) -> bool: return v.x < -20.0),
+			"both sides occur across seeds")
+	assert_eq(_side(4), sides[3])
 
 
-func _break_side(seed_value: int) -> float:
-	var breaking := _attacker(seed_value)
-	_think(breaking, _at(250.0, _closing()))
-	_think(breaking, _at(250.0, _closing()))
-	return signf(breaking.desired_velocity.x)
+func _side(seed_value: int) -> Vector3:
+	var circling := _attacker(seed_value)
+	_think(circling, _at(600.0))
+	return circling.desired_velocity
 
 
 func test_reset_returns_to_the_approach() -> void:
-	_think(pilot, _at(100.0))
-	assert_eq(_state(), "break")
+	_think(pilot, _at(500.0))
+	assert_eq(_state(), "circle")
 	pilot.reset()
 	_think(pilot, _at(1000.0, _closing()))
 	assert_eq(_state(), "approach")
@@ -216,13 +190,8 @@ func test_the_approach_always_outruns_a_fleeing_target_however_fast() -> void:
 	assert_gt(pilot.desired_velocity.length(), tactics.max_speed_mps + tactics.closing_far_mps)
 
 
-func test_against_a_slow_target_the_approach_is_capped_and_an_extension_too() -> void:
+func test_against_a_slow_target_the_approach_is_capped() -> void:
 	_think(pilot, _at(3000.0, Vector3.ZERO, Vector3(400.0, 0.0, 0.0)))
 	assert_lte(pilot.desired_velocity.length(), 400.0 + tactics.closing_far_mps + 1e-3, "a target drifting sideways")
 	_think(pilot, _at(3000.0, Vector3.ZERO, Vector3(0.0, 0.0, 100.0)))
 	assert_lte(pilot.desired_velocity.length(), tactics.max_speed_mps + tactics.closing_far_mps + 1e-3, "one coming at us")
-	pilot = _attacker()
-	_into_extension()
-	_think(pilot, _at(800.0, Vector3.ZERO, Vector3(0.0, 0.0, 300.0)))
-	assert_eq(_state(), "extend")
-	assert_almost_eq(pilot.desired_velocity.length(), tactics.max_speed_mps, 1e-2, "an extension never runs past the cap")

@@ -75,8 +75,8 @@ static func doctrine(faction: StringName) -> Dictionary:
 
 
 ## The fighters' runs' keys (`fighter_runs`), in the order `capital_set_tuning` takes them after `TUNING_KEYS`.
-const RUN_KEYS: Array[String] = ["fire_from_m", "fire_to_m", "open_m", "replan_s", "regroup_m"]
-const RUN_DEFAULTS: Array[float] = [1500.0, 400.0, 3000.0, 2.0, 5000.0]
+const RUN_KEYS: Array[String] = ["fire_from_m", "fire_to_m", "circle_to_m", "dart_s", "burst_s", "station_dart_s", "hauler_dart_s", "open_m", "replan_s", "regroup_m"]
+const RUN_DEFAULTS: Array[float] = [1500.0, 350.0, 700.0, 3.6, 0.8, 11.0, 0.4, 3000.0, 2.0, 5000.0]
 
 
 ## The raiders' runs' keys (`raiders`), after the fighters': how they stop a civilian ship (`native/src/prey.rs`).
