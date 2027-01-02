@@ -121,6 +121,10 @@ Read [`ea_mining_transport` (M10-T56)](assets-capital/ships/ea_mining_transport.
 
 Read [`ea_asteroid_base` and `ea_asteroid_colony` (M10-T292)](assets-capital/ships/ea_asteroid_base.md).
 
+### `ea_earthforce_one` (M10-T294)
+
+Read [`ea_earthforce_one` (M10-T294)](assets-capital/ships/ea_earthforce_one.md).
+
 ### `centauri_vorchan` and `centauri_vorchan_ii` (M10-T26)
 
 Read [`centauri_vorchan` and `centauri_vorchan_ii` (M10-T26)](assets-capital/ships/centauri_vorchan.md).
@@ -212,6 +216,18 @@ Read [`vorlon_destroyer`, the Vorlon transport (M10-T36)](assets-capital/ships/v
 ### `vorlon_heavy_cruiser` (M10-T60)
 
 Read [`vorlon_heavy_cruiser` (M10-T60)](assets-capital/ships/vorlon_heavy_cruiser.md).
+
+### `centauri_blockade_platform`
+
+Read [`centauri_blockade_platform`](assets-capital/ships/centauri_blockade_platform.md).
+
+### `ea_aegis`
+
+Read [`ea_aegis`](assets-capital/ships/ea_aegis.md).
+
+### `narn_defense_platform`
+
+Read [`narn_defense_platform`](assets-capital/ships/narn_defense_platform.md).
 
 ### M10 lengths (T01)
 

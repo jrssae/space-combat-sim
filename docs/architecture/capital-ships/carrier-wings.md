@@ -154,7 +154,7 @@ brain's.
 - **Who goes first.** The ship. It is taken down the funnel in 6 s (`VortexTransit.MAX_TRANSIT_S`), and the fighters, trailing
   it in a cluster as narrow as its mouth (`let_near` lets them near the open point), turn in up to 4 s before it crosses and fly
   so that none is in the mouth before it is out: the death of the ship would close the point on them. Its own point takes them
-  in for the rest of its 20 s or 8 s after the ship, whichever is longer (§19.16); a gate for `GateJump.FOLLOW_WINDOW_S` (20 s)
+  in for as long as its drive holds it (20 to 30 s by hull, `jump_hold_s`) or 8 s after the ship, whichever is longer (§19.16); a gate for `GateJump.FOLLOW_WINDOW_S` (20 s)
   past its crossing, and a friend's point the same. A friend's point must be wide enough for the ship's half diagonal, and open
   long enough: one whose opener is leaving through it is taken only when the ship is through before it closes. Each has
   a lane of its own across the mouth; they pass beside a friendly opener's hull, fire at nobody, and one being chased jinks

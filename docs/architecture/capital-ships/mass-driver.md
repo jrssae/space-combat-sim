@@ -2,7 +2,7 @@
 
 Part of [Factions and capital ships](../capital-ships.md).
 
-### 22.36 A Primus throws rocks at planets
+### 22.37 A Primus throws rocks at planets
 
 `centauri_primus_driver` carries a mass driver under its bow: two drums of eight lamps, a cradle with a rock, and rails. It fires at planets
 and moons only. Numbers: `mass_driver` in `data/capitals/capitals.json`. In sim time throughout, so a pause holds it.

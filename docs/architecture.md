@@ -868,6 +868,10 @@ Read [22.35 A station on the capital framework](architecture/capital-ships/moore
 
 Read [22.36 A platform on the capital framework](architecture/capital-ships/platforms.md) — section 22.36.
 
+### 22.37 A Primus throws rocks at planets
+
+Read [22.37 A Primus throws rocks at planets](architecture/capital-ships/mass-driver.md) — section 22.37.
+
 ### 23. Platforms: Windows and other Linux distributions (M9)
 
 Read [23. Platforms: Windows and other Linux distributions (M9)](architecture/platforms.md) — section 23.

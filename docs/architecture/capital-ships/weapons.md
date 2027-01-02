@@ -19,11 +19,11 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
 
 - **Kinds** (T03, Q53; `docs/assets-capital.md`, "Kinds and base numbers"). A **pulsed** beam lands `damage` once on the first hull
   on its line (a twin array's barrels as one pulse); a **sustained** beam stays on for `beam_on_s` and lands `beam_dps x delta` each
-  tick on the first hull under its line. Each emitter charges (`beam_charge_s`: 0.5 s pulsed, 1 s sustained), fires,
-  and is ready again `shot_interval_s` (the cycle) after a pulse, or that less its time on after a sustained beam ends; a lower
-  rate of fire (`CapitalDamage.fire_rate()`, half with the bridge lost) stretches it. Held beams: [§22.18](flown-capital.md). The `WeaponSpec` has
+  tick on the first hull under its line. Each emitter charges (`beam_charge_s`: mostly 0.5 s pulsed, 1 s sustained), fires,
+  and is ready again `shot_interval_s` (the cycle) after a pulse, or that less its time on after a sustained beam ends; with no
+  power (`CapitalDamage.fire_rate()` 0) it is silent. Held beams: [§22.18](flown-capital.md). The `WeaponSpec` has
   `weapon_id`, `role`, `weapon_trait` and `beam_kind`, `beam_dps`, `beam_on_s`, `beam_charge_s`, `beam_range_m`,
-  `beam_width_m`; turn `turret_traverse_deg_s` (deg/s: 4 pulsed, 3 sustained, 45 gathered), color `bolt_color`.
+  `beam_width_m`; turn `turret_traverse_deg_s` (deg/s: mostly 4 pulsed, 3 sustained, 45 gathered), color `bolt_color`.
 - **Small beams** (`role` af, `Beam::small_craft`) part among the ships in reach first.
 - [Beams in turn, on turrets, and the big gun](big-gun-and-folding-turrets.md): §22.33.
 - **Mounts.** `BeamMounts` reads the hull's `hardpoints.json` `weapons[]` of kind `beam`: the place and `forward` in the body frame
@@ -32,7 +32,7 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   fore, locked ahead in its bow pods ("Locked ahead" in §22.7), and four aft hemispheres.
 - **Aim and pick.** An emitter's aim is a unit vector in its ship's frame, turned toward its target at its turn rate (resting forward
   with none; a sustained beam that loses its target holds its line for the rest of its time on), so a beam sweeps after a crossing
-  target. It fires once its aim is within half a degree of its order's point, else the target's centre (or half its
+  target. It fires once its aim is within half a degree of its order's point, else the target's center (or half its
   size's angle). It holds its order (`CapitalBeams.set_order`, the `capital` brain's target from T16) when that bears, else picks the nearest
   hostile capital, else the nearest hostile ship, in range and inside the mount's arc, every 15 ticks while it has none (staggered by
   emitter). Hostility is by what its ship perceives (`rows::seen_ix`, so a disguised renegade is left alone until it is revealed),
@@ -91,7 +91,7 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   until its beam gives it away; the console); `test_beam_threads`; `test_sim_core`'s guard holds the kernel to the kernels' rules.
 - **Known gaps.** The `capital` brain (T16) names a ship's target and the point to sweep (`set_order_at`), and when it bears the
   beams take it; else they pick their own; a renegade capital is not disguised
-  at spawn (T02 disguises fighters; T14 does capitals); mounts on a rotating piece would aim from the piece at rest; charging draws nothing and a hit draws no impact flash;
+  at spawn (T02 disguises fighters; T14 does capitals); mounts on a rotating piece would aim from the piece at rest; few flash at the mouth (`beam_flash_m`) or the hit (`beam_strike_m`);
   interceptors never stop beams (D12.9).
 
 ### §22.7 Capital guns and missiles (D12.9; T14)
@@ -138,8 +138,8 @@ native/src/relations.rs             Relations: how factions regard each other (S
   extra hulk rules come through it too), so only mounts with nothing live in reach fire at it (the beams rank it last
   too); destroyed, it still blasts (Q57). Picks reuse scratch buffers (`Scratch`). Hostility is what its ship perceives
   (`rows::seen_ix`), so a renegade broadcasting Earth Alliance is passed by, launchers included (Q55). A gun's own hull (hull
-  and rotors) must not hide the target: it aims at the centre when that shows, else at the first of a big hull's six surface
-  volume centres lying highest over its base that does (`aim_local`, in the target's frame), and looks again on each beat while it
+  and rotors) must not hide the target: it aims at the center when that shows, else at the first of a big hull's six surface
+  volume centers lying highest over its base that does (`aim_local`, in the target's frame), and looks again on each beat while it
   holds that target, as both ships turn (`aim_again.rs`); a mount whose every candidate is hidden waits 60 ticks. A fixed gun with no gimbal whose own barrel line is free takes a target hidden from it all the same: the
   helm brings that line onto it (the Vorchan's keel gun looks out through a slot under the beak's tip). A launcher is never hidden.
 - **Picks a loadout asks for (Q192).** A hull's `spread_targets` lists weapons whose mounts on it spread their fire: each takes
@@ -181,7 +181,7 @@ native/src/relations.rs             Relations: how factions regard each other (S
 - **Console.** `gun [info|fire [player|selection|<capital name>]|clear|hold|free]` on the `capital` command's focus; provider
   `capital_guns` (`info.md`).
 - **Tests.** Rust `capital_gun_kernels::tests` (launcher reach, a round that speeds up, lead and cycle, friends and range, arcs, roles,
-  orders, lost mounts and half rate, the disguise, its own hull, a hidden centre aimed past, spreading picks and capitals only, fixed guns on their line, across a big hull, on its rotating section
+  orders, lost mounts and half rate, the disguise, its own hull, a hidden center aimed past, spreading picks and capitals only, fixed guns on their line, across a big hull, on its rotating section
   and past their own pods, bursts, barrels,
   salvos, torpedoes, guidance, determinism); GUT `test_capital_gun_mounts` (every gun and launcher spec against the loadouts, no
   `push`, the Brakiri's pulse lasers, the Omega's, Nova's and Hyperion's mounts), `test_launch_tubes`, `test_capital_guns` (the main scene: Omegas
@@ -189,7 +189,7 @@ native/src/relations.rs             Relations: how factions regard each other (S
   guns; `test_capital_crossing`: the lines that cross, at each range and on each hull; the Nova's hinged hangar pairs abeam; two renegades, only the one that fires revealed and engaged; a disabled capital
   engaged only with nothing live in reach; a ship's own bolt through its drum; the console), `test_capital_gun_threads`.
 - **Known gaps.** The `capital` brain (T16, §22.10) orders the anti-capital and dual mounts onto its target (the heavy ones at a
-  subsystem when it names one, `set_order_at`) and turns the hull to bring its mounts to bear; mounts on a rotating piece would aim from the piece at rest; no muzzle flash per shot; a capital that is a tier row
+  subsystem when it names one, `set_order_at`) and turns the hull to bring its mounts to bear; rotating mounts: as §22.6; no muzzle flash per shot; a capital that is a tier row
   (beyond `tier_radius_m`) fires its guns and launchers as seeded rolls from these mounts (T85, §22.14); renegade capitals show the red X marks
   and red engine bells (`BellPaint`), disguised or not.
 
@@ -205,7 +205,7 @@ native/src/rows.rs                  + Bolts.hits_left (pulses a shot still takes
 src/capital/capital_gun_mounts.gd   + interceptors_of: a hull's interceptor mounts; the packed spec carries the toughness
 src/capital/capital_guns.gd         + the batteries' flashes, sparks, sound (pulse_fired, pulse_met), counts, hold_interceptors
 src/capital/intercept_console.gd    the `intercept` command and the `interceptors` provider
-assets/weapons/*_interceptor*.tres  ea_interceptor (4 barrels, 0.25 s), ea_interceptor_pod (2, 0.5 s), drazi_ (2, 0.5 s), brakiri_, isa_
+assets/weapons/*_interceptor*.tres  ea_interceptor (4 barrels, 0.25 s), ea_interceptor_pod (2, 0.5 s), drazi_ (2, 0.5 s), brakiri_ (0.25 s), isa_ (2, 0.375 s)
 ```
 
 - **One kernel.** The grid's battery logic (§20.3) moved into `intercept_kernels` unchanged: `gather` (the shots in reach
@@ -216,7 +216,7 @@ assets/weapons/*_interceptor*.tres  ea_interceptor (4 barrels, 0.25 s), ea_inter
   wrappers with the grid's true-faction relations and its "every big hull" guarded set, so its tests and recordings stand.
 - **Toughness (Q81).** `Bolts.hits_left` per row, 1 by default (a node's row is read again each tick), set at fire time from the
   weapon's `toughness` for a capital gun's shot (`GunSpec.toughness`, packed spec index 18): pulse and medium bolts and missiles
-  1, heavy, fixed and kinetic bolts 2, torpedoes 3, the exile ship's plasma 12. A pulse that meets a shot takes one off; the shot is spent at 0. Cover lets
+  1, heavy, fixed and kinetic bolts 2, torpedoes 3, the ion cannon 10, the exile's plasma 12. A pulse that meets a shot takes one off; the shot is spent at 0. Cover lets
   as many pulses fly at a shot as it has hits left (`PulseCover` keeps the earliest meetings, at most `MAX_TOUGHNESS`, 16); a battery takes a shot again
   in the same tick only while it needs more. The grid takes toughness too (its meetings report `downed`; `TurretRows` spends
   only a downed shot).
@@ -242,7 +242,7 @@ assets/weapons/*_interceptor*.tres  ea_interceptor (4 barrels, 0.25 s), ea_inter
   shots its batteries saw headed for its own hull, and those shot down); in the guns' digest. Console `intercept
   [info|hold|free]`, provider `interceptors` (`info.md`).
 - **Looks and sound.** The grid battery's: a blue-white muzzle flash at the pulse's start, a small flash and the `intercept`
-  sparks in the shot's colour where they meet, the turret shot pitched 1.6 (`AudioDirector.watch_capital_guns`).
+  sparks in the shot's color where they meet, the turret shot pitched 1.6 (`AudioDirector.watch_capital_guns`).
 - **Known gaps.** Far capitals intercept only the far rolls' shots (§22.14); the grid's and a capital's pulses do not share cover; a
   capital's battery model has no muzzles of its own (barrels side by side); no retune (Q78, Q81): B1 and B10 report only.
 
@@ -325,10 +325,10 @@ for it (T16). Its guns and launchers fire there as seeded rolls, its beams by th
   hull hiding the target). A fixed gun fires only with the target in its own cone (the helm's job). The shots are those its own
   cycle gives since the last roll (`turret_kernels::next_ready`: bursts, spacing, its ship's rate of fire), none owed from before: near step and rolls share the
   mounts' timers. Each bolt's line is thrown off its aim by a uniform cone (the weapon's spread), a Gaussian of half the gate's
-  allowance (at a fighter: a turret's a quarter, a fixed gun's anywhere in it) and the target's unforeseen manoeuvres over the flight (`FIGHTER_DODGE_MPS2`, `CAPITAL_DODGE_MPS2`), then met on the
+  allowance (at a fighter: a turret's a quarter, a fixed gun's anywhere in it) and the target's unforeseen maneuvers over the flight (`FIGHTER_DODGE_MPS2`, `CAPITAL_DODGE_MPS2`), then met on the
   target's surface (§22.6's volumes; the point names its section), or a rotating piece's (an Omega's drum) when the line reaches that first, or on half a fighter's bounding radius. The aim is the brain's
-  subsystem, else where the line to the centre meets the hull or such a piece, else its largest volume. Raiders note misses (`note_far_shots`).
-  A launcher's salvo is rounds that arrive after their flight (`Round`), with the warhead's blast at its centre added to the hit
+  subsystem, else where the line to the center meets the hull or such a piece, else its largest volume. Raiders note misses (`note_far_shots`).
+  A launcher's salvo is rounds that arrive after their flight (`Round`), with the warhead's blast at its center added to the hit
   (`set_warheads`, from `BlastTable`): out there no blast row goes off. The target's working batteries take shots at its hull along the
   part of their last way each can turn to and see past its own hull (`Guard.watch`). Friendly fire and a disguised shooter's shots are not taken (Q81).
 - **Rounds and bolts share the batteries' pulses** (`native/src/capital_far_pulses.rs`, engine-free, under the guard). Each battery keeps a book of its spent

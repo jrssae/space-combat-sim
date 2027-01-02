@@ -42,22 +42,22 @@ A jump point kills whatever is in it (§19.10), and stands straight ahead of its
 
   | Hull | Limit, s | Mouth from its middle, m | Push, m/s2 | Through, from rest, s | Top speed, m/s |
   |---|---|---|---|---|---|
-  | Omega | 30 | 2 286 | 13.2 | 23.1 | 256 |
-  | Sharlin | 30 | 2 293 | 13.3 | 23.1 | 260 |
-  | Primus | 28 | 2 340 | 16.9 | 21.1 | 297 |
-  | Avioki | 26 | 1 641 | 14.1 | 19.7 | 211 |
-  | Hyperion | 25 | 1 652 | 17.9 | 18.3 | 253 |
+  | Omega | 30 | 2 281 | 13.2 | 23.1 | 256 |
+  | Sharlin | 30 | 2 292 | 13.3 | 23.1 | 260 |
+  | Primus | 28 | 2 340 | 17.0 | 21.1 | 297 |
+  | Avioki (by the formula) | 26 | 1 641 | 15.4 | 19.2 | 237 |
+  | Hyperion | 25 | 1 657 | 17.9 | 18.3 | 253 |
   | Vorchan II | 22 | 1 089 | 19.4 | 15.5 | 219 |
-  | White Star (by the formula) | 22 | 768 | 13.7 | 15.5 | 155 |
+  | White Star (by the formula) | 22 | 769 | 13.7 | 15.5 | 155 |
   | Raiders' strike carrier | 20 | 795 | 21.5 | 13.1 | 201 |
 
 - **Far from the player.** A capital in the low-attention tier that wants out is a real body again from then until it is gone or stays
-  (`CapitalBrains._bring_into_play`), whatever way out it takes. Parked, its body stands where it was parked while its row flies on: its point would open
+  (`CapitalInPlay.keep`, called by `CapitalBrains.withdraw`), whatever way out it takes. Parked, its body stands where it was parked while its row flies on: its point would open
   there, nothing would push the ship, and nothing would cross the mouth. Where the checks above ask about other ships, they ask where a parked one's row is.
 - **Coming back** (§22.26). Whole again, turning back, or back in play, its breaking off and its run are forgotten (`CapitalBrains.stay`): it runs again only
   when it is losing anew. It is not fit while anything that could make it break off is at 35 % or below: its hull may be sound and its bridge nearly gone.
-- **A friend's point** is still a way out, for a ship that can be through before the friend's drive gives out: at its approach speed
-  (`approach_mps`) about 25 s from the mouth, 1 km at 40 m/s, and in line with it. From farther off it takes a gate, or fights on.
+- **A friend's point** is still a way out, for a ship that can be through before the friend's drive gives out: at the speed it leaves at
+  (`leave_mps`) about 25 s from the mouth, 1 km at 40 m/s, and in line with it. From farther off it takes a gate, or fights on.
 - **A fleet sent away** (`CapitalBrains.leave_together`, `JumpParty`) is shared out before anybody opens. The longest hull that can opens the first point; as many more
   are opened, the next longest first, as it takes for everybody to be across the mouth 6 s before that opener's drive gives out. Each other ship, and each loose fighter or
   freighter, goes with the nearest point that has room and time for it.

@@ -32,7 +32,7 @@ tools/procgen/parts/thunderbolt_missile.py   the round's model
   after a respawn. The console's `missiles refill` does the same. A capital ship's own tubes never fill again (Q486, [§22.7](weapons.md)).
 - **A brain's ship** weighs a launch every 2 s at its brain's target: 700 to 3 500 m off, within 25 deg of the bow, locked, no friend in the way,
   none of its own still flying. A seeded draw then takes 10 to 35 % of those chances, each ship its own share. The same with any number of threads.
-- **Known gaps.** A ship in the low-attention tier launches none and keeps them. No sound at a launch: no missile in the game has one yet.
+- **Known gaps.** A ship in the low-attention tier launches none and keeps them.
 - **Tests.** Rust `racked.rs`; GUT `test_missile_racks` (all six, empty, the switch, the dock, the HUD, interceptors),
   `test_missile_shape` (every guided weapon has a plume and is drawn until its end), `test_missile_plume_gpu` (seen from behind, the side and ahead out to its
   range; needs a window), `test_missile_docking` (Babylon 5, a berth, a pad, a recall), `test_missile_rack_threads`.
