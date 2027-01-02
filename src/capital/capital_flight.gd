@@ -10,7 +10,7 @@ extends Node
 ## type is registered once with its flight spec (`CapitalPropulsion.flight_spec`); a ship whose spec changes joins again.
 ##
 ## The capital the player flies (`CapitalShip.pilot`) takes its row's command, assist and speed reference from the pilot's seat,
-## but in shock (`CapitalRecovery`), when it drifts as any other does.
+## but in shock (`CapitalRecovery`), when it drifts as any other does, and while an autopilot flies it by its helm (`helm_flies`).
 ##
 ## Disabled hulks (M10-T10, D12.7, Q19): each tick a disabled ship's wind-down moves on before its command, and its assist goes
 ## with its control. The hulks are listed oldest first (`hulks`); there is no cap on them.
@@ -176,6 +176,10 @@ func _physics_process(delta: float) -> void:
 func _take_pilot(ship: CapitalShip, delta: float, scalars: PackedFloat64Array, vectors: PackedVector3Array,
 		flags: PackedByteArray, row: int) -> void:
 	var command: FlightCommand = ship.pilot.flight_command_now(delta)
+	if ship.pilot.helm_flies:  # the row as the core's helm made it
+		ship.cruise_velocity = ship.linear_velocity
+		_step.clear_rest(ship.flight_slot)
+		return
 	var frame: Array = ship.pilot.flight_frame()
 	FlightBatch.pack_command(command, Vector3.ZERO, bool(frame[0]), FlightModel.Drive.FULL, scalars, vectors, flags, row)
 	ship.cruise_velocity = ship.linear_velocity

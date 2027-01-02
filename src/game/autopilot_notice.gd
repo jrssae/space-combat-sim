@@ -107,7 +107,8 @@ func flies() -> bool:
 			or (services.ship_docks != null and services.ship_docks.flies_player()) \
 			or (services.cargo_bay != null and services.cargo_bay.flies_player()) \
 			or (services.own_ship != null and services.own_ship.jump.locks_controls()) \
-			or (services.welder != null and services.welder.grapple.state == TenderGrapple.State.APPROACH)
+			or (services.welder != null and services.welder.grapple.state == TenderGrapple.State.APPROACH) \
+			or (services.repairs != null and services.repairs.autopilot.flies())
 
 
 ## Seconds until the autopilot flying the ship gives the controls back, by its own plan; INF when that is not known, as on every way

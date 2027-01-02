@@ -17,7 +17,7 @@ func test_a_badly_damaged_warlock_leaves_whole_and_full() -> void:
 	_lose_fighters(7)
 	assert_eq(main.station_commands.current_page()[-1]["label"], "REPAIRS")
 	assert_eq(repairs.ask(), &"repairs_come")
-	assert_string_contains(main._build_hud_input().status_line, "STOP THERE")
+	assert_string_contains(main._build_hud_input().status_line, "AUTOPILOT FROM 2 KM")
 	await _put_alongside()
 	await _fly(3.0, _working)
 	assert_true(_working())

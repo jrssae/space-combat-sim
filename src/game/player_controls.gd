@@ -88,7 +88,7 @@ func step(delta: float) -> void:
 	var abortable: StringName = services.autopilot_abort.offered()
 	adapter.interaction_offered = opening or abortable != &"" or services.interactions.offer() != null
 	adapter.hold.hold_s = AutopilotAbort.hold_s() if abortable != &"" else services.interactions.hold_s()
-	adapter.taps_blocked = services.controls_locked() or services.welder.grapple.has_ship()
+	adapter.taps_blocked = services.controls_locked() or services.welder.grapple.has_ship() or services.repairs.autopilot.flies()
 	# While an autopilot flies the ship the right stick and the mouse look around, and L3 or R3 put the view back.
 	var look_point: Variant = services.autopilot_look_point() if not tree.paused else null
 	adapter.autopilot_look = look_point != null
@@ -128,6 +128,8 @@ func step(delta: float) -> void:
 		autopilot = services.launches.step_player(delta)  # a launched fighter's engines light as it clears the arm
 	if autopilot == null and not tree.paused:
 		autopilot = services.welder.grapple.step_player(delta, pc.flight)  # or the tender to a hull, and rests on it
+	if autopilot == null and not tree.paused:
+		autopilot = services.repairs.autopilot.step_player()  # or a capital to her repair berth, and holds her there
 	if not tree.paused:
 		hold_view.step(camera_rig, services.own_ship.flown() if services.player_alive else null, pc)
 	if autopilot != null:

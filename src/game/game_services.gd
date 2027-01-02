@@ -220,6 +220,8 @@ func autopilot_look_point() -> Variant:
 		point = cargo_bay.autopilot_look_point()
 	if point == null and launches != null:
 		point = launches.autopilot_look_point()
+	if point == null and repairs != null:
+		point = repairs.autopilot.look_point()
 	return point
 
 

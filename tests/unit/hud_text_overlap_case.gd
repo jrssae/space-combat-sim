@@ -254,7 +254,7 @@ func test_an_autopilots_lines_read_above_its_abort_prompt_never_under_it() -> vo
 	# acknowledgement line (docking's word, the gate's) are drawn on the HUD, the abort prompt on its own layer over it.
 	for view: Vector2 in VIEWS:
 		var input: HudInput = _hud_input(view, false)
-		input.status_line = "CARGO BAY: CLEARED TO DOCK"
+		input.status_line = "REPAIR BERTH: 1.9 KM, AUTOPILOT FROM 2 KM"
 		input.ack_line = "BABYLON 5 DOCKING BAY: CLEARED TO DOCK"
 		var hud: HudFrame = HudLayout.compute(input)
 		var lines: Array[Dictionary] = []
@@ -262,12 +262,13 @@ func test_an_autopilots_lines_read_above_its_abort_prompt_never_under_it() -> vo
 			if box["text"] == input.status_line or box["text"] == input.ack_line:
 				lines.append(box)
 		assert_eq(lines.size(), 2, "both of the autopilot's lines drawn at %s" % view)
-		var prompt: HudFrame = HudStatusLayout.prompt_frame(view, AutopilotAbort.prompt_text("X / TAB / MOUSE 4"), 0.5, true)
+		var prompt: HudFrame = HudStatusLayout.prompt_frame(view, AutopilotAbort.prompt_text("X / TAB / MOUSE 4", AutopilotAbort.BERTH), 0.5, true)
 		var drawn: Array[Dictionary] = await _painted(prompt, prompt)
 		assert_eq(drawn.size(), 1, "the abort prompt drawn at %s" % view)
 		if lines.size() != 2 or drawn.size() != 1:
 			continue
 		var abort_rect: Rect2 = drawn[0]["rect"]
+		assert_true(Rect2(Vector2.ZERO, view).encloses(abort_rect), "on the screen at %s" % view)
 		assert_false(abort_rect.intersects(hud.interact_rect), "clear of the hold's bar at %s" % view)
 		for line: Dictionary in lines:
 			var rect: Rect2 = line["rect"]
