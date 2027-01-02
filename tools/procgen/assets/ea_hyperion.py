@@ -159,6 +159,7 @@ def _build_dome(radius: float) -> Callable[[BuildContext], AssetOutputs]:
 
 
 build_dome_small, build_dome_deck, build_dome_flank = (_build_dome(r) for r in guns.DOME_RIGS)  # what turns on a dome turret
+BUILDERS = dict(zip(guns.DOME_RIGS.values(), (build_dome_small, build_dome_deck, build_dome_flank), strict=True))
 
 
 __all__ = ["ASSET_ID", "GENERATOR_VERSION", "HULL_SLICES", "HULL_SLICE_Z", "LENGTH_M", "PIECES", "SECTIONS", "SHIP_CLASS", "build", "build_cannon", "build_dome_deck", "build_dome_flank", "build_dome_small", "modules", "spec", "weapon_modules"]

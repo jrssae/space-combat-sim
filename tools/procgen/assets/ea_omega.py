@@ -513,6 +513,7 @@ def _build_turret(hand: int) -> Callable[[BuildContext], AssetOutputs]:
 
 
 build_turret_r, build_turret_l = _build_turret(1), _build_turret(-1)  # what turns on a gun house's ring, its heavy barrel right or left
+BUILDERS = {turret.RIGS[1]: build_turret_r, turret.RIGS[-1]: build_turret_l}
 
 
 __all__ = ["ASSET_ID", "GENERATOR_VERSION", "HULL_SLICES", "HULL_SLICE_Z", "LENGTH_M", "PIECES", "REST_DRUM_DEG", "SECTIONS", "SHIP_CLASS", "build", "build_turret_l", "build_turret_r", "modules", "spec"]
