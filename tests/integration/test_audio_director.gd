@@ -164,6 +164,15 @@ func test_hits_and_explosions_are_heard_where_they_happen() -> void:
 	assert_eq(main.audio.times_played(&"explosion"), booms + 1)
 
 
+func test_a_hit_on_a_rock_is_heard_and_asks_for_no_node() -> void:
+	var rock: int = 0xFFFFF0  # as a rock's id may be: where no object has ever been
+	StaticRows.register(rock, main.ship.global_position + Vector3(0.0, 0.0, -200.0), 20.0)
+	var heard: int = main.audio.times_played(&"hit_hull")
+	(main.get_node("Combat/HitResolver") as HitResolver).hit_resolved.emit(HitInfo.new(rock, 0, Factions.NEUTRAL, 1.0, main.ship.global_position + Vector3(0.0, 0.0, -180.0), Vector3.BACK, 1.0))
+	StaticRows.unregister(rock)
+	assert_eq(main.audio.times_played(&"hit_hull"), heard + 1)
+
+
 func test_a_mine_blast_plays_its_own_sound_at_the_pitch_it_was_made() -> void:
 	var booms: int = main.audio.times_played(&"explosion")
 	var blasts: int = main.audio.times_played(&"mine_detonate")

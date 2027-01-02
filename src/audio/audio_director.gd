@@ -472,9 +472,11 @@ func _on_grid_intercept(at: Vector3, _color: Color, sound: StringName, volume_db
 	_on_grid_sound(at, sound, volume_db, pitch, owner)
 
 
-# A hit is heard where it lands; one on the player's ship is her own sound, and its shooter an attacker.
+# A hit is heard where it lands; one on the player's ship is her own sound, and its shooter an attacker. A rock or a mine is nobody: its
+# id is its row's, no node's.
 func _on_hit(info: HitInfo) -> void:
-	play(&"hit_hull", info.point, 0.0, randf_range(0.92, 1.08), 0, ranks.note_hit(info, player))
+	var body: int = ranks.note_hit(info, player)
+	play(&"hit_hull", info.point, 0.0, randf_range(0.92, 1.08), 0, 0 if StaticRows.ids.has(body) else body)
 
 
 # The ear moves once a tick and once a frame, and at once when the World was moved to a new origin under it.
