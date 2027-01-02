@@ -192,6 +192,28 @@ func test_wingmen_sent_at_a_far_and_very_big_carrier_fly_in_and_fire() -> void:
 	assert_gt(shots.min(), 20, "each of them fires: %s" % [shots])
 
 
+# Her bow sweeps the space beside her faster than a fighter flies: the wing keeps out of its way, and none of it ends up in her hull.
+func test_wingmen_around_a_very_big_carrier_that_turns_stay_out_of_her_hull() -> void:
+	var built: Array[CapitalShip] = []
+	var wingmen: Array[Combatant] = await _order_attack(_capital(&"drakh_carrier", &"drakh", built), 5500.0, 5500.0)
+	var core: Object = SimCore.for_tree(get_tree()).core
+	var shots: Array[int] = [0, 0]
+	var rams: Array[int] = [0, 0]
+	var inside: Array[int] = [0, 0]
+	for i: int in 2:
+		wingmen[i].cannon.shot_fired.connect(func(_muzzle: int, _at: Vector3) -> void: shots[i] += 1)
+		wingmen[i].damageable.hit_taken.connect(func(info: HitInfo) -> void: rams[i] += 1 if info.cause == HitInfo.CAUSE_RAM else 0)
+	_speed(SPEED_UP)
+	for tick: int in 90 * _rate_backup:
+		await get_tree().physics_frame
+		for i: int in 2:
+			inside[i] += 1 if core.surface_distance(built[0].get_instance_id(), wingmen[i].ship.global_position) <= 0.0 else 0
+	_speed(1.0)
+	assert_eq(rams, [0, 0] as Array[int], "none strikes her")
+	assert_eq(inside, [0, 0] as Array[int], "none is in her hull for a tick")
+	assert_gt(shots.min(), 20, "each of them fires: %s" % [shots])
+
+
 func test_wingmen_told_to_attack_my_target_stay_on_a_carrier() -> void:
 	var built: Array[CapitalShip] = []
 	var wingmen: Array[Combatant] = await _order_attack(_capital(&"raider_strike_carrier", Factions.RAIDERS, built), 4000.0)

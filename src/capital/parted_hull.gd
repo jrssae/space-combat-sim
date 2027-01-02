@@ -138,7 +138,7 @@ func _fit_surface() -> void:
 	surfaces.packed_hulls = Station.pack_hulls(_ship.sections.shapes_of(CapitalSections.HULL), volumes)
 	surfaces.volume_sections[CapitalSections.HULL] = _ship.sections.volume_sections(CapitalSections.HULL)
 	if surfaces.core != null and is_instance_valid(surfaces.core):
-		surfaces.register(surfaces.core, _ship.get_instance_id(), _ship.name, _ship.rotors, _ship.damageable, _ship.damage)
+		surfaces.register(surfaces.core, _ship.get_instance_id(), _ship.name, _ship.rotors, _ship.damageable, _ship.damage, _ship.center_of_mass)
 
 
 # What is not there is destroyed to the store, so nothing hits or mends it, and counts as no loss of the drive's. What flies by
@@ -200,6 +200,8 @@ func _fit_flight(gone: PackedInt32Array, lost: PackedInt32Array) -> void:
 	var shift: Vector3 = _ship.global_basis * (_ship.drive.full_layout.center_of_mass - _ship.center_of_mass)
 	_ship.center_of_mass = _ship.drive.full_layout.center_of_mass
 	_ship.linear_velocity += _ship.angular_velocity.cross(shift)
+	if _ship.surfaces.core != null and is_instance_valid(_ship.surfaces.core):
+		_ship.surfaces.core.set_surface_middle(_ship.get_instance_id(), _ship.center_of_mass)
 	_ship.damageable.hull.max_hp = spec.hull_max
 	_ship.damage.hull_max = spec.hull_max
 

@@ -29,9 +29,13 @@ const WAIT_S: f64 = 0.6;
 const BACK_S: f64 = 1.2;
 /// How often the way is looked at again, s.
 const LOOK_S: f64 = 0.15;
-/// A hull that turns slower than this stands still, rad/s, and one that turns counts when it is met this much sooner for it, s.
+/// A hull that turns slower than this stands still, rad/s, if its ends also swing slower than this, m/s, and one that turns counts when it
+/// is met this much sooner for it, s.
 const TURNING: f64 = 0.03;
+const TURNING_MPS: f64 = 20.0;
 const SOONER_S: f64 = 0.5;
+/// With no way clear a ship stays on the one it is on, unless another gives it this much longer, s: each change costs it a turn.
+const CHANGES_S: f64 = 0.5;
 /// A ship this slow against a hull that does not turn is beside it, not on its way into it, m/s.
 const MATCHED_MPS: f64 = 3.0;
 /// Another craft this near is looked at, m, this far ahead, s, and a way out passes it with this much room beside both, m.
@@ -190,7 +194,7 @@ impl WayOut {
         let far_s = ahead_s(&ship.capability);
         let near = |rows: &Rows, j: usize| {
             let closing = f64::from(length(sub(p.velocity, rows.moves_at(j))));
-            if closing < MATCHED_MPS && f64::from(length(rows.angular[j])) < TURNING {
+            if closing < MATCHED_MPS && !turns(rows.angular[j], rows.radii[j]) {
                 return false;
             }
             let push = 0.5 * ship.capability.a_main * far_s * far_s;
@@ -213,7 +217,7 @@ impl WayOut {
             // Wingmates do not look all in one tick.
             self.next_s = p.now_s + LOOK_S * (1.0 + 0.25 * (ship.tie_hash & 3) as f64);
             let near: Vec<Hull> = hulls
-                .map(|j| Hull::whole(rows, j, self.turn_of(rows.body_ids[j], rows.angular[j], p.now_s)))
+                .map(|j| Hull::whole(rows, j, self.turn_of(rows.body_ids[j], rows.angular[j], rows.radii[j], p.now_s)))
                 .chain(pieces.map(|(rows, j)| Hull::piece(rows, j)))
                 .collect();
             let craft: Vec<Craft> = craft
@@ -227,15 +231,15 @@ impl WayOut {
         self.way.map(|way| add(p.velocity, scale(direction(way), FULL_MPS)))
     }
 
-    // How the hull of body `id` turns, from its spin now and at the last look.
-    fn turn_of(&mut self, id: i64, spin: Vector3, now_s: f64) -> Turn {
-        if f64::from(length(spin)) < TURNING {
+    // How the hull of body `id`, which reaches `radius`, turns, from its spin now and at the last look.
+    fn turn_of(&mut self, id: i64, spin: Vector3, radius: f64, now_s: f64) -> Turn {
+        if !turns(spin, radius) {
             return Turn::steady(Vector3::ZERO);
         }
         let now = Seen { hull: id, spin, at_s: now_s };
         if let Some(last) = self.turns.iter_mut().find(|seen| seen.hull == id) {
             let last = std::mem::replace(last, now);
-            return Turn::seen(spin, last.spin, now_s - last.at_s);
+            return Turn::seen(spin, last.spin, now_s - last.at_s, radius);
         }
         // The one not seen for the longest makes room.
         if let Some(oldest) = self.turns.iter_mut().min_by(|a, b| a.at_s.total_cmp(&b.at_s)) {
@@ -301,9 +305,21 @@ impl WayOut {
                 break;
             }
         }
+        if most < 0.0
+            && let Some(way) = self.way
+            && least_room(hulls, p, ship.radius, &Course::of(&ways(way)), far_s, f64::NEG_INFINITY) > most - CHANGES_S
+        {
+            best = way;
+        }
         // Every way meets a hull at once: the ship touches it already, as in a launch bay, and no way is better than another.
         (most > -far_s - 1.0).then_some(best)
     }
+}
+
+// Whether a hull at `spin` that reaches `radius` turns fast enough to matter to a ship beside it.
+fn turns(spin: Vector3, radius: f64) -> bool {
+    let rate = f64::from(length(spin));
+    rate >= TURNING || rate * radius >= TURNING_MPS
 }
 
 impl Craft {

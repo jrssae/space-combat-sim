@@ -5,6 +5,7 @@ use godot::builtin::Vector3;
 
 use crate::brain_maths::{self, FlightCmd, Pcg};
 use crate::capital_brain::runs::RunTuning;
+use crate::hull_ahead::turns_about;
 use crate::surface;
 use crate::v3::{RIGHT, UP, add, clampf, cross, div_s, dot, length, maxf, minf, normalized, rad_to_deg, scale, sub};
 
@@ -20,6 +21,16 @@ const HOLD_GAIN: f64 = 0.35;
 /// between. Against a warship each course has its point near by; round a station the way to it may be long.
 const TURNS_BACK_SIN: f64 = 0.3;
 const TURNS_BACK_FAR_SIN: f64 = 0.7;
+/// A warship may begin to turn this fast any moment, rad/s. Where that, or its turn now, takes the skin by faster than this, m/s, as at
+/// the ends of a hull kilometers long, a circling pilot flies on toward the hull's middle: nobody outruns such a bow. Not when the middle
+/// lies this near (sine) to straight behind the skin.
+const MAY_TURN_RAD_S: f64 = 0.067;
+const SWINGS_MPS: f64 = 80.0;
+const SWINGS_SIN: f64 = 0.05;
+/// Where the skin beside a circling pilot swings by faster than this, m/s, and would reach it within so many seconds, the pilot turns its
+/// nose to where it must go and burns: its side thrusters alone are too weak to get clear.
+const SWUNG_AT_MPS: f64 = 40.0;
+const SWUNG_AT_S: f64 = 5.0;
 /// The bearing a new course is judged at, rad on along it.
 const COURSE_AHEAD_RAD: f64 = 0.7;
 /// The first course around a target with guns is picked from this many.
@@ -196,16 +207,23 @@ impl AttackBrainState {
         let mut cap = maxf(t.max_speed_mps, f64::from(length(target_velocity)));
         // Inside gun range the nose stays on the target and every engine steers; farther out it points where it burns.
         let in_range = gap_m < t.fire_range_m;
-        let darting = self.circles() && self.darts_now(dt);
+        let mut darting = self.circles() && self.darts_now(dt);
         if self.circles() {
-            let out = hull_gap.map_or(scale(los_dir, -1.0), |(at, d)| div_s(sub(p.position, at), maxf(d, 1e-3) as f32));
+            let out = hull_gap.filter(|&(_, d)| d > 1e-3).map_or(scale(los_dir, -1.0), |(at, d)| div_s(sub(p.position, at), d as f32));
             let strays = gap_m > t.circle_far_m;
-            let (around, speed) = self.circle(ship, out, off_m, range_m, strays.then_some(los_dir), cover, dt);
-            v_des = add(target_velocity, around);
-            cap += speed;
+            let inward = self.hull_row.filter(|_| !goes_far).zip(hull_gap).and_then(|(row, (at, _))| off_the_swing(tick, row, at, out));
+            let (around, speed) = self.circle(ship, out, off_m, range_m, inward, strays.then_some(los_dir), cover, dt);
+            // The distance it holds is to the skin beside it: what it aims at may lie across the hull's middle and swing the other way.
+            let beside = self.hull_row.zip(hull_gap).map_or(target_velocity, |(row, (at, _))| tick.velocity_at(row, at));
+            v_des = add(beside, around);
+            let swings = self.hull_row.is_some_and(|row| f64::from(length(sub(beside, tick.rows.moves_at(row)))) > SWUNG_AT_MPS);
+            darting |= swings && f64::from(dot(sub(beside, p.velocity), out)) * SWUNG_AT_S > off_m;
+            cap = cap.max(f64::from(length(beside))) + speed;
         } else {
             let closing = if gap_m > t.near_range_m { t.closing_far_mps } else { t.closing_near_mps };
-            v_des = add(target_velocity, scale(los_dir, closing as f32));
+            // From afar it closes on a warship, not on a part of it that swings to and fro.
+            let closes_on = self.hull_row.filter(|_| !goes_far).map_or(target_velocity, |row| tick.rows.moves_at(row));
+            v_des = add(closes_on, scale(los_dir, closing as f32));
             cap += closing;
         }
         let dv = sub(v_des, p.velocity);
@@ -258,9 +276,20 @@ impl AttackBrainState {
     }
 
     // The velocity around a target `off_m` away, `out` the way from it, and how fast that goes at most: along this course, in or
-    // out to its distance, and inward what the curve takes. `back`: the way to the point it aims at, once it strays from that.
+    // out to its distance, and inward what the curve takes. `inward`: the way off a part of the hull that swings by; `back`: the way to
+    // the point it aims at, once it strays from that.
     #[allow(clippy::too_many_arguments)]
-    fn circle(&mut self, ship: &Ship, out: Vector3, off_m: f64, range_m: f64, back: Option<Vector3>, cover: Option<Cover>, dt: f64) -> (Vector3, f64) {
+    fn circle(
+        &mut self,
+        ship: &Ship,
+        out: Vector3,
+        off_m: f64,
+        range_m: f64,
+        inward: Option<Vector3>,
+        back: Option<Vector3>,
+        cover: Option<Cover>,
+        dt: f64,
+    ) -> (Vector3, f64) {
         let goes_far = self.hull_row.is_some() && cover.is_none();
         self.course_left_s -= dt;
         if self.course_left_s <= 0.0 {
@@ -274,7 +303,9 @@ impl AttackBrainState {
             }
         }
         let mut hold_m = self.hold_m;
-        if let Some(way) = back {
+        if let Some(way) = inward {
+            self.along = way;
+        } else if let Some(way) = back {
             // With the hull between it and the point it goes on round an edge.
             let least = if goes_far { TURNS_BACK_FAR_SIN } else { TURNS_BACK_SIN };
             if f64::from(length(sub(way, scale(out, dot(way, out))))) > least {
@@ -325,6 +356,20 @@ impl AttackBrainState {
 fn across(out: Vector3, v: Vector3) -> Vector3 {
     let flat = sub(v, scale(out, dot(v, out)));
     if f64::from(length(flat)) > 1e-3 { normalized(flat) } else { normalized(cross(out, if out.y.abs() < 0.9 { UP } else { RIGHT })) }
+}
+
+// The way along the skin toward the middle of the hull on row `row`, when the skin `at` beside the ship, `out` the way off it, lies where
+// the hull swings by fast or soon may.
+fn off_the_swing(tick: &Tick, row: usize, at: Vector3, out: Vector3) -> Option<Vector3> {
+    let rows = tick.rows;
+    let arm = sub(at, turns_about(rows, row));
+    let may_mps = MAY_TURN_RAD_S * f64::from(length(arm));
+    if may_mps.max(f64::from(length(cross(rows.angular[row], arm)))) < SWINGS_MPS {
+        return None;
+    }
+    let inward = scale(normalized(arm), -1.0);
+    let flat = sub(inward, scale(out, dot(inward, out)));
+    (f64::from(length(flat)) > SWINGS_SIN).then(|| normalized(flat))
 }
 
 // Whether a bolt fired now, straight ahead, strikes the hull on row `row` before it burns out.

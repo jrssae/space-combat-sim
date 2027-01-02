@@ -81,6 +81,8 @@ pub struct Surface {
     /// The middle of the part whose loss ends the fight (a station's command section), in its body's frame: what a ship sent at
     /// this hull aims at. None: whatever lies nearest.
     pub vital: Option<Vector3>,
+    /// The body's center of mass, in its frame: what a hull in free flight turns about, far off the origin of a long lopsided one.
+    pub middle: Vector3,
 }
 
 impl Surface {

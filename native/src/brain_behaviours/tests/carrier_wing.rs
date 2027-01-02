@@ -86,6 +86,21 @@ fn a_wing_sent_at_a_target_flies_to_it_from_any_range() {
     assert_ne!(flown(&brain), KIND_ATTACK);
 }
 
+#[test]
+fn a_fighter_on_its_way_out_of_a_bay_flies_that_before_it_goes_for_a_far_target() {
+    let mut bench = bench_at(Vector3::new(300.0, 0.0, 0.0), &[Vector3::new(14_000.0, 0.0, 0.0)]);
+    let mut brain = raider_brain(&[KIND_ATTACK, KIND_FOLLOW_PATH, KIND_IDLE]);
+    brain.ctx.order = ORDER_ATTACK_MY_TARGET;
+    brain.ctx.leader_id = RAIDER;
+    brain.ctx.leader_target_id = 500;
+    brain.ctx.route = Some(Route { points: vec![[1200.0, 0.0, 0.0]], demos: vec![0], holds: vec![0.0], cruise_mps: 90.0, ..Route::default() });
+    bench.think(&mut brain, 1.0, 0, NEVER, 16);
+    assert_eq!(flown(&brain), KIND_FOLLOW_PATH);
+    brain.ctx.route = None;
+    bench.think(&mut brain, 5.0, 0, NEVER, 16);
+    assert_eq!((flown(&brain), brain.wanted_target_id), (KIND_ATTACK, 500));
+}
+
 // The velocity a wingman at rest in its place asks for, its carrier turning at `spin` rad/s about its up.
 fn wish_in_a_turn(spin: f32) -> Vector3 {
     let slot = Vector3::new(400.0, 0.0, 0.0);

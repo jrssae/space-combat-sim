@@ -16,13 +16,14 @@ var doors: Array[BayLeaves] = []
 var _hull_count: int = 0  # the hull's own volumes, before the doors'; known once it has a door
 
 
-## Gives the sections' hit volumes to `sim_core` as the body's surface and each rotor's, with how the rotors turn, and sets how
-## the beams' batch lands.
+## Gives the sections' hit volumes to `sim_core` as the body's surface and each rotor's, with how the rotors turn and the `middle` the
+## body turns about (its center of mass), and sets how the beams' batch lands.
 func register(sim_core: Object, body_id: int, ship_name: String, rotors: Array[CapitalRotor], damageable: Damageable,
-		damage: CapitalDamage) -> void:
+		damage: CapitalDamage, middle: Vector3) -> void:
 	core = sim_core
 	core.set_surface(body_id, packed_volumes, packed_hulls, 0.0)
 	core.set_surface_owner(body_id, 0, false)
+	core.set_surface_middle(body_id, middle)
 	_check_volume_count(CapitalSections.HULL, body_id, ship_name)
 	for rotor: CapitalRotor in rotors:
 		# No spin in the core: a ram on the rotor takes the rotor's own motion (the hull's) instead of its skin's turn alone. The

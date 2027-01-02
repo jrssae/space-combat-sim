@@ -3,7 +3,7 @@
 //! flies the way that keeps it farthest from the skin. The carrier's turn is never slowed for it.
 use godot::builtin::Vector3;
 
-use crate::hull_ahead::Turn;
+use crate::hull_ahead::{Turn, turns_about};
 use crate::surface;
 use crate::v3::{add, col_a, col_b, col_c, cross, length, rotated, scale, sub, xform_inv};
 
@@ -52,6 +52,7 @@ impl Sweep {
         let p = &tick.p;
         let hull_at = tick.rows.positions[l];
         let turn = self.turn_of(tick.rows.angular[l], p.now_s);
+        let middle = turns_about(tick.rows, l);
         let own = sub(p.position, hull_at);
         if f64::from(length(own)) > tick.rows.radii[l] + BEYOND_M {
             self.on = false;
@@ -61,7 +62,7 @@ impl Sweep {
         // One bound for a place past the ends, where the hull does not reach, minds the turn there is, not each touch of the helm.
         let foreseen_s = if surface::past_the_ends(tick.rows, l, slot) { 0.0 } else { FORESEEN_S };
         let soon = turn.top.min(turn.rate + turn.gain * foreseen_s);
-        let pull = soon * soon * off_axis(sub(slot, hull_at)).max(off_axis(own));
+        let pull = soon * soon * off_axis(sub(slot, middle)).max(off_axis(sub(p.position, middle)));
         let side = ship.capability.a_rcs_x.min(ship.capability.a_rcs_y);
         let was_on = self.on;
         self.on = pull > side * if was_on { TAKE_UP_SHARE } else { LET_GO_SHARE };
@@ -82,7 +83,7 @@ impl Sweep {
 
     // The turn from the hull's `spin` now and at the last look.
     fn turn_of(&mut self, spin: Vector3, now_s: f64) -> Turn {
-        let turn = Turn::seen(spin, self.last_spin, now_s - self.last_s);
+        let turn = Turn::seen(spin, self.last_spin, now_s - self.last_s, 0.0);
         (self.last_spin, self.last_s) = (spin, now_s);
         turn
     }
@@ -121,6 +122,7 @@ impl Sweep {
         let p = &tick.p;
         let cap = &ship.capability;
         let hull_at = tick.rows.positions[l];
+        let middle = sub(turns_about(tick.rows, l), hull_at);
         let own = sub(p.position, hull_at);
         let v = xform_inv(&p.basis, sub(p.velocity, tick.rows.velocities[l]));
         let to = way_velocity(way);
@@ -142,7 +144,7 @@ impl Sweep {
             let at = add(own, add(add(scale(col_a(b), gone.x), scale(col_b(b), gone.y)), scale(col_c(b), gone.z)));
             // Where it is against the hull as that stands by then: turned back into the hull as it stands now.
             let (angle, rate) = turn.at(t);
-            let seen = add(hull_at, if angle > 0.0 { rotated(at, turn.axis, -angle as f32) } else { at });
+            let seen = add(hull_at, if angle > 0.0 { add(middle, rotated(sub(at, middle), turn.axis, -angle as f32)) } else { at });
             let mut gap = f64::INFINITY;
             for &j in pieces {
                 gap = surface::gap_to(tick.rows, j, seen, j != l, gap);
@@ -155,7 +157,7 @@ impl Sweep {
                 return beat;
             }
             // Nothing comes nearer than `least` before the two have closed the rest of the gap.
-            let closing = rate * f64::from(length(at)) + 2.0 * OUT_MPS;
+            let closing = rate * f64::from(length(sub(at, middle))) + 2.0 * OUT_MPS;
             t += ((gap - least) / closing).max(STEP_S);
         }
         least

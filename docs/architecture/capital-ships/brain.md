@@ -107,7 +107,10 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   shot would strike the hull, though never far off the part it runs at (`AttackBrainState.hull_row`); then stays around it,
   `fire_to_m` to `circle_to_m` (350 to 700 m) off its skin, in turns: a dart of `dart_s` (3.6 s)
   with its nose where it burns and its guns silent, each on a new course turned to the side the arcs cover less, then a burst of `burst_s` (0.8 s)
-  at a part picked anew from there (Q734). The two set how much damage a squadron does, so the capital balance hangs on them: with steady
+  at a part picked anew from there (Q734). It holds its distance to the skin beside it as that swings (`Tick::velocity_at`), not to the part it
+  aims at, which may lie across the hull's middle and go the other way. Where the hull swings by at 80 m/s or may soon (1.2 km from
+  the middle on), each course leads back toward the middle, for nobody outruns the bow of a hull kilometers long; and when skin that
+  swings would reach it within 5 s it burns clear with its mains. The dart and the burst set how much damage a squadron does, so the capital balance hangs on them: with steady
   fire twelve Starfuries beat a Sharlin. At a station or a base a dart lasts `station_dart_s` (11 s), at an armed ship that is no
   civilian, no capital and too big for a fighter (EAS Jack-in-the-Box, pods open) `hauler_dart_s` (0.4 s); a civilian or a fighter gets steady fire. A fighter already that near when it gets its order runs in at once. A squadron (its flights, or the wing alone)
   that has lost `abort_share` (half) of the most ships it had (`WingDirector.capital_abort_of`) regroups `regroup_m` (5 km) off

@@ -130,3 +130,37 @@ fn an_armed_hauler_is_dodged_between_bursts_and_a_freighter_is_not() {
         assert!(silent < 0.5 * armed, "{who}: {silent} s without a shot, {armed} s at an armed hauler");
     }
 }
+
+// Twenty seconds of a fighter sent at a warship 7 km long, from rest `at`, while she turns at `spin` rad/s: the least room it had to her
+// skin. Her one gun lies aft, where she swings the other way.
+fn beside_a_long_warship(at: Vector3, spin: Vector3) -> f64 {
+    let mut f = super::way_out::flight(at, Vector3::new(0.0, 0.0, -1.0), Vector3::ZERO, capability());
+    let rows = &mut f.bench.rows;
+    rows.kinds[0] = 1;
+    rows.radii[0] = 3510.0;
+    let mut names = crate::rows::NameTable::default();
+    rows.name_ids[0] = names.intern("warship");
+    rows.names = Some(Arc::new(names));
+    rows.surfaces = Some(Arc::new(HashMap::from([(STATION, Arc::new(hull(3500.0, 0.0)))])));
+    let gun = Vector3::new(0.0, 52.0, 1000.0);
+    let mount = BrainMount { at: gun, aim: gun, axis: Vector3::UP, cos_half: -1.0, dps: 10.0, range_m: 3000.0, kind: 0, role: ROLE_DUAL, works: true, dry: false };
+    f.bench.field.capitals = vec![(STATION, Arc::new(CapitalSpec { body: STATION, mounts: vec![mount], ..CapitalSpec::default() }))];
+    f.brain = raider_brain(&[KIND_ATTACK, KIND_IDLE]);
+    f.brain.ship.capability = capability();
+    f.brain.ctx.objective_key = "warship".to_string();
+    f.spin = spin;
+    f.seconds = 20.0;
+    f.fly().0
+}
+
+#[test]
+fn a_fighter_keeps_clear_of_the_bow_of_a_long_warship_that_swings_at_it() {
+    for (at, spin) in [
+        (Vector3::new(0.0, 600.0, -1000.0), Vector3::new(0.07, 0.0, 0.0)),
+        (Vector3::new(600.0, 0.0, -1000.0), Vector3::new(0.0, -0.07, 0.0)),
+        (Vector3::new(-500.0, 100.0, -800.0), Vector3::new(0.0, 0.07, 0.0)),
+    ] {
+        let least = beside_a_long_warship(at, spin);
+        assert!(least > 150.0, "from {at:?} the hull came within {least:.0} m");
+    }
+}

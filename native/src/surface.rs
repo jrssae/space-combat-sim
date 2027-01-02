@@ -11,7 +11,9 @@ use crate::v3::{col_a, col_b, col_c, cross, normalized, scale, sub};
 /// the body frame, its centre, its size (a box's half extents; a capsule's half segment, radius, 0).
 pub const VOLUME_LEN: usize = 16;
 
+mod inside;
 pub mod way;
+
 
 type V = [f64; 3];
 
@@ -87,6 +89,7 @@ pub fn from_packed(packed: &[f64], spin_rad_s: f64) -> Surface {
         } else {
             0.0
         },
+        middle: Vector3::ZERO,
     }
 }
 
@@ -188,11 +191,10 @@ pub fn near_swept(
         Way::Aft => [0.0, 0.0, 1.0],
         Way::Fore => [0.0, 0.0, -1.0],
     });
-    const INSIDE_M: f64 = 0.2;
     if let Some(dir) = out
         && s.volumes.iter().any(|v| ring_distance(v.swept, r, q[2]) == 0.0)
     {
-        each(from_body(basis, origin, sub3(q, scale3(dir, INSIDE_M))), 0.0);
+        each(from_body(basis, origin, sub3(q, scale3(dir, inside::INSIDE_M))), 0.0);
     }
     for v in &s.volumes {
         let [r_lo, r_hi, z_lo, z_hi] = v.swept;
@@ -483,6 +485,11 @@ pub fn outward(v: &SurfaceVolume, q: V) -> Option<V> {
 /// The surface's nearest point to body-frame point `q`: its distance, the point and the volume, or none for an empty
 /// surface. Ties go to the earlier volume.
 pub fn nearest(s: &Surface, q: V) -> Option<(f64, V, usize)> {
+    nearest_by(s, q, |k| nearest_on(&s.volumes[k], q))
+}
+
+// The nearest of the volumes of `s` to `q` as `of` measures each.
+fn nearest_by(s: &Surface, q: V, of: impl Fn(usize) -> (f64, V)) -> Option<(f64, V, usize)> {
     let mut best: Option<(f64, V, usize)> = None;
     for (k, v) in s.volumes.iter().enumerate() {
         // Nothing of a volume is nearer than its centre less its reach.
@@ -491,7 +498,7 @@ pub fn nearest(s: &Surface, q: V) -> Option<(f64, V, usize)> {
         {
             continue;
         }
-        let (d, p) = nearest_on(v, q);
+        let (d, p) = of(k);
         if best.is_none_or(|(b, _, _)| d < b) {
             best = Some((d, p, k));
         }
@@ -514,14 +521,10 @@ pub fn nearest_skin(s: &Surface, q: V) -> Option<(f64, V)> {
         if best.is_some_and(|(b, _)| d - BOX_SLACK_M >= b) {
             break;
         }
-        let (d, p) = match s.hulls.get(k).filter(|planes| !planes.is_empty()) {
+        let (d, p) = match inside::planes_of(s, k) {
             Some(planes) => {
                 // The face it is farthest out of: the hull is no nearer than that.
-                let (face, out) = planes
-                    .iter()
-                    .map(|n| dot3([n[0], n[1], n[2]], q) - n[3])
-                    .enumerate()
-                    .fold((0, f64::NEG_INFINITY), |a, b| if b.1 > a.1 { b } else { a });
+                let (face, out) = inside::farthest_face(planes, q);
                 if best.is_some_and(|(b, _)| out >= b) {
                     continue;
                 }
@@ -816,7 +819,8 @@ pub fn surface_velocity(
 pub fn nearest_of_row(rows: &Rows, j: usize, p: Vector3) -> Option<(Vector3, f64)> {
     let s = rows.surface(j)?;
     let (basis, origin) = (&rows.bases[j], rows.positions[j]);
-    let (d, q, _) = nearest(s, into_body(basis, origin, p))?;
+    let q = into_body(basis, origin, p);
+    let (d, q, _) = nearest_by(s, q, |k| inside::nearest_solid(s, k, q))?;
     Some((from_body(basis, origin, q), d))
 }
 
@@ -837,18 +841,19 @@ pub fn gap_to(rows: &Rows, j: usize, p: Vector3, turning: bool, within: f64) -> 
     let q = into_body(&rows.bases[j], rows.positions[j], p);
     let r = libm::hypot(q[0], q[1]);
     let mut least = within;
-    for v in &s.volumes {
+    for (k, v) in s.volumes.iter().enumerate() {
         if turning {
             least = least.min(ring_distance(v.swept, r, q[2]));
         } else if len3(sub3(q, v.centre)) - v.reach < least {
-            least = least.min(nearest_on(v, q).0);
+            least = least.min(inside::nearest_solid(s, k, q).0);
         }
     }
     least
 }
 
 /// For each volume of row `j` within `within` m of World point `p`: its nearest point to `p` (World) and the distance,
-/// in volume order. Nothing for a row without a surface.
+/// in volume order. In the solid the first point given lies a hand's breadth from `p`, opposite the shortest way out of all the volumes
+/// it is in, and a volume that would push it back in is left out. Nothing for a row without a surface.
 pub fn near_volumes(
     rows: &Rows,
     j: usize,
@@ -861,12 +866,16 @@ pub fn near_volumes(
     };
     let (basis, origin) = (&rows.bases[j], rows.positions[j]);
     let q = into_body(basis, origin, p);
-    for v in &s.volumes {
+    let out = inside::way_out_of_solid(s, q);
+    if let Some(dir) = out {
+        each(from_body(basis, origin, sub3(q, scale3(dir, inside::INSIDE_M))), 0.0);
+    }
+    for (k, v) in s.volumes.iter().enumerate() {
         if len3(sub3(q, v.centre)) - v.reach > within {
             continue;
         }
-        let (d, near) = nearest_on(v, q);
-        if d <= within {
+        let (d, near) = inside::nearest_solid(s, k, q);
+        if d <= within && out.is_none_or(|dir| d > 0.0 && dot3(sub3(q, near), dir) >= 0.0) {
             each(from_body(basis, origin, near), d);
         }
     }
@@ -882,13 +891,13 @@ pub fn path_entry(rows: &Rows, j: usize, p: Vector3, v: Vector3, horizon_s: f64,
     let a = into_body(basis, origin, p);
     let d = scale3(into_body(basis, Vector3::ZERO, v), horizon_s);
     let mut best: Option<(f64, V)> = None;
-    for v in &s.volumes {
+    for (k, v) in s.volumes.iter().enumerate() {
         let hit = if s.sweeps() {
             ring_entry(v.swept, a, d, inflate)
         } else if segment_point_distance(a, add3(a, d), v.centre) > v.reach + inflate * 1.8 {
             None
         } else {
-            volume_entry(v, a, d, inflate)
+            volume_entry(v, a, d, inflate).or_else(|| inside::hull_face_entry(v, inside::planes_of(s, k)?, a, d, inflate))
         };
         if let Some((t, n)) = hit
             && best.is_none_or(|(b, _)| t < b)
