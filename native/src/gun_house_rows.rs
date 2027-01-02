@@ -1,4 +1,4 @@
-// The shell of `gun_house`: what GDScript tells the rows of a housing that turns with several weapons on it.
+// The shell of `gun_house`: what GDScript tells the rows of a housing that turns with several weapons on it, or two guns.
 use godot::prelude::*;
 
 use crate::capital_gun_arcs as arcs;
@@ -30,6 +30,27 @@ impl ScsCapitalGuns {
             None => {
                 godot_error!("ScsCapitalGuns.set_mount_perch: mount {index} has no housing {house} or no cells");
             }
+        }
+    }
+
+    /// Mounts `index` and `leader`, both with an arc, stand in one housing, which is the leader's (`housemates`).
+    #[func]
+    fn set_mount_housing(&mut self, index: i64, leader: i64) {
+        let (Some(i), Some(k)) = (usize::try_from(index).ok(), usize::try_from(leader).ok()) else {
+            return;
+        };
+        for (own, mate) in [(i, (k, false)), (k, (i, true))] {
+            if let Some(arc) = self.mounts.get_mut(own).and_then(|m| m.arc.as_mut()) {
+                arc.mate = Some(mate);
+            }
+        }
+    }
+
+    /// The shots of mount `index`'s barrels, which stand side by side, meet at its target.
+    #[func]
+    fn set_mount_barrels_meet(&mut self, index: i64) {
+        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
+            m.meet_m = Some(1.0);
         }
     }
 

@@ -58,7 +58,7 @@ var _rounds: Dictionary[String, Array] = {}
 ## Every turning pair of `ship`'s hardpoints whose model is generated, added to it at rest.
 static func add_to(ship: CapitalShip) -> void:
 	for raw: Variant in ship.hardpoints().get("weapons", []) + ship.hardpoints().get("gun_houses", []):
-		if not raw is Dictionary or not CapitalGunArcs.has_arc(raw as Dictionary):
+		if not raw is Dictionary or not CapitalGunArcs.has_arc(raw as Dictionary) or (raw as Dictionary).has(CapitalGunArcs.HOUSING_OF):
 			continue
 		var entry: Dictionary = raw
 		var rig: Dictionary = TurretRig.entry_of(str(entry.get("rig", "")))

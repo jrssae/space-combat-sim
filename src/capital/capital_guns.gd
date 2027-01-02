@@ -65,6 +65,7 @@ var _intercept_console: InterceptConsole = null
 var _turning: Dictionary[CapitalShip, PackedStringArray] = {}  # the mounts of a ship that turn through an arc, in order
 var _folding: Dictionary[CapitalShip, PackedStringArray] = {}  # a ship's turrets that fold away, in order
 var _housed: Dictionary[CapitalShip, PackedInt32Array] = {}  # the ships with a housing, and the rounds shown in it
+var _shown_tubes: Array[CapitalShip] = []  # the ships whose launchers' rounds are seen in their tubes
 var _intercepts_held: Dictionary = {}  # ship -> true: its interceptors told to hold
 var _pool: MuzzleFlashPool = null
 var _fx: FxPool = null
@@ -148,7 +149,7 @@ func join(ship: CapitalShip) -> void:
 		if spec.uneven > 0.0:
 			_rows.set_mount_uneven(index, spec.uneven, spec.uneven_clumps)
 		if spec.launch_apart_s > 0.0:
-			_rows.set_mount_apart(index, spec.launch_apart_s if ship.pilot == null else spec.press_apart_s)
+			_rows.set_mount_apart(index, float(m.get("captain_apart_s", spec.launch_apart_s)) if ship.pilot == null else spec.press_apart_s)
 		tubes.add(_rows, index, ship, m)
 		indices[str(m["name"])] = index
 		if m.has("crossing_m"):
@@ -170,6 +171,9 @@ func join(ship: CapitalShip) -> void:
 	_watch(ship)
 	BatteryFlare.add_to(ship, mounts)
 	tubes.put(ship, left)
+	CapitalTubeRounds.add_to(ship, mounts)
+	if CapitalTubeRounds.of(ship) != null:
+		_shown_tubes.append(ship)
 	refresh(ship)
 
 
@@ -180,6 +184,7 @@ func leave(ship: CapitalShip) -> void:
 	_turning.erase(ship)
 	_folding.erase(ship)
 	_housed.erase(ship)
+	_shown_tubes.erase(ship)
 	_intercepts_held.erase(ship)
 	tubes.leave(ship)
 
@@ -269,6 +274,24 @@ func readiness(ship: CapitalShip, mode: int) -> PackedFloat64Array:
 	if wait_s > 0.0:
 		out.append(FlownWeapons.share_ready(next_at, wait_s) if loaded.z > 0 or not tubes.has(ship) else 0.0)
 	return out
+
+
+## Whether `ship`'s guns on the trigger in weapon mode `mode` have a shot to fire: those of bursts a round in store, the rest all loaded.
+func has_a_shot(ship: CapitalShip, mode: int) -> bool:
+	var loaded: bool = false
+	for k: int in mounts_of(ship):
+		if FlownWeapons.mode_of_gun(_mounts[k]) != mode or not ship.mount_works(str(_mounts[k]["name"])):
+			continue
+		var spec: WeaponSpec = _mounts[k]["spec"]
+		var share: float = FlownWeapons.share_ready(state(k)["ready_at"], spec.shot_spacing_s())
+		if spec.burst_shots > 1 and not bool(_mounts[k].get("in_sequence", false)):
+			if share * float(spec.burst_shots) >= 0.999:
+				return true
+		elif share < 1.0:
+			return false
+		else:
+			loaded = true
+	return loaded
 
 
 ## Where `ship`'s turrets that fold and its housings hold their beams now, for `ScsBeamRows.ride`; empty for a ship without.
@@ -413,6 +436,8 @@ func step_now(sim: SimCore, now_s: float, delta: float) -> void:
 			CapitalGunPair.raise_all(ship, _folding[ship], fold_lines(ship))
 	for ship: CapitalShip in _housed:
 		_show_rounds(ship)
+	for ship: CapitalShip in _shown_tubes:
+		tubes.draw(ship)
 	if out.size() < 5:
 		return
 	var fired: PackedInt32Array = out[0]

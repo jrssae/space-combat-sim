@@ -203,11 +203,17 @@ class HyperionSpecTests(unittest.TestCase):
             band = style.material("saucer_yellow")
             self.assertTrue(0.3 < band.emissive_strength <= 1.0 and band.emissive[0] > band.emissive[1] > 4.0 * band.emissive[2], "the crown's yellow band glows, without a flare")
 
-    def test_the_domes_barrels_are_not_solid(self) -> None:
-        barrels = [m for m in eh.modules() if "_barrels" in m.name]
-        self.assertEqual(len(barrels), 7, "six on the middle line and the starboard flank's")
-        for m in barrels:
-            self.assertEqual((m.shapes, m.covered), ((), False), f"{m.name} would block its own turret's shots ahead")
+    def test_every_dome_has_a_model_of_what_turns_and_none_of_it_in_the_hull(self) -> None:
+        domes = [h for m in cp.with_twins(eh.modules()) for h in m.hardpoints if str(h.params.get("rig", "")) in guns.DOME_RIGS.values()]
+        self.assertEqual(sorted(h.name for h in domes), ["interceptor_keel", "interceptor_module", "plasma_flank_l", "plasma_flank_r", "pulse_deck", "pulse_engines", "pulse_keel", "pulse_tower"])
+        self.assertEqual({h.params["rig"] for h in domes}, set(guns.DOME_RIGS.values()))
+        for m in eh.modules():
+            self.assertNotIn("_barrels", m.name)
+        for radius in guns.DOME_RIGS:
+            self.assertEqual(sorted(guns.dome_shapes(radius)), ["carriage", "pair"])
+            reach = min(float(np.asarray(q.points)[:, 2].min()) for q in guns.dome_shapes(radius)["pair"])
+            rig = guns.dome_rig(radius, gun_style())
+            self.assertGreater(reach, rig.pitch_muzzles[0][2], "a shot starts ahead of its barrel's shape")
 
     def test_the_measured_table_carries_its_license(self) -> None:
         table = dims.measured()

@@ -107,7 +107,7 @@ pub fn reach_to(rows: &Rows, relations: &Relations, r: Option<usize>, j: usize) 
     match r {
         Some(r) if is_quiet(rows, j) && is_foe(rows, relations, rows.faction_ix[r], j) => {
             let sight = sight_m(rows, r);
-    let near = distance_sq(wide(rows.positions[r]), wide(rows.positions[j])) <= sight * sight;
+            let near = distance_sq(wide(rows.positions[r]), wide(rows.positions[j])) <= sight * sight;
             if near { NAMED_M } else { 0.0 }
         }
         Some(r) if level(rows, j) != NONE && is_foe(rows, relations, rows.faction_ix[r], j) => {

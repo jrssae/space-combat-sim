@@ -146,14 +146,14 @@ class OmegaBuildTests(unittest.TestCase):
     def test_turrets_only_on_the_models_own_guns(self) -> None:
         # The maintainer, 2026-12-03: every turret on a gun house the Agamemnon shows, none on a painted mark, none drawn twice.
         self.assertEqual(len(self.hp["seats"]), 14, "the twelve gun houses and the bow pods' two muzzles")
-        self.assertEqual(hull_gates.mounts_off_seats(self.hp), [], "every turret's pivot on a house's middle")
+        self.assertEqual(hull_gates.mounts_off_seats(self.hp), [], "every turret's pivot on its house's ring")
         self.assertEqual(hull_gates.doubled_seats(self.hp), [])
         self.assertEqual(hull_gates.mounts_on_marks(self.hp), [], "no mount on the name board, an emblem or a sticker")
         built = cp.with_twins(eo.modules())
         for seat in guns.seats():
             house = np.array(max(seat.pieces, key=guns._volume), dtype=float)
             for sx in (1.0, -1.0):
-                at = seat.pivot * (sx, 1.0, 1.0)
+                at = guns.mount_at(seat) * (sx, 1.0, 1.0)
                 lo = np.minimum(house[0:3] * (sx, 1.0, 1.0), house[3:6] * (sx, 1.0, 1.0)) + 0.5
                 hi = np.maximum(house[0:3] * (sx, 1.0, 1.0), house[3:6] * (sx, 1.0, 1.0)) - 0.5
                 own = [m.name for m in built if any(h.kind == cp.SEAT and np.allclose(h.position, at, atol=1e-3) for h in m.hardpoints)]

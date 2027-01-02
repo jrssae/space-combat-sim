@@ -89,13 +89,15 @@ The capital contract (`docs/assets-capital/shared.md`).
 
 | Weapon | Mounts |
 |---|---|
-| `ea_particle_cannon_heavy` | `cannon_upper`, `cannon_boom`: the two bow cannons, locked ahead; the boom's starts at its lens, deep in its funnel; drawn yellow, broader and brighter than the Omega's red beams, with a glow where they strike |
-| `ea_torpedo` | `torpedoes_r`, `torpedoes_l`: a pod a side, six tubes each |
+| `ea_particle_cannon_heavy` | `particle_r`, `particle_l`: the two big drums side by side over the launch bay, one beam each from the drum's round mouth, locked ahead; drawn yellow, broader and brighter than the Omega's red beams, with a glow where they strike |
+| `ea_torpedo` | `torpedoes_r`, `torpedoes_l`: a pod a side, six tubes each, all twelve loaded at the start, 48 rounds in all. Each round leaves its own tube; the head that shows in a loaded tube is a model of its own, `ea_warlock_torpedo`, and an empty one is a dark bore |
 | `ea_railgun` | six big twin turrets (`railgun_t1` and the like) |
 | `ea_plasma_medium` | six big twin turrets (`plasma_t5` and the like) |
 | `ea_particle_cannon_light` | twelve small turrets (`cannon_s2` and the like), for fighters |
 | `ea_interceptor` | twelve small turrets (`interceptor_s1` and the like) |
 
+- The two beams only turn inward, from straight ahead to their nearest crossing on the middle line, and clear the boom and the long barrel all that way.
+  A cone is not open to them: the long barrel's end lies 3 degrees over the starboard drum's line.
 - Every turret turns all the way round, rests the way the model has it, and tilts from 10 degrees below level to 80 above. Where the
   hull stands in the way (a wall beside the seat, a fin, the upper works) its mount has a floor (`floor_deg`, at most twelve points): the
   script sweeps the barrels, 1 m wider and longer than they are, round every bearing against the hull and the turrets beside it as
@@ -114,7 +116,7 @@ The capital contract (`docs/assets-capital/shared.md`).
 
 ### Sections
 
-Eleven, each one break-up chunk: `cannons` (the boom and the upper bow cannon), `bridge`, `hangar` (the lower forward hull with the bays), `fore`,
+Eleven, each one break-up chunk: `cannons` (the boom and the long upper barrel, which fire nothing: a hit there costs the ship no weapon; and it is no longer toughened as a gun section; the drums with the beams are in `bridge`, tough by its kind), `bridge`, `hangar` (the lower forward hull with the bays), `fore`,
 `core`, `magazine_r` and `magazine_l` (the torpedo pods), `aft`, `neck` (fuel), `reactor` and `engines`.
 
 ### In the game
@@ -132,4 +134,4 @@ Eleven, each one break-up chunk: `cannons` (the boom and the upper bow cannon), 
 | Craft | 12 Starfuries in two wings of six, and two crew shuttles |
 | Names | its own 49 (`data/ships/names.json`), painted on an upper flank plate each side |
 
-In a pilot's hands the bow cannons and the torpedoes fire on the trigger, a mode at a time; the turrets fire by themselves.
+In a pilot's hands the drums' beams and the torpedoes fire on the trigger, a mode at a time; the turrets fire by themselves.

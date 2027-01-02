@@ -202,7 +202,8 @@ def approach(kit: Kit) -> None:
 
 
 def pods(kit: Kit) -> None:
-    """The torpedo pods: six tubes a side in lined cells, each with a thin lip, a hinged lid, clamps and its feed."""
+    """The torpedo pods: six tubes a side in lined cells, each with a thin lip, clamps and its feed, open to its floor: the torpedo in it is
+    a model of its own (:func:`torpedo_head`)."""
     x0, x1 = CELL_X
 
     def side(half: Kit) -> None:
@@ -221,9 +222,7 @@ def pods(kit: Kit) -> None:
                 r = TUBE_M
                 half.add(lathe(tube, [(0.2, r + 0.9), (2.0, r + 0.9), (2.2, r + 0.2), (33.0, r + 0.2), (33.4, r + 0.9), (POD_WALL_Z - TUBE_MOUTH_Z, r + 0.8), (POD_WALL_Z - TUBE_MOUTH_Z, r - 0.3),
                                       (POD_WALL_Z - LID_Z, r - 0.3)], 20, "steel"),  # fmt: skip
-                         lathe(tube, [(POD_WALL_Z - LID_Z, r - 0.25), (POD_WALL_Z - LID_Z + 0.35, 0.0)], 20, "bore_lip"), solid=True)
-                lid = place((x, y, LID_Z), AHEAD, UP)
-                half.add(slab(lid, 13.0, 0.9, 0.7, "fitting"), slab(lid, 0.9, 13.0, 0.5, "fitting"), lathe(lid, [(0.3, 1.6), (0.95, 1.6), (0.95, 0.0)], 10, "steel"))
+                         lathe(tube, [(POD_WALL_Z - LID_Z, r - 0.3), (TUBE_FLOOR_M, r - 0.3), (TUBE_FLOOR_M, 0.0)], 20, "bore"), solid=True)
                 for a in (-1.0, 1.0):
                     half.add(slab(place((x + a * 3.0, y + r + 0.7, 994.0), UP, AFT), 4.0, 1.4, 1.2, "fitting"))
                 for z in (1010.0,):
@@ -242,6 +241,16 @@ def pods(kit: Kit) -> None:
         half.louver(top.moved(9.0, 0.0, -6.0), 12.0, 8.0)
 
     kit.mirrored(side)
+
+
+TUBE_FLOOR_M = 4.0  # an empty tube's floor over the pod's back wall
+
+
+def torpedo_head() -> list:
+    """What shows of a torpedo in its tube (:func:`pods`), about the tube's mouth: the round head with the cross of its clamps and their hub."""
+    r, back = TUBE_M, LID_Z - TUBE_MOUTH_Z
+    at = place((0.0, 0.0, back), AHEAD, UP)
+    return [lathe(at, [(0.0, r - 0.35), (0.35, 0.0)], 20, "bore_lip"), slab(at, 13.0, 0.9, 0.7, "fitting"), slab(at, 0.9, 13.0, 0.5, "fitting"), lathe(at, [(0.3, 1.6), (0.95, 1.6), (0.95, 0.0)], 10, "steel")]
 
 
 def masts(kit: Kit) -> list[tuple[float, float, float]]:

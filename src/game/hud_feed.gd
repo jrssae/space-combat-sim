@@ -110,6 +110,8 @@ func _feed_flown_weapons(input: HudInput, weapons: FlownWeapons) -> void:
 	input.weapon_standing = weapons.standing()
 	input.weapon_powered = weapons.has_power()
 	input.guns_ready = ready >= 1.0
+	if weapons.mode == FlownWeapons.Mode.GUNS:
+		input.guns_ready = weapons.has_a_shot()
 	if weapons.mode == FlownWeapons.Mode.BEAMS:
 		input.guns_ready = ready > 0.0  # beams burn on any charge
 		input.beams = "on" if weapons.beams_on() else "off"

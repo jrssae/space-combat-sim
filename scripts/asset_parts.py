@@ -42,7 +42,7 @@ KEY_PREFIX = "assets-Linux-py3.12-"  # the workflows restore by it
 # The parts' logs give new ones ("built ..."). The Victory's, the Centauri station's, the Sharlin's, the White Star's, the battlecrabs', the G'Quan's, the Sentri's, the Explorer's, the Stormfalcon's, the Warlock's, the Drakh carrier's and the stations' and platforms' are estimates from desktop builds until then.
 SECONDS: dict[str, float] = {
     "babylon5_station_ref": 1247, "isa_victory": 1000, "drakh_carrier": 900, "ea_warlock": 800, "minbari_sharlin": 900, "isa_whitestar": 800, "shadow_battlecrab": 600, "shadow_battlecrab_1500": 600, "shadow_battlecrab_2000": 600, "ea_omega": 532, "narn_gquan": 520, "narn_jadul": 900, "narn_jastat": 700, "ea_asteroid_base": 600, "ea_asteroid_colony": 550, "ea_explorer": 700, "vree_xill": 900, "drazi_stormfalcon": 500, "centauri_vorchan": 517, "centauri_vorchan_ii": 515, "ea_asimov": 441, "io_transfer_station": 600, "ea_mining_transport": 900,
-    "brakiri_avioki": 347, "centauri_station": 400, "varn_exile": 560, "asteroids": 317, "raider_strike_carrier": 289, "centauri_primus": 277, "centauri_primus_driver": 330, "ea_nova": 274, "ea_hyperion": 249,
+    "brakiri_avioki": 347, "centauri_station": 400, "varn_exile": 560, "asteroids": 317, "raider_strike_carrier": 289, "centauri_primus": 277, "centauri_primus_driver": 330, "ea_nova": 274, "ea_hyperion": 249, "ea_hyperion_dome_small": 10, "ea_hyperion_dome_deck": 10, "ea_hyperion_dome_flank": 10, "ea_omega_turret_r": 10, "ea_omega_turret_l": 10,
     "saturn_3_freighter": 214, "saturn_8_tanker": 195, "ea_thunderbolt": 181, "saturn_4_tanker": 177, "saturn_4_transport": 162, "saturn_4_bait": 170,
     "ea_shuttle": 159, "ea_earthforce_one": 300, "ea_survey_shuttle": 210, "saturn_8_transport": 158, "narn_frazi": 150, "raider_fighter": 143, "ea_panama": 120, "skylark_transport": 118,
     "brakiri_bokmai": 116, "drazi_sky_serpent": 112, "starfury_aurora": 110, "centauri_brezebel": 145, "organic_test_hull": 103,
@@ -52,7 +52,7 @@ SECONDS: dict[str, float] = {
     "saturn_bait_pod_turret": 20, "saturn_bait_interceptor": 12, "grid_ramp_deck": 8, "grid_rapid_gun": 15, "grid_small_turret": 14, "grid_interceptor_battery": 13, "sky_default": 12, "grid_heavy_cannon": 12,
     "grid_interceptor_turret": 12, "grid_heavy_turret": 11, "maintenance_bot": 11, "centauri_primus_big_turret": 9,
     "centauri_primus_small_turret": 9, "drakh_carrier_pod_bow": 20, "drakh_carrier_pod_stern_lower": 20, "drakh_carrier_pod_stern_upper": 20,
-    "ea_warlock_big_turret": 20, "ea_asteroid_base_turret": 10, "ea_asteroid_colony_turret": 10, "ea_warlock_small_turret_l": 15, "ea_warlock_small_turret_r": 15, "nav_buoy": 4, "app_icon": 3, "sfx_combat": 2, "docking_collar": 1, "space_mines": 1, "sfx_picks": 3, "sfx_ui": 1,
+    "ea_warlock_big_turret": 20, "ea_warlock_torpedo": 5, "ea_asteroid_base_turret": 10, "ea_asteroid_colony_turret": 10, "ea_warlock_small_turret_l": 15, "ea_warlock_small_turret_r": 15, "nav_buoy": 4, "app_icon": 3, "sfx_combat": 2, "docking_collar": 1, "space_mines": 1, "sfx_picks": 3, "sfx_ui": 1,
 }  # fmt: skip
 DEFAULT_SECONDS = 300.0
 

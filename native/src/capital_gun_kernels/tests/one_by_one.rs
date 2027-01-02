@@ -145,3 +145,22 @@ fn a_lost_launcher_takes_its_tubes_with_it() {
     let n: usize = (0..6).map(|_| click(&mut run, 16)).sum();
     assert_eq!(n, 2);
 }
+
+#[test]
+fn each_round_leaves_the_tube_whose_turn_it_is() {
+    let mut run = ship(1, 6, PRESS_S, 1000);
+    let places: Vec<Vector3> = (0..6).map(|k| v(10.0 * k as f32, 3.0, 0.0)).collect();
+    run.mounts[0].tubes.as_mut().unwrap().mouths = places.clone();
+    let mut starts = Vec::new();
+    for _ in 0..6 {
+        pull(&mut run, true);
+        starts.extend(run.tick().0.into_iter().map(|s| s.start));
+        pull(&mut run, false);
+        (0..20).for_each(|_| drop(run.tick()));
+    }
+    let base = sub(starts[0], places[0]);
+    assert_eq!(starts, places.iter().map(|&p| add(base, p)).collect::<Vec<_>>(), "one from each, in their order");
+    let tubes = run.mounts[0].tubes.as_ref().unwrap();
+    assert_eq!(tubes.loaded(run.now_s, 6), 0, "all six are empty");
+    assert_eq!(tubes.loaded(run.now_s + CYCLE_S, 2), 0b11, "the first two to fire are the last two rounds");
+}

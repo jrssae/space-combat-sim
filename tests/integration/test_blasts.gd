@@ -185,6 +185,20 @@ func test_a_blast_near_a_capital_lands_on_its_nearest_section() -> void:
 	assert_lt(cap.damage.sections[expected].hp, points_before, "its points went down")
 
 
+func test_a_blast_between_a_turning_gun_and_its_hull_hurts_and_pushes_the_ship_once() -> void:
+	var cap: CapitalShip = _omega(1500.0)
+	await _ticks(2)
+	var spec: BlastSpec = BlastTable.spec(&"fighter_death")
+	var gun: CapitalMount = cap.damage.mounts["pulse_fore_top_r"]
+	var landed: Array[HitSummary] = []
+	cap.damageable.hits_landed.connect(func(summary: HitSummary) -> void: landed.append(summary))
+	_sync()
+	BlastResolver.set_off(spec, cap.global_transform * (gun.position + Vector3.UP * 4.0))
+	assert_eq(landed.map(func(summary: HitSummary) -> int: return summary.hits), [1], "the gun's body and the hull under it are one ship")
+	assert_almost_eq(gun.max_hp - gun.hp, spec.d0, 1e-3, "the nearest piece takes it, the gun in full")
+	assert_eq(BlastResolver.pushed, 1, "and the ship is pushed once")
+
+
 func test_a_hull_flying_in_the_tier_is_hurt_and_pushed_on_its_row() -> void:
 	var raider: Combatant = _spawn("ally", 15000.0)
 	await _ticks(70)

@@ -187,7 +187,7 @@ func test_it_spawns_named_with_its_drum_on_its_own_body() -> void:
 	assert_eq(cap.spec.propulsion, CapitalPropulsion.REACTION)
 	assert_eq(CapitalPropulsion.main_count(cap.layout), 4, "four nacelles")
 	assert_true(cap.surfaces_held())
-	assert_eq(cap.rotors.size(), 1, "the rotating section turns on its own body")
+	assert_eq(cap.rotors.size() - cap.gun_pairs.size(), 1, "beside its turrets only the rotating section turns on a body of its own")
 	var rotor: CapitalRotor = cap.rotors[0]
 	assert_true(rotor is AnimatableBody3D, "as the station's drum")
 	assert_false(rotor.moving, "4 km from the player its drum's collision parks on the hull")

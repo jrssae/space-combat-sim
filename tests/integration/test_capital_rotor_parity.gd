@@ -11,6 +11,8 @@ const EVERY: int = 30
 const TYPES: Array[StringName] = [&"ea_omega", &"ea_asimov", &"capital_test_cruiser", &"centauri_primus"]
 ## Pieces compared per ship, enough for a turret and its housing on each side.
 const PIECES: int = 6
+## The Omega's turrets had no bodies of their own when it was recorded: its drum alone.
+const PIECES_OF: Dictionary[StringName, int] = {&"ea_omega": 1}
 const NEAR_M: float = 2000.0
 ## Shrunk from the first of these ticks to the second.
 const SHRUNK := Vector2i(300, 360)
@@ -54,7 +56,7 @@ func _run(type: StringName) -> Dictionary:
 	if ship == null:
 		return {}
 	tw.world.spawn(ship, tw.world.to_universe(Vector3.ZERO))
-	var pieces: Array[CapitalRotor] = ship.rotors.slice(0, PIECES)
+	var pieces: Array[CapitalRotor] = ship.rotors.slice(0, PIECES_OF.get(type, PIECES))
 	var turns: Array = []
 	var moving := PackedInt32Array()
 	var poses: Array = []

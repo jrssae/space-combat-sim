@@ -132,6 +132,8 @@ pub struct Mount {
     pub ready_at: f64,
     pub burst_fired: u32,
     pub burst_started_s: f64,
+    /// The burst under way of a gun that fires from a store on its pilot's trigger (`charged`).
+    pub burst: charged::Burst,
     /// Ticks until it looks for a target again.
     pub pick_wait: u32,
     pub shots: i64,
@@ -206,6 +208,7 @@ impl Mount {
             ready_at: f64::NEG_INFINITY,
             burst_fired: 0,
             burst_started_s: 0.0,
+            burst: charged::Burst::default(),
             pick_wait: 0,
             shots: 0,
             battery: Battery::row(spec.barrels as usize, barrel_m.max(0.0), spec.cycle_s),
@@ -232,8 +235,10 @@ impl Mount {
 
     // The barrels its next shot leaves from.
     fn volley(&self) -> std::ops::Range<u32> {
-        let barrels = self.spec.barrels.max(1);
-        if !self.in_turn {
+        let mut barrels = self.spec.barrels.max(1);
+        if barrels == 1 && self.arc.is_some() {
+            barrels = self.battery.count.max(1) as u32; // one shot at a time out of each barrel its model has
+        } else if !self.in_turn {
             return 0..barrels;
         }
         let next = self.shots.rem_euclid(i64::from(barrels)) as u32;
@@ -431,6 +436,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         note_taken(mounts, owner_of, i, scratch);
         note_saved(mounts, owners, owner_of, world, i, now_s, scratch);
         arcs::refresh(mounts, i);
+        housemates::share(mounts, i);
         let m = &mut mounts[i];
         if m.house.is_some() {
             continue; // laid by `gun_house::step`
@@ -450,6 +456,9 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         };
         if !m.works || m.rate <= 0.0 || owner.is_dry(m) {
             m.rest();
+            if m.arc.is_some_and(|a| a.want.is_some()) {
+                arcs::idle(m, dt); // its housing turns for the other gun in it
+            }
             continue;
         }
         let basis = world.rows.bases[r];
@@ -549,7 +558,7 @@ fn fire_gun<F: Fn(i64) -> Option<usize>>(
     } else {
         tk::gate(&a, &gun, allowance, m.due_at(), now_s)
     };
-    if !open {
+    if !open || m.arc.is_some_and(|a| a.waits) {
         return;
     }
     let from = if m.hinged() { add(pivot, scale(a.axis, m.barrel_m as f32)) } else { line_from(m, pivot, frame.up) };
@@ -963,7 +972,9 @@ fn unit_or(v: Vector3, fallback: Vector3) -> Vector3 {
 }
 
 pub(crate) mod aim_again;
+mod charged;
 mod friends;
+mod housemates;
 mod launchers;
 pub(crate) mod one_by_one;
 mod locked_ahead;

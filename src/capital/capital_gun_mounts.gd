@@ -42,7 +42,7 @@ const KINDS: Array[String] = ["turret", "missile"]
 ## dictionaries `{name, weapon, section, kind, position, axis, zero, half_deg, pick_half_deg, on_axis, barrel_m, spec, packed,
 ## spread, capitals_only, on_trigger}` (body frame with the rotating pieces at rest; the last three from the hull's loadout lists of the same
 ## names), with `crossing_m`, `apart_m` (its barrels' spacing) and `at_point` for one locked ahead, `tubes` and `rounds_a_tube` for a launcher (0: none
-## given, so it never runs dry). A mount whose weapon has no spec is left out with a warning.
+## given, so it never runs dry), `captain_apart_s` (a captain's wait from one round to the next), with `tube_mouths` (from its place) and `round_rig` where each tube is seen (`CapitalTubeRounds`). A mount whose weapon has no spec is left out with a warning.
 static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var weapons: Variant = hardpoints.get("weapons", [])
@@ -97,6 +97,10 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 			var tubes: Dictionary = (CapitalData.hull_entry(String(type_id)).get("tubes", {}) as Dictionary).get(weapon, {})
 			m["tubes"] = int(tubes.get("a_launcher", 0))
 			m["rounds_a_tube"] = int(tubes.get("rounds_a_tube", 0))
+			m["captain_apart_s"] = float(tubes.get("captain_apart_s", m["spec"].launch_apart_s))
+			m["tube_mouths"] = PackedVector3Array((entry.get("tube_mouths", []) as Array).map(func(at: Variant) -> Vector3:
+				return JsonFile.vec3(at, Vector3.ZERO) - (m["position"] as Vector3)))
+			m["round_rig"] = str(entry.get("round_rig", ""))
 		if entry.has("rides"):
 			m["rides"] = str(entry["rides"])
 			m["rides_rig"] = CapitalGunHouse.rig_of(hardpoints, m["rides"])

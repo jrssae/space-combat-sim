@@ -110,10 +110,11 @@ fn toward<F: Fn(i64) -> Option<usize>>(m: &Mount, owner: &Owner, world: &GunWorl
     lead(world, (j, to), pivot, rows.velocities[r], &m.spec.pace(), 0.0, m.spec.lifetime_s)
 }
 
-/// Where the next round of launcher `m` at `pivot` starts from (World): its pivot, or for one that turns the mouth of the tube whose turn it is.
+/// Where the next round of launcher `m` at `pivot` starts from (World): the mouth of the tube whose turn it is, where its tubes or
+/// its barrels have places of their own, else its pivot.
 pub(super) fn mouth(m: &Mount, basis: &Basis, pivot: Vector3) -> Vector3 {
     if m.arc.is_none() {
-        return pivot;
+        return m.tubes.as_ref().map_or(pivot, |t| add(pivot, xform(basis, t.mouth())));
     }
     let next = m.shots.rem_euclid(m.battery.count as i64) as u32;
     m.battery.muzzle_at(&m.frame_at(basis, pivot), m.azimuth, m.elevation, next)

@@ -149,10 +149,10 @@ static func hurtable(hull_id: int) -> Damageable:
 	return damageable
 
 
-## Which hull answers for a piece in a blast: a rotor's capital (the whole ship's), else the piece itself.
+## Which hull answers for a piece in a blast: the capital's own for a rotor or a turning gun, so that a blast hurts a ship once; else the piece itself.
 static func owner_of(damageable: Damageable) -> int:
 	var rotor := damageable.body() as CapitalRotor
-	return rotor.capital.get_instance_id() if rotor != null and is_instance_valid(rotor.capital) else damageable.get_instance_id()
+	return rotor.capital.damageable.get_instance_id() if rotor != null and is_instance_valid(rotor.capital) else damageable.get_instance_id()
 
 
 ## The body a blast pushes for a piece: a rotor's capital, else the piece's own body (null for none).

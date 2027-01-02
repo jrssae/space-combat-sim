@@ -6,8 +6,9 @@ measured tables are ``parts/ea_omega_data``); this file stands the weapons and l
 names the damage sections. The loadout is ``data/capitals/loadouts.json``, ``ea_omega`` (M10-T03, Q53): each mount's
 ``weapon`` names the weapon that stands on it and each bay's ``craft`` and ``capacity`` what it launches.
 
-* 4 heavy plasma turrets on the forward spine's centre line, two above and two below;
-* 12 pulse turrets on the spines' corners: one ring of four forward, two rings aft;
+* 4 heavy plasma mounts in the forward gun houses, two above and two below;
+* 12 pulse turrets on the spines' corners: one ring of four forward, two rings aft, the forward four the heavy plasma's too. What turns on
+  a house's ring is a model of its own, ``ea_omega_turret_r`` or ``_l``, by the side its heavy barrel is on;
 * 6 sweeping beams: one on each shield's pod covering the fore hemisphere, four on the skirt's corners covering the aft;
 * 2 missile batteries on the aft spine, above and below, over the magazine;
 * 8 interceptors along the flanks;
@@ -26,6 +27,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
+from collections.abc import Callable
 
 import numpy as np
 
@@ -49,7 +51,9 @@ from ..parts import ea_omega_bow as bow
 from ..parts import ea_omega_collars as collars
 from ..parts import ea_omega_command as command
 from ..parts import ea_omega_engines as engines
+from ..parts import capital_gun_rigs as rigs
 from ..parts import ea_omega_guns as guns
+from ..parts import ea_omega_turret as turret
 from ..parts import ea_omega_housing as housing
 from ..parts import ea_omega_hub as hub
 from ..parts import ea_omega_marks as marks
@@ -61,9 +65,10 @@ from ..parts.capital_flush import set_back_flush_parts
 from ..styles import Style
 from ..styles.ea_capital import DEFAULT_LOOK
 from ..styles.ea_omega import ea_omega as ea_omega_style
+from ..styles.ea_omega import gun_style
 
 ASSET_ID = "ea_omega"
-GENERATOR_VERSION = 5
+GENERATOR_VERSION = 6
 SHIP_CLASS = "capital"
 LENGTH_M = om.LENGTH_M
 DRUM_SPIN_RAD_S = 0.1  # about a third of a g at the arms' bodies, a turn a minute as the show's
@@ -130,16 +135,26 @@ def _pulse_turret(seat: guns.Seat, s: Style) -> cp.Module:
     ya, yb = sorted((sign * y0, sign * y1))
     plan = ((x0, -half), (x1 - PLATFORM_CUT, -half), (x1, PLATFORM_CUT - half), (x1, half - PLATFORM_CUT), (x1 - PLATFORM_CUT, half), (x0, half))
     platform = cs.convex("mount_platform", [(x, y, z + dz) for x, dz in plan for y in (ya, yb)], s, om.DARK, skin=cp.SKIN_FITTING)
-    gun = weapons.turret_mount(name, 20.0, s, elevation_deg=TURRET_ARC).hardpoints[0]
-    pivot = dataclasses.replace(gun, position=seat.pivot, forward=np.array(seat.forward), up=np.array(seat.up), params={**gun.params, "weapon": PULSE})
     house = guns.seat_module(seat, s)
-    turret = cs.compound(name, [house, platform, foot])
-    return dataclasses.replace(turret, hardpoints=(pivot, _seat_point(seat)))
+    stand = cs.compound(name, [house, platform, foot])
+    own = () if seat.name in PLASMA_HOUSES else (_gun_in_house(name, seat, PULSE, 20.0, s),)
+    return dataclasses.replace(stand, hardpoints=(*own, _seat_point(seat)))
+
+
+# The forward houses' two weapons: the heavy plasma's mounts there, starboard and port. Each house is the plasma's, the pulse guns go with it.
+PLASMA_HOUSES = {"pulse_fore_top": ("plasma_top_1", "plasma_top_2"), "pulse_fore_low": ("plasma_low_1", "plasma_low_2")}
+
+
+def _gun_in_house(name: str, seat: guns.Seat, weapon: str, length_m: float, s: Style, side: float = 1.0, **more: str) -> cp.Hardpoint:
+    """A weapon's mount in the turret on a seat (``side`` -1: on its port twin)."""
+    gun = weapons.turret_mount(name, length_m, s, elevation_deg=TURRET_ARC).hardpoints[0]
+    params = {**gun.params, "weapon": weapon, **guns.turning(seat, side), **more}
+    return dataclasses.replace(gun, position=guns.mount_at(seat) * (side, 1.0, 1.0), forward=np.array(seat.forward), up=np.array(seat.up), params=params)
 
 
 def _seat_point(seat: guns.Seat) -> cp.Hardpoint:
     """Where a gun the model shows stands, for the mounts that ride on it (written to ``hardpoints.json``'s ``seats``)."""
-    return cp.Hardpoint(f"seat_{seat.name}_r", cp.SEAT, seat.pivot, seat.forward, seat.up)
+    return cp.Hardpoint(f"seat_{seat.name}_r", cp.SEAT, guns.mount_at(seat), seat.forward, seat.up)
 
 
 def weapon_modules(s: Style) -> list[cp.Module]:
@@ -154,14 +169,15 @@ def weapon_modules(s: Style) -> list[cp.Module]:
     # pulse cannon and a fore beam each, all locked ahead; the red pods the other interceptors and the missiles; the stern's barrels the aft beams and
     # the stern's interceptors. No mount stands where the model shows no gun.
     seats = {seat.name: seat for seat in guns.seats()}
-    for seat in seats.values():
-        add(SEAT_SECTIONS[seat.name.split("_")[1]], _pulse_turret(seat, s), cp.RIGHT)
-    plasma = []  # on the forward houses' pivots, as the pulse turrets they share
-    for name, sx, deck in (("plasma_top_1", 1.0, "top"), ("plasma_top_2", -1.0, "top"), ("plasma_low_1", 1.0, "low"), ("plasma_low_2", -1.0, "low")):
-        seat = seats[f"pulse_fore_{deck}"]
-        gun = weapons.turret_mount(name, 24.0, s, elevation_deg=TURRET_ARC).with_params(weapon=PLASMA).hardpoints[0]
-        plasma.append(dataclasses.replace(gun, position=seat.pivot * (sx, 1.0, 1.0), forward=np.array(seat.forward), up=np.array(seat.up)))
-    add("spine_fore", _carrier("plasma_on_gun_houses", plasma, s))
+    for name, seat in sorted(seats.items(), key=lambda item: item[0] not in PLASMA_HOUSES):  # the forward ring's first
+        add(SEAT_SECTIONS[name.split("_")[1]], _pulse_turret(seat, s), cp.RIGHT)
+    shared = []  # the forward houses' two weapons: the heavy plasma, whose houses they are, and the pulse guns
+    for house, names in PLASMA_HOUSES.items():
+        for name, side in zip(names, ("r", "l"), strict=True):
+            sx = 1.0 if side == "r" else -1.0
+            shared.append(_gun_in_house(name, seats[house], PLASMA, 24.0, s, sx))
+            shared.append(_gun_in_house(f"{house}_{side}", seats[house], PULSE, 20.0, s, sx, housing_of=name))
+    add("spine_fore", _carrier("plasma_on_gun_houses", sorted(shared, key=lambda h: h.params["weapon"] != PULSE), s))
     z_mid = guns.POD_GRIDS[1][2] + guns.POD_PITCH
     missiles = [weapons.missile_launcher(name, (3, 4), 5.0, s).mounted((sx * guns.POD_OUT, sy * guns.POD_ROW_Y, z_mid), (sx, 0.0, 0.0))
                 .with_params(weapon=MISSILE).hardpoints[0] for name, sx, sy in (("missile_top", 1.0, 1.0), ("missile_low", -1.0, -1.0))]
@@ -488,4 +504,15 @@ def build(ctx: BuildContext) -> AssetOutputs:
     return cap.build(spec(str(ctx.option("look", DEFAULT_LOOK)), float(ctx.option("drum_deg", REST_DRUM_DEG))), ctx)
 
 
-__all__ = ["ASSET_ID", "GENERATOR_VERSION", "HULL_SLICES", "HULL_SLICE_Z", "LENGTH_M", "PIECES", "REST_DRUM_DEG", "SECTIONS", "SHIP_CLASS", "build", "modules", "spec"]
+def _build_turret(hand: int) -> Callable[[BuildContext], AssetOutputs]:
+    def made(ctx: BuildContext) -> AssetOutputs:
+        paint = gun_style()
+        return rigs.write_rig(ctx, turret.rig(hand, paint), paint, {}, turret.rig_shapes(hand))
+
+    return made
+
+
+build_turret_r, build_turret_l = _build_turret(1), _build_turret(-1)  # what turns on a gun house's ring, its heavy barrel right or left
+
+
+__all__ = ["ASSET_ID", "GENERATOR_VERSION", "HULL_SLICES", "HULL_SLICE_Z", "LENGTH_M", "PIECES", "REST_DRUM_DEG", "SECTIONS", "SHIP_CLASS", "build", "build_turret_l", "build_turret_r", "modules", "spec"]

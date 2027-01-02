@@ -1,4 +1,4 @@
-"""The Warlock's guns: its 36 turrets, the two long bow cannons and the torpedo pods' tubes.
+"""The Warlock's guns: its 36 turrets, the two particle cannons in the big drums over the launch bay and the torpedo pods' tubes.
 
 **Turrets.** Twelve big twin turrets and twenty-four small ones, each on the source model's own seat
 (``parts/ea_warlock_data/seats.json``), drawn in ``parts/ea_warlock_turrets.py``: the house turns all the way round on its ring and the
@@ -46,9 +46,10 @@ TILT_DEG = (-10.0, 80.0)  # how far the barrels dip and rise; the hull stops the
 ARCS_FILE = Path(__file__).with_name("ea_warlock_data") / "arcs.json"  # each turret's floor by bearing, written by tools/refview/ea_warlock_arcs.py
 FORE_M = {BIG: 30.0, SMALL: 5.0}  # how much of a barrel behind its muzzle stands clear of the house
 MUZZLE_CLEAR_M = 1.0  # a barrel's collision ends this short of its muzzle, so a shot starts outside it
-# The two bow cannons: where a shot starts, just outside the upper cannon's bore and the boom's lens, and how wide each beam is. The
-# torpedo pods' six tubes a side: their mouths' z, the tubes' x to starboard and y, and a mouth's width.
-BOW_CANNONS = {"cannon_upper": ((*fore.CANNON_XY, fore.MUZZLE_Z - 0.5), 2.0 * fore.CANNON_BORE_M), "cannon_boom": ((0.0, -62.0, 24.0), 12.0)}
+# The two particle cannons are the big drums side by side over the launch bay: where each beam starts, just outside the drum's round mouth,
+# and how wide that mouth is. The long barrel over the bow and the boom under it fire nothing.
+DRUM_MOUTH_Z, DRUM_MOUTH_M = fore.SHIELD_Z - fore.DRUM[-1][0] * fore.BIG_DRUM[0], 2.0 * fore.DRUM[-2][1] * fore.BIG_DRUM[1]
+# The torpedo pods' six tubes a side: their mouths' z, the tubes' x to starboard and y, and a mouth's width.
 POD_FACE_Z, POD_TUBE_X, POD_TUBE_Y, POD_TUBE_M = fore.TUBE_MOUTH_Z, fore.TUBE_X, fore.TUBE_Y, 2.0 * fore.TUBE_M
 
 
@@ -140,12 +141,25 @@ def turret_points() -> list[cp.Hardpoint]:
 
 
 def fixed_points() -> list[cp.Hardpoint]:
-    """The two bow cannons, locked ahead, and the pods' torpedo tubes."""
-    out = [crossing.locked_ahead(cp.Hardpoint(name, cp.BEAM, at, AHEAD, UP, {"weapon": HEAVY, "aperture_m": wide})) for name, (at, wide) in BOW_CANNONS.items()]
-    for side, sign in (("r", 1.0), ("l", -1.0)):
+    """The two particle cannons, locked ahead, and the pods' torpedo tubes, each tube with its own mouth, the outermost first."""
+    sides = (("r", 1.0), ("l", -1.0))
+    x, y = fore.BIG_DRUM_XY
+    out = [crossing.locked_ahead(cp.Hardpoint(f"particle_{side}", cp.BEAM, (sign * x, y, DRUM_MOUTH_Z - 0.5), AHEAD, UP, {"weapon": HEAVY, "aperture_m": round(DRUM_MOUTH_M, 2)})) for side, sign in sides]
+    for side, sign in sides:
         at = (sign * POD_TUBE_X[1], 0.5 * sum(POD_TUBE_Y), POD_FACE_Z)
-        out.append(cp.Hardpoint(f"torpedoes_{side}", cp.MISSILE, at, AHEAD, UP, {"weapon": TORPEDO, "cells": [3, 2], "cell_m": POD_TUBE_M, "arc_deg": 60.0}))
+        mouths = [(sign * tx, ty, POD_FACE_Z) for ty in POD_TUBE_Y for tx in reversed(POD_TUBE_X)]
+        params = {"weapon": TORPEDO, "cells": [3, 2], "cell_m": POD_TUBE_M, "arc_deg": 60.0, "tube_mouths": mouths, "round_rig": ROUND_RIG}
+        out.append(cp.Hardpoint(f"torpedoes_{side}", cp.MISSILE, at, AHEAD, UP, params))
     return out
+
+
+ROUND_RIG, ROUND_VERSION = "ea_warlock_torpedo", 1  # what shows in a loaded tube, one model for all twelve
+
+
+def round_rig(style: Style) -> kit.Rig:
+    """The head of a torpedo as it shows in its tube, the model's origin in the tube's mouth. The game draws one in each loaded tube."""
+    drawn = Mesh.concatenate([_mesh([shape], style) for shape in fore.torpedo_head()])
+    return kit.Rig(ROUND_RIG, ROUND_VERSION, (kit.Node(kit.YAW, (("head", drawn),)),), (0.0, 0.0, 0.0), ((0.0, 0.0, 0.0),), volley=1, deploy_s=0.0, atlas_px=256, panel_m=4.0)
 
 
 def at_rest(style: Style) -> list[tuple[str, Mesh]]:
@@ -161,5 +175,5 @@ def at_rest(style: Style) -> list[tuple[str, Mesh]]:
     return out
 
 
-__all__ = ["ARCS_FILE", "BIG", "RIG_VERSION", "SMALL", "WEAPON", "asset_id", "at_rest", "bearing", "fixed_points", "floors", "mount_name", "muzzles", "pin", "reach", "rig", "shapes",
+__all__ = ["ARCS_FILE", "BIG", "RIG_VERSION", "ROUND_RIG", "SMALL", "WEAPON", "asset_id", "at_rest", "bearing", "fixed_points", "floors", "mount_name", "muzzles", "pin", "reach", "rig", "round_rig", "shapes",
            "turret_points"]

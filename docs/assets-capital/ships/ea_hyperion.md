@@ -7,7 +7,7 @@ and Q253 (`docs/milestones/m10/decisions.md`), the task's notes `docs/milestones
 
 | What | Where |
 |---|---|
-| Generator | `tools/procgen/assets/ea_hyperion.py` (`GENERATOR_VERSION` 3; one look, `a`): the guns' places, the damage sections |
+| Generator | `tools/procgen/assets/ea_hyperion.py` (`GENERATOR_VERSION` 4; one look, `a`): the guns' places, the damage sections |
 | The structure's index | `tools/procgen/parts/ea_hyperion.py` |
 | Sizes, and which picture overrules the model where | `tools/procgen/parts/ea_hyperion_dims.py` |
 | Nose, forward hull, deck, keel pod, chin array, side wings | `tools/procgen/parts/ea_hyperion_fore.py` |
@@ -54,6 +54,10 @@ spine, module and engine block. Eight are waived, each for the picture that over
 ### Hardpoints
 
 The capital contract (`docs/assets-capital/shared.md`), the counts `data/capitals/loadouts.json`'s (Q216).
+
+On each of the eight domes the hood turns all the way round and the twin barrels tilt, from 5 degrees below level (an interceptor's: level) to 85 above, and
+rest 30 above it. They are models of their own by the dome's size, `ea_hyperion_dome_small`, `_deck`, and `_flank` (696 triangles each); the hull
+holds the dome. No bearing or tilt brings a barrel into the hull.
 
 | Weapon | Mounts | Where |
 |---|---|---|

@@ -1,6 +1,6 @@
 """The Omega's gun houses (M10-T68, the spec's ``gun_houses`` region): twelve in three rings of four at z 424, 1 016 and 1 139,
 each a house on a platform over a spine's corner, all measured from the Agamemnon. Each house is a turret's seat (:func:`seats`):
-the pulse turrets (``assets/ea_omega.py``) are these houses themselves, drawn by ``ea_omega_turret.py`` at the model's sizes, their pivots on the houses' middles, so no second turret
+the pulse turrets (``assets/ea_omega.py``) are these houses themselves, drawn by ``ea_omega_turret.py`` at the model's sizes (what turns is a model of its own), their pivots on their rings' middles, so no second turret
 is ever drawn over one (the maintainer, 2026-12-03: turrets only where the model has them). Also the numbers the other weapon
 mounts take their places from: the red pod grids (missiles and interceptors on them) and the greeble wrapper.
 Frame and numbers as ``parts/ea_omega.py``'s.
@@ -76,9 +76,21 @@ def seats() -> list[Seat]:
 
 
 def seat_module(seat: Seat, s: Style) -> cp.Module:
-    """A gun house as the turret it is, with its collision."""
+    """What stands still of a gun house's turret, with its collision."""
     way = (seat.pivot, seat.up[1], -seat.forward[2])
     return cp.module(seat.name, gw.mesh(turret.pieces(*way), s), turret.shapes(seat.name, *way), skin=cp.SKIN_FITTING)
+
+
+def mount_at(seat: Seat) -> np.ndarray:
+    """Where the turret on a seat turns, and so where the weapons in it stand."""
+    return turret.axis(seat.pivot, seat.up[1], -seat.forward[2])
+
+
+def turning(seat: Seat, side: float = 1.0) -> dict:
+    """What a weapon's mount on a seat (``side`` -1: on its port twin) says of the model that turns there."""
+    way = 1.0 if seat.forward[2] < 0.0 else -1.0
+    arc = {"side": "round", "from_deg": -180.0, "to_deg": 180.0, "rest_deg": 0.0 if way > 0.0 else 180.0, "tilt_deg": list(turret.TILT_DEG), "barrels_meet": True}
+    return {"rig": turret.RIGS[turret.hand(seat.up[1], way, side)], "rig_up": list(seat.up), "arc": arc}
 
 
 def _key(p) -> tuple[float, ...]:
@@ -93,4 +105,4 @@ def modules(s: Style) -> list[cp.Module]:
     return om.fitting_list("gun_house_fittings", rest, s, roles=om.DARK) if rest else []
 
 
-__all__ = ["POD_BASE", "POD_COUNT", "POD_GRIDS", "POD_OUT", "POD_PITCH", "POD_R", "POD_ROW_Y", "RINGS", "Seat", "greeble", "modules", "seat_module", "seats"]
+__all__ = ["POD_BASE", "POD_COUNT", "POD_GRIDS", "POD_OUT", "POD_PITCH", "POD_R", "POD_ROW_Y", "RINGS", "Seat", "greeble", "modules", "mount_at", "seat_module", "seats", "turning"]

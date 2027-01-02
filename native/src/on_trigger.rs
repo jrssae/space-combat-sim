@@ -17,7 +17,7 @@ pub struct OnTrigger {
     pub part: [f32; 3],
     /// A gun that aims by itself has that target inside its cone (written by the gun's own step).
     pub bears: bool,
-    /// Presses in that mode a launcher has not answered with a round yet (`one_by_one`).
+    /// Presses in that mode not answered yet: by a launcher with a round (`one_by_one`), by a gun of bursts at its next tick (`charged`).
     pub presses: u8,
 }
 

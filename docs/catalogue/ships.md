@@ -27,7 +27,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `capital_test_cruiser` | earth_alliance | capital (cruiser) | 300.0 x 60.0 x 45.6 | 20000 | none | yes | no |
 | `ea_omega` | earth_alliance | capital (destroyer) | 1714.3 x 272.5 x 619.6 | 30000 | none | yes | no |
 | `ea_nova` | earth_alliance | capital (dreadnought) | 1455.0 x 275.4 x 432.1 | 37000 | none | no | no |
-| `ea_hyperion` | earth_alliance | capital (destroyer) | 1188.1 x 307.8 x 340.6 | 17000 | none | yes | no |
+| `ea_hyperion` | earth_alliance | capital (destroyer) | 1188.1 x 307.8 x 322.0 | 17000 | none | yes | no |
 | `ea_explorer` | earth_alliance | capital (dreadnought) | 6103.0 x 845.6 x 2525.8 | 60000 | none | yes | no |
 | `ea_aegis` | earth_alliance | platform (cruiser) | 219.4 x 347.8 x 378.0 | 10000 | none | no | no |
 | `ea_warlock` | earth_alliance | capital (dreadnought) | 1992.5 x 576.3 x 319.5 | 53000 | none | yes | no |

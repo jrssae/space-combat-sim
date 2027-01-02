@@ -39,7 +39,7 @@ native/src/voice_kernels.rs, voice_rows.rs   ScsSimCore.ships_near(centre, radiu
   `gun_railgun`, `gun_heavy` pitched down and lengthened; `interceptor_fire` is the old light turret pulse, kept for the
   batteries. `GunSounds` maps a weapon to its shot (particle cannons, beams, missiles: none); `CapitalGuns.shot_fired` and the
   grid's `StationGrid.SOUND_NAME` feed it. In play a ship's (a turret's, a grid mount's) next shot fades its last tail out in
-  40 ms (`ShotTails`; `AudioDirector.play_shot(..., owner)`), so each holds at most two voices; every shot is ±4 % off pitch.
+  40 ms (`ShotTails`; `AudioDirector.play_shot(..., owner)`), so each holds at most two voices; on a capital each weapon has a voice of its own, and on the player's own ship three, so a burst's shots overlap and ring out (`CapitalWeaponSounds.gun_owner`); every shot is ±4 % off pitch.
 - **Capitals' event sounds (M10-T156).** `CapitalSounds` (`src/audio/capital_sounds.gd`, the director's) plays a hull's
   `launch`, `bay_doors` and `breakup` slots (`HullSounds`): a craft flying free of its bay or cradle (`CarrierDock.launched`),
   at the craft; a roll-up door starting to open or shut (`BayDoorNode.moving`, once a move), at the door; a wreck's section

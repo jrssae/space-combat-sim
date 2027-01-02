@@ -126,7 +126,8 @@ static func _weapons(ship: CapitalShip) -> Dictionary:
 	var packed := PackedFloat64Array()
 	var hardpoints: Dictionary = ship.hardpoints()
 	var dry: PackedStringArray = _dry(ship)
-	for m: Dictionary in CapitalGunMounts.of_hardpoints(hardpoints, ship.type_id):
+	var guns: Array[Dictionary] = CapitalGunMounts.of_hardpoints(hardpoints, ship.type_id)
+	for m: Dictionary in guns:
 		var p: PackedFloat64Array = m["packed"]
 		var kind: int = MOUNT_TURRET
 		if p[0] > 0.5:
@@ -134,6 +135,9 @@ static func _weapons(ship: CapitalShip) -> Dictionary:
 		elif bool(m["on_axis"]):
 			kind = MOUNT_HINGED if m.has("arc") or m.get("at_point", false) else MOUNT_FIXED  # these find a target's height by themselves
 		var dps: float = p[2] * p[3] * p[4] / maxf(p[6], 0.01) * maxi(int(m.get("tubes", 1)), 1)
+		if float(m.get("captain_apart_s", 0.0)) > (m["spec"] as WeaponSpec).launch_apart_s:  # its captain holds more tubes than that back
+			var alike: int = guns.filter(func(other: Dictionary) -> bool: return other["weapon"] == m["weapon"]).size()
+			dps = minf(dps, p[2] * p[3] * p[4] / (float(m["captain_apart_s"]) * alike))
 		_add(names, packed, m["name"], m["position"], m.get("cone_axis", m["axis"]), m.get("cone_half_deg", m["half_deg"]), dps, p[8], kind, int(p[1]), ship, dry)
 	for m: Dictionary in CapitalGunMounts.interceptors_of(hardpoints, ship.type_id):
 		_add(names, packed, m["name"], m["position"], m.get("cone_axis", m["axis"]), m.get("cone_half_deg", m["half_deg"]), 0.0, 0.0, MOUNT_PD, ROLE_PD, ship)

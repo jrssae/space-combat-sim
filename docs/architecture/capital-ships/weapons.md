@@ -107,8 +107,7 @@ native/src/relations.rs             Relations: how factions regard each other (S
 
 - **Mounts.** Every `turret` and `missile` mount of a capital's hardpoints whose weapon has a bolt or launcher `WeaponSpec`
   (`assets/weapons/<id>.tres`, T03's numbers; `barrels` bolts a shot, or one after the other, each once a cycle, with `barrels_in_turn`; `burst_shots` a burst; the hull's `damage_scale` on an
-  anti-capital weapon, Q54; a hull's own `weapon_damage` in place of a weapon's usual damage, its mines' too: the Vorchan II hits
-  1.8 times as hard, Q185). Three shapes: a **turret** covers the cone round its base's up down to its lowest elevation (the
+  anti-capital weapon, Q54; a hull's own `weapon_damage` in place of a weapon's usual damage, its mines' too, Q185). Three shapes: a **turret** covers the cone round its base's up down to its lowest elevation (the
   usual 10 deg below the base) and slews at its traverse and elevation rates; a **fixed gun** (traverse under 90 deg:
   the Nova's 4 fixed pairs, Q71) aims only within its gimbal round its `forward` and holds targets in a
   cone 25 deg wider, so the helm can bring one onto its line; a **launcher** covers 120 deg round its cells' axis (its rounds climb
@@ -162,8 +161,8 @@ native/src/relations.rs             Relations: how factions regard each other (S
   and `torpedo`, `CapitalGuns.warhead_blast`). A ship's own rounds pass through its rotating sections as through
   its hull (`Rows::is_part_of`). Interceptors (§22.8) see missiles as missile-kind bolts of their weapon's toughness.
 - **Tubes and stock** (Q486, Q491; `one_by_one.rs`, `CapitalTubes`). A hull's `tubes`: the tubes a launcher has, the rounds for each
-  (EA 4 and 40, Drazi 12 and 60). A tube reloads by itself, `cycle_s` from the moment it fired. One weapon's launchers fire
-  in turn from one stock: a captain's `apart_s` apart, a pilot's one a press. Lost launchers take their tubes, not the rounds. **Nothing fills the
+  (EA 4, 40; Warlock 12, 48; Drazi 12, 60). A tube reloads by itself, `cycle_s` from the moment it fired. One weapon's launchers fire
+  in turn from one stock: a captain's `apart_s` apart (the Warlock's 5 s, `captain_apart_s`), a pilot's one a press. Lost launchers take their tubes, not the rounds. `tube_mouths`, `round_rig`: each tube's round shows. **Nothing fills the
   stock** but a new ship (`Combatant.rearm`). The far tier takes from it too; the brain counts no dry launcher (`BrainMount::dry`).
 - **Captains save their rounds for big ships** (Q506; `saving.rs`). A launcher that fires by itself takes no fighter while a hostile
   capital fights on within 15 km, nor one that another gun of its ship meant for fighters can hit. A pilot's order on a fighter counts first.
@@ -176,11 +175,9 @@ native/src/relations.rs             Relations: how factions regard each other (S
   its faction's transponder from its spawn (Q55; `CapitalShip` calls `disguise_as`), and a disguised shooter's shot at the
   player or a friend of its transponder gives it away (`Transponder.note_shot_at`), as a hit does.
 - **Threads.** All on the main thread, from `SimCore.step_now` after the station turrets and before the bolts move, over the
-  rows of the tick's sync, in mount order, the spread from a hash of the mount and the tick: 1 and 6 threads fire and land the
-  same byte for byte (`test_capital_gun_threads`).
+  rows of the tick's sync, in mount order, the spread from a hash of the mount and the tick: 1 and 6 threads agree (`test_capital_gun_threads`).
 - **Cost** (release library, debug Godot): about 0.6 us per mount holding a target a tick (its lead and slew), well under that
-  idle; 8 Omegas (144 mounts) firing broadside 3 km apart, median 41 to 55 us a tick (p99 about 300);
-  held, 5 to 10 us.
+  idle; 8 Omegas (144 mounts) firing 3 km apart, median 41 to 55 us a tick (p99 about 300); held, 5 to 10.
 - **Console.** `gun [info|fire [player|selection|<capital name>]|clear|hold|free]` on the `capital` command's focus; provider
   `capital_guns` (`info.md`).
 - **Tests.** Rust `capital_gun_kernels::tests` (launcher reach, a round that speeds up, lead and cycle, friends and range, arcs, roles,

@@ -509,7 +509,7 @@ impl ScsCapitalGuns {
         let mut n = 0;
         for m in self.mounts.iter_mut().filter(|m| m.owner == body) {
             m.load();
-            m.burst_fired = 0;
+            (m.burst_fired, m.burst) = (0, Default::default());
             m.pick_wait = 0;
             m.target = 0;
             n += 1;

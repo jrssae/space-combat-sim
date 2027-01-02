@@ -3,7 +3,8 @@ beam emitters in the side wings' fronts and the four round covers of the torpedo
 
 A roof cannon's cradle and barrels tilt, so they are a model of their own (:func:`cannon_rig`), one for both sides; the hull carries the cheeks.
 
-A dome turret is built on a mount (+y its normal, -z its front) and rests as the pictures show it, its twin barrels raised from the hood."""
+A dome turret is built on a mount (+y its normal, -z its front). The hull carries the smooth dome; the hood that turns round it and the twin
+barrels that tilt in it are models of their own (:func:`dome_rig`), resting as the pictures show them, the barrels raised."""
 
 from __future__ import annotations
 
@@ -25,46 +26,85 @@ REST_DEG = 30.0  # a dome's barrels at rest, about as the deck's and the crown's
 HOOD_W = 0.35  # the hood's half width over the dome's radius (the flank dome of (6))
 
 
-def dome_turret(name: str, radius: float, s: Style, kind: str = cp.TURRET, elevation_deg: tuple[float, float] = (-5.0, 85.0), squash: float = 1.0) -> tuple[cp.Module, cp.Module]:
-    """A smooth dark dome under a raised hood that runs over it from front to back with a gun block at its crown, and its twin barrels. The
-    barrels are a greeble: they do not move with the aim, so as solid parts they would block the turret's own shots ahead."""
-    r = radius
-    dark, dome_mat, hood_mat = s.material("dark_steel"), s.material("turret_dome"), "turret_hood"
+DOME_TILT_DEG, INTERCEPTOR_TILT_DEG = (-5.0, 85.0), (0.0, 90.0)
+# The models of what turns on a dome, each for the domes up to a radius: a hood built for 15.3 m sits on the tower's 15.6 and the drums' 15.0.
+DOME_RIGS, DOME_RIG_VERSION = {15.3: "ea_hyperion_dome_small", 21.3: "ea_hyperion_dome_deck", 23.0: "ea_hyperion_dome_flank"}, 1
+DOME_SEEN_RAD = 0.003  # a hood is as long as two of its barrels, so it draws from further off than a bare pair
+
+
+def dome_rig_radius(radius: float) -> float:
+    """The radius the model that stands on a dome of ``radius`` is built for."""
+    return min(DOME_RIGS, key=lambda r: abs(r - radius))
+
+
+def _dome_heights(r: float) -> tuple[float, float]:
     foot = 0.06 * r
-    arc = [(foot + squash * r * np.sin(a), r * np.cos(a)) for a in np.linspace(0.0, 0.5 * np.pi, 13)[1:-1]]
-    profile = [(0.0, 0.0), (0.0, 1.07 * r), (foot, 1.07 * r), (foot, r), *arc, (foot + squash * r, 0.0)]
-    dome = cs.round_body("dome", (0.0, 0.0, 0.0), (0.0, foot + squash * r, 0.0), profile, s, [dark, dark, dark, *([dome_mat] * 12)], sides=40, creases={1, 2, 3}, skin=cp.SKIN_FITTING)
-    # The hood: a band standing proud of the dome from low on its back, over the crown, to half way down its front.
+    return foot, foot + r  # the foot's top, the crown
+
+
+def dome_turret(name: str, radius: float, s: Style, kind: str = cp.TURRET) -> cp.Module:
+    """What stands still of a dome turret: the smooth dark dome on its foot. What turns on it is the model its mount names (:func:`dome_rig`);
+    the mount stands on the dome's axis, as high as the barrels' trunnion."""
+    r = radius
+    dark, dome_mat = s.material("dark_steel"), s.material("turret_dome")
+    foot, top = _dome_heights(r)
+    arc = [(foot + r * np.sin(a), r * np.cos(a)) for a in np.linspace(0.0, 0.5 * np.pi, 13)[1:-1]]
+    profile = [(0.0, 0.0), (0.0, 1.07 * r), (foot, 1.07 * r), (foot, r), *arc, (top, 0.0)]
+    dome = cs.round_body("dome", (0.0, 0.0, 0.0), (0.0, top, 0.0), profile, s, [dark, dark, dark, *([dome_mat] * 12)], sides=40, creases={1, 2, 3}, skin=cp.SKIN_FITTING)
+    held = cs.round_body("dome", (0.0, 0.0, 0.0), (0.0, top, 0.0), [(0.0, 1.07 * r), *((d, 1.01 * w_) for d, w_ in arc[1::4]), (foot + 1.01 * r, 0.12 * r)], s, sides=16).shapes
+    tilt = INTERCEPTOR_TILT_DEG if kind == cp.INTERCEPTOR else DOME_TILT_DEG
+    built = dome_rig_radius(r)
+    turn = {"side": "round", "from_deg": -180.0, "to_deg": 180.0, "rest_deg": 0.0, "tilt_deg": list(tilt), "rest_tilt_deg": REST_DEG, "barrels_meet": True}
+    params = {"traverse_deg": 180.0, "elevation_deg": list(tilt), "rig": DOME_RIGS[built], "rig_up": (0.0, 1.0, 0.0), "arc": turn}
+    length = round(DOME_BARREL * built, 3)
+    params |= {"radius_m": round(r, 3)} if kind == cp.INTERCEPTOR else {"barrel_m": length, "barrels": 2}
+    point = cp.Hardpoint(name, kind, (0.0, top + PIN_UP * r, 0.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0), params)
+    shapes = tuple(q.renamed(f"{name}_{k}") for k, q in enumerate(held))
+    return dataclasses.replace(cs.compound(name, [dome]), hardpoints=(point,), shapes=shapes, fine=0.5)
+
+
+PIN_UP, PIN_AHEAD, DOME_BARREL = 0.06, 0.12, 1.02  # the trunnion over the crown and ahead of the axis, and a barrel's length, over the radius
+
+
+def dome_rig(radius: float, s: Style) -> kit.Rig:
+    """What turns on a dome of ``radius``: the raised hood that runs over it from front to back with the gun block at its crown, and the twin
+    barrels that tilt out of the block. Its origin is the mount: on the dome's axis, as high as the trunnion."""
+    r = radius
+    foot, top = _dome_heights(r)
+    down = np.array([0.0, -(top + PIN_UP * r), 0.0])
     w, lift = HOOD_W * r, 0.055 * r
     rings = []
     for a in np.radians(np.linspace(12.0, 142.0, 15)):  # from the back over the top
         c, d = np.cos(a), np.sin(a)
-        out = [(x, foot + squash * (r * k) * d, (r * k) * c) for x, k in ((w, 0.9), (w, 1.0 + 0.6 * lift / r), (w - 0.5 * lift, 1.0 + lift / r), (-w + 0.5 * lift, 1.0 + lift / r), (-w, 1.0 + 0.6 * lift / r), (-w, 0.9))]
-        rings.append(np.array(out))
-    hood = lofts.shell("hood", rings, s, hood_mat, [], skin_kind=cp.SKIN_FITTING, covered=False)
-    top = foot + squash * r
-    block = [(sx * bx, y, z) for sx in (-1.0, 1.0) for bx, y, z in ((0.3 * r, top - 0.12 * r, 0.3 * r), (0.3 * r, top - 0.14 * r, -0.34 * r), (0.2 * r, top + 0.19 * r, 0.12 * r), (0.2 * r, top + 0.16 * r, -0.2 * r))]
-    gun_block = cs.convex("block", block, s, dataclasses.replace(DARK, side="turret_hood", deck="turret_hood"), skin=cp.SKIN_FITTING)
-    pivot = np.array([0.0, top + 0.06 * r, -0.12 * r])
-    along = np.array([0.0, np.sin(np.radians(REST_DEG)), -np.cos(np.radians(REST_DEG))])
-    length, bore_r = 1.02 * r, max(0.032 * r, 0.42)
+        out = [(x, foot + (r * k) * d, (r * k) * c) for x, k in ((w, 0.9), (w, 1.0 + 0.6 * lift / r), (w - 0.5 * lift, 1.0 + lift / r), (-w + 0.5 * lift, 1.0 + lift / r), (-w, 1.0 + 0.6 * lift / r), (-w, 0.9))]
+        rings.append(np.array(out) + down)
+    hood = lofts.shell("hood", rings, s, "turret_hood", [], skin_kind=cp.SKIN_FITTING, covered=False)
+    block = cs.convex("block", [tuple(np.array(p) + down) for p in _block_corners(r)], s, dataclasses.replace(DARK, side="turret_hood", deck="turret_hood"), skin=cp.SKIN_FITTING)
+    length, bore_r = DOME_BARREL * r, max(0.032 * r, 0.42)
     bar, bore = s.material("barrel"), s.material("bore")
-    guns = []
-    for x in (-0.1 * r, 0.1 * r):
-        a = pivot + (x, 0.0, 0.0)
-        profile = [(0.0, 0.0), (0.0, 1.9 * bore_r), (0.45 * length, 1.9 * bore_r), (0.5 * length, bore_r), (0.93 * length, bore_r), (0.93 * length, 1.35 * bore_r), (length, 1.35 * bore_r), (length, 0.6 * bore_r),
-                   (length - 1.6 * bore_r, 0.0)]
-        gun = cs.round_body("gun", a, a + length * along, profile, s, [bar, bar, bar, bar, bar, bar, bar, bore], sides=18, creases={1, 2, 3, 4, 5, 6, 7}, skin=cp.SKIN_NONE)
-        guns.append(gun)
-    band = cs.convex("band", [p for ring in rings[::2] for p in (ring[1], ring[4])], s, DARK).shapes  # the hood's collision
-    held = cs.round_body("dome", (0.0, 0.0, 0.0), (0.0, foot + squash * r, 0.0), [(0.0, 1.07 * r), *((d, 1.01 * w_) for d, w_ in arc[1::4]), (foot + 1.01 * squash * r, 0.12 * r)], s, sides=16).shapes
-    whole = cs.compound(name, [dome, dataclasses.replace(hood, shapes=held[:1], covered=True), gun_block])
-    params = {"traverse_deg": 180.0, "elevation_deg": list(elevation_deg)}
-    params |= {"radius_m": round(r, 3)} if kind == cp.INTERCEPTOR else {"barrel_m": round(length, 3), "barrels": 2}
-    point = cp.Hardpoint(name, kind, tuple(pivot), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0), params)
-    shapes = [q.renamed(f"{name}_{k}") for k, q in enumerate([*held, *band, *gun_block.shapes])]
-    barrels = dataclasses.replace(cs.compound(f"{name[:-2]}_barrels_r" if name.endswith("_r") else f"{name}_barrels", guns), shapes=(), solid=None, covered=False, fine=0.5)
-    return dataclasses.replace(whole, hardpoints=(point,), shapes=tuple(shapes), fine=0.5), barrels
+    profile = [(0.0, 0.0), (0.0, 1.9 * bore_r), (0.45 * length, 1.9 * bore_r), (0.5 * length, bore_r), (0.93 * length, bore_r), (0.93 * length, 1.35 * bore_r), (length, 1.35 * bore_r), (length, 0.6 * bore_r),
+               (length - 1.6 * bore_r, 0.0)]
+    pin = (0.0, 0.0, -PIN_AHEAD * r)
+    guns = [cs.round_body(f"gun_{k}", (x, 0.0, pin[2]), (x, 0.0, pin[2] - length), profile, s, [*([bar] * 7), bore], sides=18, creases={1, 2, 3, 4, 5, 6, 7}) for k, x in enumerate((0.1 * r, -0.1 * r))]
+    yaw = kit.Node(kit.YAW, (("hood", hood.part.mesh), ("block", block.part.mesh)))
+    pitch = kit.Node(kit.PITCH, tuple((f"gun_{k}", g.part.mesh) for k, g in enumerate(guns)), kit.YAW, pin)
+    return kit.Rig(DOME_RIGS[r], DOME_RIG_VERSION, (yaw, pitch), pin, ((0.1 * r, 0.0, -length), (-0.1 * r, 0.0, -length)), volley=1, deploy_s=0.0, traverse_deg=180.0, arc_deg=360.0,
+                   muzzle_radius_m=0.6 * bore_r, atlas_px=512, panel_m=4.0, extra={"min_elevation_deg": DOME_TILT_DEG[0], "max_elevation_deg": INTERCEPTOR_TILT_DEG[1], "seen_rad": DOME_SEEN_RAD})  # fmt: skip
+
+
+def _block_corners(r: float) -> list[tuple[float, float, float]]:
+    """The gun block's corners over a dome of ``r``, from the dome's foot."""
+    _, top = _dome_heights(r)
+    return [(sx * bx, y, z) for sx in (-1.0, 1.0) for bx, y, z in ((0.3 * r, top - 0.12 * r, 0.3 * r), (0.3 * r, top - 0.14 * r, -0.34 * r), (0.2 * r, top + 0.19 * r, 0.12 * r), (0.2 * r, top + 0.16 * r, -0.2 * r))]
+
+
+def dome_shapes(radius: float) -> dict[str, tuple[col.Shape, ...]]:
+    """What a shot meets of the model: each barrel about the trunnion, and the gun block with the hood's crown. The hood's foot hugs the dome."""
+    r = radius
+    _, top = _dome_heights(r)
+    down, bore_r, turn = top + PIN_UP * r, max(0.032 * r, 0.42), 2.0 * np.pi * np.arange(8) / 8
+    barrels = tuple(col.hull(f"gun_{k}", np.array([(x + 1.9 * bore_r * np.cos(t), 1.9 * bore_r * np.sin(t), z) for t in turn for z in (0.0, CANNON_CLEAR_M - DOME_BARREL * r)])) for k, x in enumerate((0.1 * r, -0.1 * r)))
+    return {"pair": barrels, "carriage": (col.hull("block", np.array([(x, y - down, z) for x, y, z in _block_corners(r)])),)}
 
 
 # --- the roof cannons ---------------------------------------------------------------------------------------------------------------
@@ -157,5 +197,5 @@ def torpedo_cover(name: str, at_: tuple[float, float], s: Style) -> cp.Module:
     return dataclasses.replace(cs.compound(name, [body, seam]), shapes=body.shapes, hardpoints=(point,))
 
 
-__all__ = ["BEAM_AT", "CANNON_LENGTH", "CANNON_REST_DEG", "CANNON_RIG", "CANNON_TILT_DEG", "CANNON_X", "CANNON_Y", "CANNON_Z", "COVER_AT", "COVER_R", "HULL", "REST_DEG", "beam_emitter", "cannon_rig",
-           "cannon_shapes", "cannons_at_rest", "dome_turret", "roof_cannon", "torpedo_cover"]
+__all__ = ["DOME_RIGS", "BEAM_AT", "CANNON_LENGTH", "CANNON_REST_DEG", "CANNON_RIG", "CANNON_TILT_DEG", "CANNON_X", "CANNON_Y", "CANNON_Z", "COVER_AT", "COVER_R", "HULL", "REST_DEG", "beam_emitter", "cannon_rig",
+           "cannon_shapes", "cannons_at_rest", "dome_rig", "dome_shapes", "dome_turret", "roof_cannon", "torpedo_cover"]

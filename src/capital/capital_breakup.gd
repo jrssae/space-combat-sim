@@ -80,6 +80,7 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 	var riding: Array[Array] = []  # [part, the section that carries it, its fragment]
 	var further: Array[CapitalWreckPart] = []
 	var torn: Array[CapitalWreckPart] = []  # the parts of the sections a tear runs through
+	var rounds: CapitalTubeRounds = CapitalTubeRounds.of(ship)
 	var over: Array[Array] = []  # [a gun's remains, the parts of its section, whether a tear runs through that]
 	for entry: Dictionary in ship.sections.pieces:
 		by_section[str(entry["name"])] = _worn_shapes(entry.get("shapes", []), rotors.get(str(entry.get("piece", CapitalSections.HULL))))
@@ -129,6 +130,8 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 						_put_on(part, pair.remains())
 					elif pair.section == section_name:
 						over.append([pair.remains(), own, chunk.has("cut")])
+				if rounds != null and whole:
+					_put_on(part, rounds.remains(section_name))
 			if chunk.has("rides"):
 				var on: Dictionary = piece_entry.get("rides", chunk["rides"])
 				riding.append([part, str(on.get("section", "")), int(on.get("fragment", 0))])

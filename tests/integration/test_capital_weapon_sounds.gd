@@ -206,6 +206,25 @@ func test_a_torpedo_is_heard_as_it_leaves() -> void:
 	assert_between(main.audio.times_played(LONG), 1, left.size(), "a salvo is one sound")
 
 
+func test_every_shot_of_the_players_burst_rings_out() -> void:
+	await _start(HYPERION, {HYPERION: {"guns": {"ea_plasma_heavy": String(SHORT), "ea_pulse_medium": String(BRIEF)}}})
+	assert_eq((main.ship as FlownCapital).weapons.mode, FlownWeapons.Mode.GUNS)
+	var voices: ShotVoices = main.audio.voices
+	await _tap_fire()
+	await wait_seconds(0.75)  # a burst is three shots 0.35 s apart
+	assert_eq(main.audio.times_played(SHORT), 3, "a sound a shot, both barrels' as one")
+	# A small gun fires meanwhile, and another ship's: neither takes a shot's voice.
+	_weapons()._on_shot(main.ship.global_position, "ea_pulse_medium", _own().get_instance_id())
+	assert_eq(voices.tails.fading_count(), 0, "the burst's shots overlap, none is cut off")
+	for ring: int in CapitalWeaponSounds.OWN_RING:
+		assert_gt(voices.tails._owner.find(CapitalWeaponSounds.gun_owner(_own().get_instance_id(), "ea_plasma_heavy", ring)), -1, "shot %d has a voice" % ring)
+	var other: CapitalShip = _spawn(HYPERION, 1500.0)
+	_weapons()._on_shot(other.global_position, "ea_plasma_heavy", other.get_instance_id())
+	await _ticks(2)
+	_weapons()._on_shot(other.global_position, "ea_plasma_heavy", other.get_instance_id())
+	assert_eq(voices.tails.fading_count(), 1, "anybody else's next shot fades its last")
+
+
 func test_a_drop_of_mines_is_one_sound() -> void:
 	await _start(GQUAN, {GQUAN: {"guns": {"narn_energy_mine": String(LONG)}}})
 	var field: MineField = MineField.battle(main.world)
