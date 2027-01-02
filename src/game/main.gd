@@ -400,7 +400,8 @@ func resolved_scenario_path() -> String:
 ## Back to the scenario start, at rest, with a full hull (Back / Backspace / `respawn`, and the respawn after a death).
 func respawn() -> void:
 	world.return_home()  # the start is measured on the home rail (M7-T71)
-	services.welder.grapple.end()  # first: it gives the pilot's flight assist back
+	services.welder.grapple.end()  # first: they give the pilot's flight assist back
+	services.repairs.autopilot.end()
 	ship.process_mode = Node.PROCESS_MODE_INHERIT
 	ship.visible = true
 	ship.reset_to(Transform3D(services.spawn_basis, world.universe_to_local(services.spawn_position)))

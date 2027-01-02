@@ -24,10 +24,15 @@ const UNDOCK: StringName = &"undock"
 const GRAPPLE: StringName = &"grapple"
 const APPROACH: StringName = &"approach"
 const RELEASE: StringName = &"release"
+## A capital ship's way to her repair berth and her rest there (`RepairAutopilot`): the hold starts it, aborts it, and takes the helm back.
+const BERTH: StringName = &"berth"
+const BERTH_WAY: StringName = &"berth_way"
+const BERTH_HOLD: StringName = &"berth_hold"
 const ACTIONS: Array[StringName] = [&"status", &"abort"]
 ## What the prompt asks for, after the buttons to hold.
 const LABEL: String = "ABORT"
-const LABELS: Dictionary[StringName, String] = {UNDOCK: "UNDOCK", GRAPPLE: "AUTOPILOT TO THE HULL", RELEASE: "RELEASE"}
+const LABELS: Dictionary[StringName, String] = {UNDOCK: "UNDOCK", GRAPPLE: "AUTOPILOT TO THE HULL", RELEASE: "RELEASE",
+		BERTH: "AUTOPILOT TO THE BERTH", BERTH_HOLD: "RELEASE"}
 
 ## The scene that knows the player.
 var services: GameServices = null
@@ -80,6 +85,8 @@ func offered() -> StringName:
 		return SHIP_DOCK  # docking at a ship's collar, until it is mated (M10-T53)
 	if services.ship_docks != null and services.ship_docks.undock_offered():
 		return UNDOCK
+	if services.repairs != null and services.repairs.autopilot.offered() != &"":
+		return services.repairs.autopilot.offered()
 	return services.welder.grapple.offered() if services.welder != null else &""
 
 
@@ -127,8 +134,10 @@ func abort() -> String:
 			why = services.ship_docks.undock_player()
 		GRAPPLE, APPROACH, RELEASE:
 			why = services.welder.grapple.take_hold()
+		BERTH, BERTH_WAY, BERTH_HOLD:
+			why = services.repairs.autopilot.take_hold()
 	if why.is_empty():
-		if kind != GRAPPLE:
+		if kind != GRAPPLE and kind != BERTH:
 			aborts += 1
 			last = kind
 		if _prompt != null:
@@ -140,7 +149,7 @@ func abort() -> String:
 func _register_console() -> void:
 	DebugConsole.registry.register_provider(&"autopilot", ConsoleVars.new({
 		&"offered": {"get": func() -> String: return String(offered()) if offered() != &"" else "none",
-				"doc": "Which autopilot a hold of X aborts now: gate, jump_point (a capital into its own), dock, cargo (a cargo visit, any stage), ship_dock, undock (mated on a ship's collar: the hold leaves it), grapple (the tender near a hull it can mend: the hold starts its autopilot), approach (that autopilot), release (grappled: the hold lets go), or none (none flies, or it is past its point of no return)"},
+				"doc": "Which autopilot a hold of X aborts now: gate, jump_point (a capital into its own), dock, cargo (a cargo visit, any stage), ship_dock, undock (mated on a ship's collar: the hold leaves it), grapple (the tender near a hull it can mend: the hold starts its autopilot), approach (that autopilot), release (grappled: the hold lets go), berth (a capital near her repair berth: the hold starts its autopilot), berth_way (that autopilot), berth_hold (held still there: the hold gives the helm back), or none (none flies, or it is past its point of no return)"},
 		&"hold_s": {"get": hold_s, "unit": "s", "doc": "How long X is held to abort (data/controls/autopilot_abort.json)"},
 		&"prompt": {"get": prompt_line, "doc": "The abort prompt on screen"},
 		&"progress": {"get": progress, "doc": "How far the abort's hold has run, 0..1 (the bar)"},

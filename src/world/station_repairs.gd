@@ -5,7 +5,8 @@ extends Node
 ## asked for in her own menu (`CapitalOrders`): she comes and holds still by herself (`RepairHelm`). One ship at a time.
 ##
 ## - **The way there:** a marked place beside the docking bay (`RepairBerth`), selected as the pilot's target, with the distance at the
-##   top of the HUD. The pilot has the helm the whole time. To a ship with no engine left the crews come where she lies.
+##   top of the HUD. The pilot has the helm, or near the place hands it to an
+##   autopilot (`RepairAutopilot`). To a ship with no engine left the crews come where she lies.
 ## - **The work** (`CapitalRepair`) begins once the ship lies still there: tenders and bots (`RepairCrew`) fly out and mend her place by
 ##   place, and it takes as long as the ship is badly off. The HUD shows its share.
 ## - **The end:** the ship is whole and full, or an enemy came near or hit her (asked for again once the threat is over), or she left,
@@ -44,6 +45,8 @@ var berth: Vector3 = Vector3.ZERO
 var mark: NavPoint = null
 ## Who steers her, null for the ship the player flies.
 var helm: RepairHelm = null
+## Brings the player's ship in when the pilot asks for it, and holds her there.
+var autopilot: RepairAutopilot = null
 ## Who works on her, and those of earlier repairs still on their way home.
 var crew: RepairCrew = null
 var leaving: Array[RepairCrew] = []
@@ -60,6 +63,7 @@ var _hit: bool = false
 func _ready() -> void:
 	name = "StationRepairs"
 	rule = JsonFile.load_checked(DATA_PATH)["data"]
+	autopilot = RepairAutopilot.new(services, self)
 	DebugConsole.registry.register_provider(PROVIDER, ConsoleVars.new({
 		&"state": {"get": func() -> String: return String(State.find_key(state)).to_lower(), "doc": "Babylon 5's repairs alongside: none, coming (the ship is on her way to the place), working"},
 		&"ship": {"get": func() -> String: return String(ship.name) if is_instance_valid(ship) else "none", "doc": "The ship repaired"},
@@ -68,6 +72,7 @@ func _ready() -> void:
 		&"worked_s": {"get": func() -> float: return worked_s, "unit": "s", "doc": "Time since the crews were sent"},
 		&"crew": {"get": func() -> int: return craft_out().size(), "doc": "Tenders and maintenance bots out for it, those on their way home too"},
 		&"welding": {"get": func() -> int: return crew.working() if crew != null else 0, "doc": "How many of them work on the hull now"},
+		&"autopilot": {"get": func() -> bool: return autopilot.flies(), "doc": "The autopilot brings the player's ship to the place, or holds her there"},
 		&"ended": {"get": func() -> String: return String(ended) if ended != &"" else "none", "doc": "How the last repairs ended: repairs_done, repairs_aborted, repairs_left, repairs_off, repairs_stuck"},
 	}), self)
 
@@ -135,8 +140,16 @@ func hud_line() -> String:
 	if helm != null:
 		var called: String = ship.targetable.display_name.to_upper()
 		return "%s: REPAIRS %d%%" % [called, floori(work.progress() * 100.0)] if state == State.WORKING else "%s: REPAIR BERTH IN %s" % [called, far]
+	if not autopilot.notice.is_empty():
+		return autopilot.notice
 	if state == State.WORKING:
-		return "REPAIRS %d%%" % floori(work.progress() * 100.0) if work.progress() > 0.0 else "HOLD STILL FOR THE REPAIR CREWS"
+		if work.progress() > 0.0:
+			return "REPAIRS %d%%" % floori(work.progress() * 100.0)
+		return "REPAIR CREWS ON THEIR WAY" if autopilot.flies() else "HOLD STILL FOR THE REPAIR CREWS"
+	if autopilot.flies():
+		return "REPAIR BERTH: %s" % far
+	if left > float(rule["autopilot_m"]):
+		return "REPAIR BERTH: %s, AUTOPILOT FROM %d KM" % [far, roundi(float(rule["autopilot_m"]) / 1000.0)]
 	return "ALONGSIDE: STOP HERE" if left <= float(rule["arrive_m"]) else "REPAIR BERTH: %s, STOP THERE" % far
 
 
@@ -147,6 +160,11 @@ func distance_m() -> float:
 
 
 func _physics_process(delta: float) -> void:
+	_go_on(delta)
+	autopilot.step(delta)
+
+
+func _go_on(delta: float) -> void:
 	for gone: RepairCrew in leaving.duplicate():
 		if _station() == null or gone.is_home():
 			gone.clear()
@@ -194,7 +212,7 @@ func _begin(asked: CapitalShip) -> StringName:
 		return &"repairs_threat"
 	if not CapitalRepair.make(asked).is_needed():
 		return &"repairs_whole"
-	var adrift: bool = asked.damage.live_engines().is_empty()
+	var adrift: bool = is_adrift(asked)
 	if adrift and not _crews_reach(asked):
 		return &"repairs_stuck"
 	var at: Variant = _place_of(asked) if adrift else _free_place(asked)
@@ -217,6 +235,11 @@ func _begin(asked: CapitalShip) -> StringName:
 	else:
 		helm = RepairHelm.take(ship, services.world, float(rule["cruise_mps"]))
 	return &"repairs_here" if adrift else &"repairs_come"
+
+
+## Whether `cap` has lost her last engine; a hull that is its own drive has none to lose.
+static func is_adrift(cap: CapitalShip) -> bool:
+	return not cap.damage.own_drive and cap.damage.live_engines().is_empty()
 
 
 # Where a ship with no engine left lies, the station's frame: the crews come to her there.
@@ -263,6 +286,7 @@ func _why_over(delta: float) -> StringName:
 
 
 func _end(why: StringName, says: bool = true) -> void:
+	autopilot.end()
 	state = State.NONE
 	ended = why
 	if is_instance_valid(ship) and ship.damageable.damaged.is_connected(_on_hit):

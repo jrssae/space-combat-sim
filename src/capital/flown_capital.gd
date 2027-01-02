@@ -28,6 +28,8 @@ var capital: CapitalShip = null
 var weapons: FlownWeapons = null
 ## The ship's own name (EAS AGAMEMNON), or its class's when it has none; the HUD calls the player's marker PLAYER.
 var ship_name: String = ""
+## An autopilot flies her by the capital's own helm (`CapitalShip.set_course`), not the pilot's command.
+var helm_flies: bool = false
 
 var _put_velocity: Vector3 = Vector3.ZERO
 var _put_spin: Vector3 = Vector3.ZERO
