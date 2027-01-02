@@ -685,7 +685,7 @@
    "faction": "earth_alliance",
    "role": "fighter",
    "damage": 4,
-   "cycle_s": 0.45,
+   "cycle_s": 1.0,
    "barrels": 9,
    "tres": "res://assets/weapons/thunderbolt_guns.tres"
   },
@@ -1682,7 +1682,7 @@
   "brakiri_falkosi": {
    "task": "T40",
    "class": "fighter",
-   "hull": 220,
+   "hull": 200,
    "jump": "none",
    "weapons": {
     "falkosi_bolt": 1

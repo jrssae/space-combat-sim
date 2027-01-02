@@ -39,7 +39,7 @@ func test_the_catalogue_flies_it_for_earthforce_with_a_cockpit() -> void:
 	assert_true(_spec().has_cockpit_interior)
 
 
-func test_its_nine_guns_fire_as_one_and_hit_as_hard_as_a_starfurys_four() -> void:
+func test_its_nine_guns_fire_as_one_slower_than_a_starfurys_four_and_keep_up_as_much() -> void:
 	var gun: WeaponSpec = _spec().weapon
 	var fury: WeaponSpec = ShipCatalog.spec_for(&"starfury_ally").weapon
 	var row: Dictionary = _loadouts()["weapons"]["thunderbolt_guns"]
@@ -48,7 +48,7 @@ func test_its_nine_guns_fire_as_one_and_hit_as_hard_as_a_starfurys_four() -> voi
 	assert_true(gun.fire_linked, "all nine together until the player switches")
 	# Linked, the nine leave together once a cycle; one by one they share it.
 	assert_almost_eq(gun.shot_interval_s, float(row["cycle_s"]) / float(row["barrels"]), 1e-6)
-	assert_almost_eq(gun.damage / gun.shot_interval_s, fury.damage / fury.shot_interval_s, 0.5, "its burst")
+	assert_lt(gun.damage / gun.shot_interval_s, fury.damage / fury.shot_interval_s, "its burst is the slower one")
 	assert_almost_eq(_sustained(gun), _sustained(fury), 0.5, "and what it keeps up")
 	assert_eq(gun.muzzle_speed_mps, fury.muzzle_speed_mps)
 

@@ -610,12 +610,12 @@ central pod, about a Starfury's gun power, and it turns slower than a Starfury; 
 
 | Fighter | Hull | Gun (damage / interval) |
 |---|---|---|
-| Thunderbolt T50 | 330 | nine together, 4 each / 0.45; six missiles |
+| Thunderbolt T50 | 330 | nine together, 4 each / 1.0; six missiles |
 | Frazi T38 | 420 | 10 / 0.3 |
 | Sentri T38 | 430 | 8 / 0.25 |
 | Nial T39 | 380 | 14 / 0.3 |
 | Sky Serpent T39 | 300 | 11 / 0.3 |
-| Falkosi T40 | 220 | 10 / 0.2 |
+| Falkosi T40 | 200 | 10 / 0.2 |
 | Shadow fighter T41 | 400 | ball, 120 / 1.5 s |
 | Vorlon fighter T42 | 600 | lance 150 / 3 s |
 

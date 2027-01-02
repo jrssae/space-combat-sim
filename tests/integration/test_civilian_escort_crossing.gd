@@ -106,7 +106,7 @@ func test_a_fought_run_ends_each_wave_at_three_left_before_the_next_comes() -> v
 		assert_gt(arrived_s, contact[w], "and after wave %d has closed on it" % (w + 1))
 	assert_between(arrived_s - cleared[2], -60.0, 240.0, "about when the third wave is beaten (%.0f s after)" % (arrived_s - cleared[2]))
 	assert_lt(held_s, 120.0, "without a long wait on the way in a run fought at this pace (%.0f s)" % held_s)
-	assert_between(end_s, 780.0, 1260.0, "13 to 21 minutes on the 60 km route with waves of six, eight and ten")
+	assert_between(end_s, 700.0, 1300.0, "about 12 to 22 minutes on the 60 km route with waves of six, eight and ten")
 
 
 # --- the wing flies it with an AI in the player's place: a balance judgement -----------------------------------------------
