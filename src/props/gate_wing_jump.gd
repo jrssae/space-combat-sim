@@ -225,19 +225,26 @@ func last() -> Combatant:
 	return best if best != null else lead()
 
 
-## The cut to black before the arrival (the hold ran out): a follower already in the funnel goes now, nobody sees it; one still
-## outside stays behind.
+## The cut to black before the arrival (the hold ran out): a follower already in the funnel goes now, nobody sees it, and so does one
+## back in front of the gate that needed only a little longer; the others stay behind.
 func take_rest() -> void:
 	crew.take_rest()
 	var transits: VortexTransits = VortexTransits.of(services.world) if services != null else null
 	for member: Combatant in pending():
-		var inside: bool = transits != null and transits.is_passing(member.ship)
+		var comes: bool = transits != null and transits.is_passing(member.ship)
 		if is_instance_valid(gate):
+			comes = comes or _nearly_in(member)
 			gate.cancel_departure(member.ship)
-		if inside:
+		if comes:
 			_take_away(member)
 		else:
 			_stay(member)
+
+
+# Whether a follower still outside is in front of the gate with a short run left: one that came round it is slow to line up.
+func _nearly_in(member: Combatant) -> bool:
+	return gate.local_of(TierDirector.flying_position(member.ship)).z < 0.0 and run_s(member.ship, gate.vortex.true_frame().origin,
+			services.world.rest_velocity()) <= GateJump.FOLLOW_WINDOW_S
 
 
 # A follower died or the order no longer follows while the vortex is held: nobody else is waited for, the vortex closes.

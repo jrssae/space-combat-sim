@@ -111,17 +111,21 @@ func test_a_jump_asked_at_speed_from_the_side_never_kills_the_player() -> void:
 	main.ship.linear_velocity = main.world.rest_velocity() + (gate.global_position - start).normalized() * 1500.0
 	var asked: String = "not yet"
 	var away_seen: bool = false
+	var stayed: int = 0
 	for i: int in 60 * 240:
 		await get_tree().physics_frame
 		if asked == "not yet" and main.ship.global_position.distance_to(gate.global_position) < 9900.0:
 			asked = main.gates.start_jump(gate)
 			assert_eq(asked, "", "taken just inside 10 km at 1.5 km/s")
 		away_seen = away_seen or wing.leader_away
+		stayed = maxi(stayed, main.gates.wing_jump.stayed.size())
 		if asked == "" and not main.gates.jump.is_active() or not main.player_alive:
 			break
 	assert_true(main.player_alive, "the player lived")
 	assert_eq(main.gates.jump.completed, 1, "out and back (%s)" % main.gates.jump.ended_why)
-	assert_true(away_seen, "under COVER ME the wing broke off for the jump")
+	assert_eq(main.gates.wing_jump.carried + stayed, 2, "each went through with the player or stayed")
+	assert_eq(away_seen, stayed > 0, "under COVER ME the wing breaks off while one that stayed waits for the player")
+	gut.p("%d went through, %d stayed" % [main.gates.wing_jump.carried, stayed])
 	assert_false(wing.leader_away, "and is the player's again")
 	for c: Combatant in wingmen:
 		assert_false(c.damageable.hull.destroyed, "%s lived" % c.display_name)

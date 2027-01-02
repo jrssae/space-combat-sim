@@ -184,10 +184,11 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   before the arrival opens; then the black and the arrival as before (about 4.5 s of hold for two wingmen in formation).
   The wingmen a hold take watches carry the cinematic key light (its `wing` section, from the camera's side) and their mains
   glow (`HOLD_ENGINE_GLOW`).
-  Maintainer's play-test, 2026-11-20 (jumps back to back): followers are flown in on their own lanes across the mouth (70 m
+  Followers are flown in on their own lanes across the mouth (70 m
   apart, handed out in the order they lie across the axis, each at its own height) and do not collide with each other while
-  the gate flies them (two met on the axis, and a lost follower called the hold off); a follower at or inside the mouth when a
+  the gate flies them; a follower at or inside the mouth when a
   hold is called off goes through with the player instead of being left in the arrival's way.
+  One in front of the gate, 20 s or less from it as the hold runs out, comes along in the black.
 - **Every AI pilot clears an opening jump point (M8-T17, maintainer 2026-11-20).** The keep-out is in force from `open()`; an
   opening does not form while an AI pilot it does not spare is still in its funnel (`VortexHazard.strays`): its lead-in waits
   (`VortexTiming.delay`) up to `clear_wait_s` (6 s, data/jump/vortex_look.json), gates and ship-opened points alike; a ship

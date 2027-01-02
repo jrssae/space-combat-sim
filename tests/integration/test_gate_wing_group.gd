@@ -159,3 +159,29 @@ func test_one_behind_the_gate_comes_round_and_one_racing_away_is_not_waited_for(
 	assert_true(await _until(func() -> bool: return not main.gates.jump.is_active(), 60 * 150), "out and back")
 	assert_eq(main.gates.jump.completed, 1)
 	assert_eq(main.gates.wing_jump.carried, 1, "the near one went through and came out")
+
+
+# The hold runs out with two still outside: the one lining up beside the axis comes along under the black, the one far out stays.
+func test_one_still_lining_up_as_the_hold_runs_out_comes_along_and_one_far_out_stays() -> void:
+	await _start()
+	assert_true(DebugConsole.registry.execute("gate approach %s" % APPROACH_KM)[0].ok)
+	await _ticks(5)
+	var into: Vector3 = (gate.global_basis * gate.departure_forward).normalized()
+	var near: Combatant = _wingman(1, gate.to_global(Vector3(-500.0, 400.0, -1500.0)), into)
+	var far: Combatant = _wingman(2, gate.to_global(Vector3(500.0, 400.0, -1500.0)), into)
+	assert_true(DebugConsole.registry.execute("wing order form")[0].ok)
+	assert_eq(main.gates.start_jump(gate), "")
+	var kept_at: Dictionary[Combatant, Vector3] = {near: Vector3(-500.0, 400.0, -280.0), far: Vector3(500.0, 400.0, -7000.0)}
+	var held: Callable = func() -> bool:
+		if not main.gates.wing_jump._sent_all:
+			return false
+		for c: Combatant in kept_at:
+			c.ship.reset_to(Transform3D(c.ship.global_basis, gate.to_global(kept_at[c])))
+			c.ship.linear_velocity = main.world.rest_velocity()
+		return main.gates.jump.state == GateJump.State.ARRIVING
+	assert_true(await _until(held, 60 * 90), "the hold ran out, and the black after it")
+	assert_eq(main.gates.wing_jump.away, [near] as Array[Combatant], "the near one is taken along")
+	assert_eq(main.gates.wing_jump.stayed, [far] as Array[Combatant], "the far one stays")
+	assert_true(await _until(func() -> bool: return not main.gates.jump.is_active(), 60 * 60), "out and back")
+	assert_eq(main.gates.wing_jump.carried, 1)
+	assert_true(near.ship.visible and far.ship.visible and not near.driver.in_passage and not far.driver.in_passage, "both fly on")
