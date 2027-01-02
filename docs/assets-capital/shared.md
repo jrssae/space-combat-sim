@@ -310,6 +310,8 @@ call `assert_far_mesh_holds`.
 
 One-sided skins need a back (`core/far_backing.py`).
 
+The tables here are the first measurement, on the hulls of that time; today's counts are in [far-meshes.md](../architecture/capital-ships/far-meshes.md).
+
 | Hull | Full, triangles | Far, triangles | Outline IoU top / side / front | Swap, km | Far texel, m |
 |---|---|---|---|---|---|
 | `ea_omega` hull + drum | 15 982 + 1 876 | 2 736 + 314 | 0.969 / 0.962 / 0.959 (drum 0.99) | 13.5 | 1.7 |
