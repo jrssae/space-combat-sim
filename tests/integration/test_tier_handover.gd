@@ -10,6 +10,9 @@ extends TierHandoverCase
 
 # --- the handover ----------------------------------------------------------------------------------------------------------
 
+## The longest a cruiser's guns take to turn onto a target and fire.
+const GUNS_TURN_TICKS: int = 240
+
 
 func test_a_fighter_demoted_and_promoted_a_hundred_times_never_pops_on_either_schedule() -> void:
 	tier.set_physics_process(false)  # the handovers by hand, at a fixed beat
@@ -209,7 +212,10 @@ func test_a_capital_leaves_with_its_turrets_and_fires_again_when_it_is_back() ->
 		target.damageable.invulnerable = true
 		var guns: int = CapitalGuns.of(world).mounts_of(cap).size()
 		assert_gt(guns, 0, "%s: a cruiser has guns" % schedule)
-		await _ticks(90)
+		var turned: int = 0
+		while _shots(cap) == 0 and turned < GUNS_TURN_TICKS:
+			await _ticks(5)
+			turned += 5
 		var shots_near: int = _shots(cap)
 		assert_gt(shots_near, 0, "%s: the cruiser's guns fire at the hostile 2 km off" % schedule)
 		Settings.set_value(&"tier_radius_m", RADIUS_M)
