@@ -273,7 +273,7 @@ func test_a_capital_gun_plays_its_size_of_the_shot_and_a_ship_is_one_voice() -> 
 	var railgun: int = main.audio.times_played(&"gun_railgun")
 	guns.shot_fired.emit(Vector3(0.0, 0.0, -80.0), "ea_railgun", 4242)
 	assert_eq(main.audio.times_played(&"gun_railgun"), railgun + 1, "the railgun's own shot")
-	assert_eq(main.audio.tails_fading(), 1, "the same ship's next shot fades its last")
+	assert_eq(main.audio.tails_fading(), 0, "another gun of hers cuts nothing off")
 	var before: int = main.audio.shots_played
 	guns.shot_fired.emit(Vector3(0.0, 0.0, -80.0), "ea_particle_cannon", 4242)
 	assert_eq(main.audio.shots_played, before, "a particle cannon keeps its beam sound")

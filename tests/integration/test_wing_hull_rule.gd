@@ -70,7 +70,7 @@ func _assert_no_wing_orders_on_the_menu(type: StringName) -> void:
 	var orders: bool = capital != null and (TurretOrders.weapons_of(capital) > 0 or capital.can_open_jump_point()
 			or CapitalData.fades(capital.type_id) or (capital.poses != null and capital.poses.opens_by_order()))
 	orders = orders or main.combatant.gun_pods != null
-	assert_string_starts_with(main.comms.menu.page_title(), "YOUR SHIP" if orders else ("BABYLON 5" if capital != null else "CALL"), str(type))
+	assert_string_starts_with(main.comms.menu.page_title(), "YOUR SHIP" if orders else "BABYLON 5", str(type))
 	var shown: PackedStringArray = main.comms._console_entries()
 	assert_gt(shown.size(), 0, str(type))
 	for order: Dictionary in CommsMenu.wing_orders(true):

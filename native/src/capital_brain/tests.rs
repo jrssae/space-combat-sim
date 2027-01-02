@@ -841,6 +841,21 @@ fn an_ordered_jump_withdraws_a_whole_ship() {
 }
 
 #[test]
+fn a_turning_piece_of_an_enemy_is_no_craft_of_its_own() {
+    // The housing of a gun on warship 2, nearer than the ship's own middle.
+    let mut rows = rows_of(&[(1, Vector3::ZERO, 0), (2, v(4000.0, 0.0, 0.0), 1), (3, v(3900.0, 0.0, 0.0), 1)]);
+    rows.kinds[2] = 0;
+    let surfaces = Arc::make_mut(rows.surfaces.as_mut().expect("surfaces"));
+    Arc::make_mut(surfaces.get_mut(&3).expect("its housing")).named_by = 2;
+    let mut j = job(vec![entry(broadside(1), 0)]);
+    j.entries[0].status.ordered_attack = true;
+    assert_eq!(think(&mut j, &rows)[0].order, 2, "the ship, not her gun");
+    Arc::make_mut(&mut j.entries[0].spec).carrier = true;
+    let m = &think(&mut j, &rows)[0].memory;
+    assert_eq!((m.threat_fighters, m.threat_warships), (0, 1), "nor a fighter to launch against");
+}
+
+#[test]
 fn told_to_attack_with_no_hostile_target_it_takes_the_hostile_nearest_to_itself() {
     // Q101: the player's target is followed live; with none hostile, the nearest hostile, a fighter here, over its own pick.
     let mut rows = rows_of(&[(1, Vector3::ZERO, 0), (2, v(4000.0, 0.0, 0.0), 1), (3, v(0.0, 0.0, 1500.0), 1), (4, v(0.0, 0.0, 500.0), 0)]);

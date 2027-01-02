@@ -522,6 +522,11 @@ pub fn is_warship_row(rows: &Rows, j: usize) -> bool {
     rows.role(j) == ROLE_SURFACE && rows.surface(j).is_some_and(|s| s.named_by == 0)
 }
 
+/// Whether row `j` is a turning piece of a ship or station, its drum or a gun's housing: a body of its own, but never a craft to go for.
+fn is_piece(rows: &Rows, j: usize) -> bool {
+    rows.surface(j).is_some_and(|s| s.named_by != 0)
+}
+
 /// Thinks every capital whose beat this tick is, in entry order, and leaves the answers in `job.answers`. `row_of` is the
 /// row a kernel may read for a body (-1 none); `origin` the World's place in universe coordinates; `grid` the rows' broad
 /// phase, for the rocks ahead.

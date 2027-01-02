@@ -9,7 +9,7 @@ use crate::station_target::{self, is_station, place};
 use crate::v3::{length, scale, sub};
 
 use super::aim::{aim, aim_at_kind, solid_middle};
-use super::{CapitalJob, CapitalSpec, KIND_CAPITAL, Memory, PART_NONE, Status, Tuning, ignored, is_warship_row, range_sq};
+use super::{CapitalJob, CapitalSpec, KIND_CAPITAL, Memory, PART_NONE, Status, Tuning, ignored, is_piece, is_warship_row, range_sq};
 
 // `BodyKind.SHIP`: a fighter or other small craft.
 const KIND_SHIP: u8 = 0;
@@ -126,6 +126,7 @@ fn close_craft<F: Fn(i64) -> i64>(
         let body = rows.body_ids[j];
         if !matches!(rows.kinds.get(j).copied(), Some(KIND_SHIP | KIND_CAPITAL))
             || is_warship_row(rows, j)
+            || is_piece(rows, j)
             || rows.is_mine[j]
             || rows.flags[j] & (FLAG_DISABLED | FLAG_HULK) != 0
             || !attackable(job, spec, rows, r, j, own_ix)
@@ -221,7 +222,7 @@ fn nearest_hostile<F: Fn(i64) -> i64>(
 ) -> Option<usize> {
     let mut best: Option<(f32, usize)> = None;
     for j in 0..rows.positions.len() {
-        if !attackable(job, spec, rows, r, j, own_ix) || rows.is_civilian(j) || rows.spares(r, j) || rows.is_mine[j] {
+        if !attackable(job, spec, rows, r, j, own_ix) || rows.is_civilian(j) || rows.spares(r, j) || rows.is_mine[j] || is_piece(rows, j) {
             continue;
         }
         if !(is_warship_row(rows, j) || rows.kinds.get(j).copied() == Some(KIND_SHIP)) || row_of(rows.body_ids[j]) != j as i64 {

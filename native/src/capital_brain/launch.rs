@@ -4,7 +4,7 @@
 // sent after it. The carrier flies on meanwhile: craft in a bay's mouth are carried round with it.
 use crate::rows::Rows;
 
-use super::{CapitalJob, CapitalSpec, ignored, is_warship_row, range_sq};
+use super::{CapitalJob, CapitalSpec, ignored, is_piece, is_warship_row, range_sq};
 
 // `BodyKind.SHIP`: a fighter or other small craft.
 const KIND_SHIP: u8 = 0;
@@ -17,7 +17,7 @@ pub fn threats<F: Fn(i64) -> i64>(job: &CapitalJob, spec: &CapitalSpec, rows: &R
     let reach_sq = (job.tuning.launch_m * job.tuning.launch_m) as f32;
     let (mut fighters, mut warships) = (0u32, 0u32);
     for j in 0..rows.positions.len() {
-        if j == r || ignored(rows, j) || rows.is_part_of(j, spec.body) {
+        if j == r || ignored(rows, j) || is_piece(rows, j) || rows.is_part_of(j, spec.body) {
             continue;
         }
         let civilian = rows.is_civilian(j);

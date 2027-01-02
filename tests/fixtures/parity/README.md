@@ -478,3 +478,6 @@ What moved (old → new): `brain_tolerance` hits, furball 656, 754, 549 → 1060
 drift: the same battle now lands 1603, 337, 1867, 2571, 136, 541, 12.
 `beam_landing` once more on the code joined with the gun houses that turn and blasts that land once a ship: each alone keeps the record, together only the
 ships' end state moves; its 1 171 hits and 34 events stay, and three runs agreed before it was recorded.
+
+**M10-T358 re-recorded `weapon_rows_battle` alone** for the Omega's gun houses, which turn onto their target before they fire. What moved (old → new): 1603, 337, 1867, 2571,
+136, 541, 12 → 1640, 310, 1282, 2549, 138, 464, 12. The battle flown on both sides of the commit: 1585 gun shots before it, 1161 after.

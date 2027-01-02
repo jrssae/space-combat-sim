@@ -8,7 +8,7 @@ use crate::station_target::place;
 use crate::v3::{add, col_b, col_c, cross, dot, length, neg, normalized, scale, sub, xform};
 
 use super::targets::Pick;
-use super::{Answer, CapitalJob, Course, Entry, KIND_CAPITAL, Memory, STATE_ENGAGE, STATE_IDLE, attitude, ignored, is_warship_row, order_events, threat_events};
+use super::{Answer, CapitalJob, Course, Entry, KIND_CAPITAL, Memory, STATE_ENGAGE, STATE_IDLE, attitude, ignored, is_piece, is_warship_row, order_events, threat_events};
 
 // `BodyKind.SHIP`: a fighter or other small craft.
 const KIND_SHIP: u8 = 0;
@@ -126,6 +126,7 @@ fn nearest_craft<F: Fn(i64) -> i64>(job: &CapitalJob, e: &Entry, rows: &Rows, ro
             || gone
             || !matches!(rows.kinds.get(j).copied(), Some(KIND_SHIP | KIND_CAPITAL))
             || is_warship_row(rows, j)
+            || is_piece(rows, j)
             || rows.is_mine[j]
             || rows.spares(r, j)
             || rows.is_part_of(j, e.spec.body)

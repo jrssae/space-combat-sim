@@ -6,6 +6,8 @@ extends GutTest
 const SPEED_UP: float = 8.0
 ## The longest an Omega at Babylon 5's face takes to a clear line, s.
 const ROUND_STATION_S: float = 360.0
+## Its line is clear when fewer of its guns than this hold: what its brain calls clear (`CLEAR` in `clear_shot.rs`).
+const CLEAR_SHARE: float = 0.1
 const TICKS: int = 2400
 
 var _backup: Dictionary = {}
@@ -91,7 +93,7 @@ func test_an_omega_goes_round_babylon_5_for_a_clear_shot() -> void:
 			await get_tree().physics_frame
 		var share: float = _held(cap, was)
 		first = share if SimClock.now() < 12.0 else first
-		if share < 0.05 and int(CapitalGuns.of(world).friend_waits(cap)[1]) > was[1]:
+		if share < CLEAR_SHARE and int(CapitalGuns.of(world).friend_waits(cap)[1]) > was[1]:
 			clear_s = SimClock.now()
 	gut.p("held %.0f %% at first, clear after %.0f s, %.0f m from its foe, %d rams, %s" % [100.0 * first, clear_s,
 			cap.global_position.distance_to(foe.global_position), rams[0], CapitalBrains.of(world).brain_state(cap)])
