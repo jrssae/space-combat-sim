@@ -216,8 +216,8 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   told as a carrier's craft are (`AiContext.carrier_wing`, `CarrierWings.join_mates`), so it finds the ship at any range and measures from its hull: COVER ME
   within `cover_radius_m`, and with nobody there it attacks the nearest hostile within `enemy_km` that is a warship or has the player selected.
   A wing goes home when the same entry is picked again, when `JumpLaunchStop.is_jumping`, and `clear_s` after the last hostile within `enemy_km` is
-  gone; one that met none stays. It docks through `DockingDirector.recall_all(wing)`; beyond the docking range it first flies back toward the station
-  (GOING HOME). Its HUD row comes from `called_wings` (`FighterSupport.marked`). A raid on the station takes another wing (`StationRaids`).
+  gone; one that met none stays. It docks through `DockingDirector.recall_all(wing)`, asked again every 0.5 s until each of its fighters docks or is lost, so one that
+  cannot start yet is not forgotten; one beyond the docking range first flies back toward the station (GOING HOME), keeps nobody else waiting, and joins the recall's count once it docks. Its HUD row comes from `called_wings` (`FighterSupport.marked`). A raid on the station takes another wing (`StationRaids`).
 
 ### §20.5 Navigation targets and the hold-X interaction (T27)
 

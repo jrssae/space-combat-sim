@@ -15,8 +15,10 @@ extends RefCounted
 ## other sound steals a voice they hold, or a beam would be cut off by the first volley of a big fight.
 
 const VOICES: int = 5
-## Shots of a raining battery this close together are one sound, s.
+## Shots of a raining battery, or of guns that fire as fast as `RAPID_S`, this close together are one sound, s.
 const CLUMP_S: float = 0.09
+## Guns with a shorter interval than this fire too fast for a sound each once they fall out of step, s.
+const RAPID_S: float = 0.3
 ## Shots of one ship and weapon this close together, a volley's, are one sound, s.
 const VOLLEY_S: float = 0.01
 ## How many shots of one weapon ring at once on the player's own ship: a burst's.
@@ -50,7 +52,7 @@ class Held:
 var _audio: AudioDirector = null
 var _held: Array[Held] = []
 var _charging: Dictionary[int, bool] = {}  # the ships whose main gun's charge is heard
-var _rains: Dictionary[String, bool] = {}  # by weapon: its battery rains in clumps
+var _rains: Dictionary[String, bool] = {}  # by weapon: its shots are heard in clumps
 var _last_shot: Dictionary[int, float] = {}  # by ship and weapon: when its last shot was heard
 var _ring: Dictionary[int, int] = {}  # by weapon of the player's own ship: which of its voices the next shot takes
 var _last_launch: Dictionary[int, float] = {}  # by voice owner: when its last launch was heard
@@ -131,11 +133,11 @@ static func gun_owner(ship_id: int, weapon: String, ring: int = 0) -> int:
 
 
 # Whether a shot falls together with one of its ship's and weapon's already heard: a volley, or a clump of a raining battery
-# (`WeaponSpec.uneven_clumps`), is one sound.
+# (`WeaponSpec.uneven_clumps`) or of rapid guns, is one sound.
 func _in_a_clump(weapon: String, ship_id: int) -> bool:
 	if not _rains.has(weapon):
 		var spec: WeaponSpec = WeaponSpec.of_weapon(StringName(weapon))
-		_rains[weapon] = spec != null and spec.uneven_clumps > 0
+		_rains[weapon] = spec != null and (spec.uneven_clumps > 0 or spec.shot_interval_s < RAPID_S)
 	var owner: int = gun_owner(ship_id, weapon)
 	var now: float = SimClock.now()
 	if absf(now - float(_last_shot.get(owner, -INF))) < (CLUMP_S if _rains[weapon] else VOLLEY_S):

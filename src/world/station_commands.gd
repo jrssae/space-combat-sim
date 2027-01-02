@@ -163,19 +163,14 @@ func own_wing() -> String:
 	return own if LaunchDirector.WINGS.has(own) else ""
 
 
-## The comms entry that launches a wing for the player, {} for none: some of the one he leads, else the first still aboard.
+## The comms entry that launches some of the wing the player leads, {} for none: only a Starfury or a Thunderbolt in a wing's livery leads
+## one. Any other pilot launches wings on Babylon 5's own page.
 func launch_entry() -> Dictionary:
 	if services.launches == null or not on_call():
 		return {}
 	var own: String = own_wing()
-	if not own.is_empty():
-		var left: int = services.launches.wings.left(own)
-		return number_entry(own, left) if left > 0 else {}
-	for least: int in [LaunchDirector.WING_SIZE, 1]:  # a whole wing before one that is partly out
-		for wing: String in LaunchDirector.WINGS:
-			if services.launches.wings.left(wing) >= least:
-				return {"label": "LAUNCH %s" % wing.to_upper(), "sub": "", "payload": "%slaunch:%s" % [PAYLOAD_PREFIX, wing]}
-	return {}
+	var left: int = services.launches.wings.left(own) if not own.is_empty() else 0
+	return number_entry(own, left) if left > 0 else {}
 
 
 ## The comms entry that asks how many of `wing`, the player's own, to launch: a ring of numbers, those above the `left` in the bay dimmed.

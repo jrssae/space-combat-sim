@@ -82,7 +82,7 @@ func _check_weapons(type: StringName) -> int:
 				elif kind == "missile" or kind == "torpedo" or kind == "mine_energy":
 					CapitalGuns.of(main.world).missile_launched.emit(at, weapon, id)
 				else:
-					main.audio._capitals.weapons._rain_heard.clear()
+					main.audio._capitals.weapons._last_shot.clear()
 					CapitalGuns.of(main.world).shot_fired.emit(at, weapon, id)
 			_is_full(what, sound, GunSounds.WEAPON_DB.get(weapon, 0.0))
 			checked += 1

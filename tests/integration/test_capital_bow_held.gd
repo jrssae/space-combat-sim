@@ -23,6 +23,9 @@ const ENGAGE_SHARE: float = 0.7
 ## themselves come too near each other. Long ones do so with their middles 1 to 2 km apart; a Sunhawk or a Shadow scout only nearer than that.
 const NEAREST: Dictionary[StringName, float] = {&"still": 0.95, &"fights": 0.8, &"crosses": 0.5, &"comes": 0.4, &"stops": 0.4}
 const NEAREST_WEAK: Dictionary[StringName, float] = {&"still": 0.95, &"fights": 0.95, &"crosses": 0.6, &"comes": 0.48, &"stops": 0.6}
+## Two exiles in a fight: a move to bring the many light guns to bear swings one about for a moment and takes it a little nearer.
+## `[turns, seconds turned about, share of its range]` it may have.
+const SWINGS: Dictionary[StringName, Array] = {&"varn_exile": [1, 2.0, 0.9]}
 
 var _backup: Dictionary = {}
 var _engine: Array = []
@@ -154,10 +157,16 @@ func _measure(scene: StringName) -> void:
 		var weak: bool = duel.weak
 		if weak and scene == &"stops":
 			assert_lt(duel.turning_s, 55.0, "%s, %s: it is soon round again" % [scene, duel.type])
+		elif scene == &"fights" and SWINGS.has(duel.type):
+			assert_lte(duel.turns, int(SWINGS[duel.type][0]), "%s, %s: once at most" % [scene, duel.type])
+			assert_lt(duel.turning_s, float(SWINGS[duel.type][1]), "%s, %s: for a moment" % [scene, duel.type])
 		else:
 			assert_eq(duel.turns, 0, "%s, %s: it does not turn about to brake" % [scene, duel.type])
 		# One that fights from farther than the scene begins comes no nearer than it began.
-		var least: float = minf((NEAREST_WEAK if weak else NEAREST)[scene] * duel.stand_m, 0.99 * float(SCENES[scene][0]))
+		var share: float = (NEAREST_WEAK if weak else NEAREST)[scene]
+		if scene == &"fights" and SWINGS.has(duel.type):
+			share = SWINGS[duel.type][2]
+		var least: float = minf(share * duel.stand_m, 0.99 * float(SCENES[scene][0]))
 		assert_gt(duel.least_m, least, "%s, %s: it does not run on past where it fights from" % [scene, duel.type])
 		# A hull that reaches as far as it fights from (the Drakh carrier) is run into by a foe that crosses its bow inside that.
 		var long: bool = duel.length_m > duel.stand_m

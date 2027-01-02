@@ -186,7 +186,7 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
   a wing's fighter goes to a place of its own off the station and is free again there, and a patrol goes back to its route, free again 2 km inside the
   limit or once no raider runs. One that is hit out there fights back first. The player's wing, one under other orders, and one that is docking are left alone (`test_raid_defense`).
 - **Calls from the comms menu.** In free flight Babylon 5's commands are an entry of the wing's or the big ship's ring without
-  selecting the station (`StationCommands.on_call`); a pilot with nobody to order is offered a wing to launch first (`launch_entry`).
+  selecting the station (`StationCommands.on_call`); a Starfury or Thunderbolt pilot in a wing's livery is offered that wing to launch (`launch_entry`), nobody else any.
 - **The player's own wing, in parts** (Q678). LAUNCH <WING> opens a ring of 1, 2, 3, 5, 7, and ALL (`StationCommands.number_entry`), numbers above
   what is left dimmed (an entry's `off`); so does the wing's place in Babylon 5's LAUNCH WING ring. They launch, form up on the player, and more may
   follow while any are left (`LaunchWings.left`; one lost has a successor aboard). `LaunchRackWing` hangs a picture on the arm for each one

@@ -102,7 +102,7 @@ func _enemy(off_m: float) -> Combatant:
 	return main.ships.acquire("RAIDER 1", at, Basis.IDENTITY, main.world.rest_velocity(), made["brain"], ShipPool.DEFAULT_TYPE)
 
 
-# All of the wing turns for home to dock for good; with `docks` it is watched until the first is in.
+# All of the wing turns for home to dock for good; with `docks` it is watched until every one is in.
 func _goes_home(docks: bool = false) -> void:
 	assert_false(support.is_with(WING))
 	assert_true(await _until(func() -> bool: return _flying().is_empty(), 60.0), "all have turned for home")
@@ -111,7 +111,16 @@ func _goes_home(docks: bool = false) -> void:
 		if c.display_name.begins_with("BETA"):
 			assert_true(main.docking.is_returning(c), c.display_name)
 	if docks:
-		assert_true(await _until(func() -> bool: return (main.launches.wings.state(WING)["recalled"] as Vector2i).x >= 1, 300.0), "and dock")
+		await _all_dock(LaunchDirector.WING_SIZE, 300.0)
+
+
+# `count` of the wing are home within `limit_s`, and no more of them on their way.
+func _all_dock(count: int, limit_s: float) -> void:
+	var most: Array[int] = [0]
+	assert_true(await _until(func() -> bool:
+		var home: Vector2i = main.launches.wings.state(WING)["recalled"]
+		most[0] = maxi(most[0], home.x)
+		return home.x == count and home.y == count, limit_s), "%d of %d dock" % [most[0], count])
 
 
 # An enemy comes, the wing fights it, and goes home 20 s after it is gone.

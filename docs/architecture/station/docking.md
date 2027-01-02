@@ -103,7 +103,7 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   2026-11-18; free flight included) goes by itself. The wingman's own `AiPilot` is set aside and a docking pilot flies it natively (§17.13): faster than
   `peel_above_mps` it first swings `peel_out_m` out of its formation, on along its course at the speed it has (braking where it
   flew put it in the way of the ships behind it: M8-T13's seeded fight lost a wingman to that), then a route with avoidance on,
-  round the station by `DockKeepOut.way` (straight at the point, a ship just out of a Cobra bay hung between the drum's arms),
+  round the station by `DockKeepOut.way` (from farther than 5 km at `wingman.far_cruise_mps`, 400 m/s, the last 5 km at `cruise_mps`; straight at the point, a ship just out of a Cobra bay hung between the drum's arms),
   to its holding place off the bow (below), a lane route that stops there, then `DockingPlan`'s lane. Inside, `Wing.set_away` marks it:
   `WingDirector.refresh` neither drops nor briefs an away member, so its slot is kept and it is not lost; `Wing.close_gaps` (M8-T13)
   never moves an away member or puts a ship in its place (the ones behind it move up past it), so it comes back to the slot it left. The rosters (`WingDirector.hud_roster`, `roster`) read `docking` while it flies in

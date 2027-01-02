@@ -13,6 +13,8 @@ const PROFILE_PATH: String = "res://assets/ai/docking.tres"
 const PEEL_MOST: float = 2.5
 ## A fighter among the drum's arms flies straight out for at most this long before it turns for its waiting point, s.
 const CLEAR_MOST_S: float = 25.0
+## A fighter farther than this from the way's next point flies there at `far_cruise_mps` first, and slows down over the rest, m.
+const FAR_M: float = 5000.0
 
 ## Recalled fighters still on their launch racks, each with its name: they start for home the moment their bay lets them go.
 var called: Array[Dictionary] = []
@@ -75,8 +77,11 @@ func start(member: Combatant, why: StringName) -> String:
 	entry["stage"] = &"out"
 	if first == null:
 		first = _peel_route(member)
-		entry["stage"] = &"peel" if first != null else &"transit"
-	BehaviourFollowPath.attach(docker, first if first != null else _transit_route(entry))
+		entry["stage"] = &"peel"
+	if first != null:
+		BehaviourFollowPath.attach(docker, first)
+	else:
+		_fly_to_entry(entry)
 	member.driver.brain = docker
 	member.ship.tier_exempt = true  # the lane is flown in full, wherever the player is
 	var wing: Wing = _passage.wing_of(member)
@@ -165,13 +170,14 @@ func step(entry: Dictionary, s: Station, delta: float) -> void:
 	match entry["stage"]:
 		&"out":
 			if visit.total_s > CLEAR_MOST_S or _lane.keep_out.inside(local) < 0:
-				BehaviourFollowPath.attach(entry["docker"] as AiPilot, _transit_route(entry))
-				entry["stage"] = &"transit"
+				_fly_to_entry(entry)
 		&"peel":
 			# One too fast to turn for the point flies past it and would circle it for good: it is out of the way by then.
 			if done or visit.total_s > PEEL_MOST * _tuning.peel_ahead_s:
-				BehaviourFollowPath.attach(entry["docker"] as AiPilot, _transit_route(entry))
-				entry["stage"] = &"transit"
+				_fly_to_entry(entry)
+		&"far":
+			if done or local.distance_to(entry["next"]) < FAR_M:
+				_fly_to_entry(entry)
 		&"transit":
 			if done:
 				# Slowing into its waiting point on the lane's line, as the civilians do before they take the lane.
@@ -223,6 +229,25 @@ func _free_place() -> int:
 	while taken.has(place):
 		place += 1
 	return place
+
+
+# Sends the docking fighter on toward its waiting point: fast while the way's next point is far off, then by `_transit_route`.
+func _fly_to_entry(entry: Dictionary) -> void:
+	var home: Transform3D = _lane.station().global_transform
+	var at: Vector3 = (entry["combatant"] as Combatant).ship.global_position
+	var next: Vector3 = _lane.way_to_entry(home.affine_inverse() * at, int(entry["place"]))[0]
+	if at.distance_to(home * next) <= FAR_M:
+		entry["stage"] = &"transit"
+		BehaviourFollowPath.attach(entry["docker"] as AiPilot, _transit_route(entry))
+		return
+	entry["stage"] = &"far"
+	entry["next"] = next
+	var route := Route.new()
+	route.name = "BACK TO THE STATION"
+	route.pace = Route.PACE_NONE
+	route.cruise_mps = maxf(_tuning.wingman_far_cruise_mps, _tuning.wingman_cruise_mps)
+	route.add(_services.world.to_universe(home * next))
+	BehaviourFollowPath.attach(entry["docker"] as AiPilot, route)
 
 
 # The way to the waiting point round the station, as the player's autopilot goes, flown with the brains' avoidance on. Straight at

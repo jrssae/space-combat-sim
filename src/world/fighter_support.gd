@@ -27,7 +27,6 @@ const OVER_MOST_M: float = 1500.0
 const WING_GAP_M: float = 90.0
 ## Where a wing waits that cannot dock yet, in the station's frame, off its bow, m.
 const HOME_PLACE: Vector3 = Vector3(0.0, 800.0, -12000.0)
-const DOCK_MARGIN: float = 0.95
 
 var services: GameServices = null
 var commands: StationCommands = null
@@ -38,7 +37,7 @@ var reach_m: float = 200000.0
 
 # The wings with the player (lower case) -> {met: an enemy was near since the call, arrived}.
 var _with: Dictionary[String, Dictionary] = {}
-# Those on their way back that are still too far off to dock.
+# Those on their way back of which some do not dock yet.
 var _homing: Array[String] = []
 # The pilots told where to fly, by wing: context -> its ship. They may be in another wing by the time they are let go.
 var _told: Dictionary[String, Dictionary] = {}
@@ -142,7 +141,7 @@ func send_home(wing: String) -> void:
 	_with.erase(wing)
 	if not _homing.has(wing):
 		_homing.append(wing)
-	_go_home(wing)
+	_go_home(wing, false)
 
 
 func send_all_home() -> void:
@@ -309,30 +308,46 @@ func _tell(wing: String, flying: Array[Combatant], lead: Targetable, spots: Pack
 		c.ship.tier_exempt = true  # it flies in full play, however far it has to come
 
 
-# Calls `wing` in to dock once all of it is in docking range; until then it flies toward the station.
-func _go_home(wing: String) -> void:
+# Calls each of `wing` in to dock as it comes in docking range; the others fly toward the station. The wing stays on its way until every one
+# of them docks or is lost, so one that cannot start yet is asked `again`.
+func _go_home(wing: String, again: bool = true) -> void:
+	for c: Combatant in _flying(wing):
+		c.home = commands.station().home_id if c.home == &"" else c.home
+		if c.ship.clamped or c.ship.global_position.distance_to(commands.station().docking_bay.global_position) <= services.docking.tuning.dock_range_m:
+			_untell(wing, c)
+	services.docking.recall_all(wing, again)
 	var flying: Array[Combatant] = _flying(wing)
-	var far: bool = flying.any(func(c: Combatant) -> bool:
-		return c.ship.global_position.distance_to(commands.station().docking_bay.global_position) > services.docking.tuning.dock_range_m * DOCK_MARGIN)
-	if not far:
+	if flying.is_empty():
 		_let_go(wing)
-		services.docking.recall_all(wing)
 		_homing.erase(wing)
 		return
 	var spots: PackedVector3Array = places(Vector3.ZERO, _spacing(flying), LaunchDirector.WINGS.find(wing) - 1)
 	for i: int in spots.size():
 		spots[i] += HOME_PLACE
-	_tell(wing, flying, commands.station().targetable, spots, AiContext.Order.FORM_ON_ME, 0)
+	# One still on its launch rack docks from there.
+	_tell(wing, flying.filter(func(c: Combatant) -> bool: return not c.ship.clamped), commands.station().targetable, spots, AiContext.Order.FORM_ON_ME, 0)
 
 
 # The pilots of `wing` are their own flights' again.
 func _let_go(wing: String) -> void:
-	var told: Dictionary = _told.get(wing, {})
-	for ctx: AiContext in told:
-		ctx.clear_wing()
-		if is_instance_valid(told[ctx]):
-			(told[ctx] as Ship).tier_exempt = false
+	for ctx: AiContext in (_told.get(wing, {}) as Dictionary).keys():
+		_untell_pilot(wing, ctx)
 	_told.erase(wing)
+
+
+# So is the pilot of `c` alone.
+func _untell(wing: String, c: Combatant) -> void:
+	_untell_pilot(wing, WingBriefing.pilot_of(c).context)
+
+
+func _untell_pilot(wing: String, ctx: AiContext) -> void:
+	var told: Dictionary = _told.get(wing, {})
+	if not told.has(ctx):
+		return
+	ctx.clear_wing()
+	if is_instance_valid(told[ctx]):
+		(told[ctx] as Ship).tier_exempt = false
+	told.erase(ctx)
 
 
 func _all_leave(line: String) -> void:

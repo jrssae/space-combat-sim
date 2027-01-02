@@ -25,8 +25,8 @@ func after_each() -> void:
 	Settings.set_value(FreeFlightLivery.SETTING, _saved_liveries)
 
 
-# The player launched from Alpha's arm and handed over, alone.
-func _start() -> void:
+# The player in `ship` launched, from its wing's arm when it has one, and handed over, alone.
+func _start(ship: StringName = STARFURY) -> void:
 	source = FakeInputSource.new()
 	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
 	main.input_source = source
@@ -34,6 +34,7 @@ func _start() -> void:
 	main.waves_auto_start = false
 	main.raider_pool_size = 1
 	main.ally_pool_size = 24
+	main.player_ship = ship
 	add_child_autofree(main)
 	await _ticks(2)
 	assert_eq(main.services.start_with_hull_launch(), "")
@@ -218,3 +219,27 @@ func test_a_lost_fighter_has_a_successor_aboard() -> void:
 	await _ticks(5)
 	assert_eq(main.launches.wings.left("alpha"), 10)
 	assert_eq(_parked().size(), 10)
+
+
+# Nobody but a pilot in a wing's livery has a wing to launch on the first ring: it is Babylon 5's own, whose page launches any.
+func test_only_a_pilot_in_a_wings_livery_is_offered_a_wing_first(p: Array = use_parameters([
+		[STARFURY, FreeFlightLivery.UNAFFILIATED], [THUNDERBOLT, FreeFlightLivery.UNAFFILIATED], [&"minbari_nial", ""], [&"ea_omega", ""]])) -> void:
+	if not String(p[1]).is_empty():
+		FreeFlightLivery.store(p[0], p[1])
+	await _start(p[0])
+	assert_eq(main.services.player_hull, p[0])
+	assert_eq(main.station_commands.launch_entry(), {})
+	for tick: int in 3600:  # some hulls leave the bay in a longer shot
+		if main.comms.why_not().is_empty():
+			break
+		await get_tree().physics_frame
+	await _press(InputAdapter.COMMS_MENU)
+	assert_true(main.comms.is_open(), main.comms.why_not())
+	assert_eq(_labels().filter(func(label: String) -> bool: return label.begins_with("LAUNCH ") and label != "LAUNCH WING"), [])
+
+
+func test_the_wing_offered_is_the_one_of_the_livery_flown() -> void:
+	FreeFlightLivery.store(THUNDERBOLT, "delta")
+	await _start(THUNDERBOLT)
+	await _press(InputAdapter.COMMS_MENU)
+	assert_eq(_labels(), ["LAUNCH DELTA", "BABYLON 5"])

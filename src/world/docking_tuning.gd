@@ -32,6 +32,8 @@ var wingman_hull_below: float = 0.25
 ## A fighter docks only at its home dock (`Combatant.home`), and only with that dock's bay within this range of it, metres.
 var dock_range_m: float = 60000.0
 var wingman_cruise_mps: float = 120.0
+## On the way back from far off.
+var wingman_far_cruise_mps: float = 400.0
 ## A fighter that must wait holds a place of its own `hold_radius_m` from the lane's first point, at least `hold_spacing_m` from the next.
 var hold_radius_m: float = 700.0
 var hold_spacing_m: float = 130.0
@@ -83,6 +85,7 @@ func load_file(path: String) -> bool:
 	wingman_hull_below = clampf(float(wingman.get("hull_below", wingman_hull_below)), 0.0, 1.0)
 	dock_range_m = maxf(float(d.get("dock_range_m", dock_range_m)), 0.0)
 	wingman_cruise_mps = maxf(float(wingman.get("cruise_mps", wingman_cruise_mps)), 10.0)
+	wingman_far_cruise_mps = maxf(float(wingman.get("far_cruise_mps", wingman_far_cruise_mps)), 10.0)
 	hold_radius_m = maxf(float(wingman.get("hold_radius_m", hold_radius_m)), 200.0)
 	hold_spacing_m = clampf(float(wingman.get("hold_spacing_m", hold_spacing_m)), 60.0, hold_radius_m)
 	wingman_inner_mps = clampf(float(wingman.get("inner_mps", wingman_inner_mps)), 5.0, DockingPlan.DOCK_CRUISE_MPS)

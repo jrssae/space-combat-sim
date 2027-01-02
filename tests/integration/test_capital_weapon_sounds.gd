@@ -186,6 +186,17 @@ func test_a_beam_cut_short_fades_a_long_sound_out() -> void:
 	assert_eq([_weapons().count(), main.audio.tails_fading()], [0, 0])
 
 
+func test_guns_too_fast_for_a_sound_each_are_heard_in_clumps() -> void:
+	await _start(WHITE_STAR, {&"varn_exile": {"guns": {"exile_light_gun": String(BRIEF)}}})
+	var exile: CapitalShip = _spawn(&"varn_exile", 2500.0)
+	await _ticks(2)
+	var t0: float = SimClock.now()
+	for _i: int in 60:  # eight guns out of step: a shot every other tick
+		CapitalGuns.of(main.world).shot_fired.emit(exile.global_position, "exile_light_gun", exile.get_instance_id())
+		await _ticks(1)
+	assert_between(float(main.audio.times_played(BRIEF)) / (SimClock.now() - t0), 6.0, 11.5, "sounds a second")
+
+
 func test_a_torpedo_is_heard_as_it_leaves() -> void:
 	await _start(HYPERION, {HYPERION: {"guns": {"ea_torpedo": String(LONG)}}})
 	var left: Array = []

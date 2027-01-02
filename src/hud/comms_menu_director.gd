@@ -88,7 +88,7 @@ func _set_root() -> String:
 	return ""
 
 
-# The ring of a pilot in free flight with nobody to order: the wing Babylon 5 can launch, and Babylon 5.
+# The ring of a pilot in free flight with nobody to order: their own wing to launch, and Babylon 5; with no wing of their own, its commands.
 func _offer_a_wing() -> void:
 	var launch: Dictionary = services.station_commands.launch_entry()
 	if launch.is_empty():

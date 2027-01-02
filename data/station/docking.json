@@ -19,6 +19,7 @@
   "auto": true,
   "hull_below": 0.25,
   "cruise_mps": 120.0,
+  "far_cruise_mps": 400.0,
   "hold_radius_m": 700.0,
   "hold_spacing_m": 130.0,
   "inner_mps": 30.0,
