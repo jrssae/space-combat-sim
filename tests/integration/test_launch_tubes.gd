@@ -227,7 +227,7 @@ func test_a_lost_launcher_takes_its_tubes_along() -> void:
 	assert_eq(_launched_at.size(), 2)
 	(seat.capital.damage.mounts[names[1]] as CapitalMount).alive = false
 	_guns().refresh(seat.capital)
-	assert_eq([_said(), seat.weapons.readiness()], ["MISSILES  TUBES LOST", 0.0])
+	assert_eq([_said(), seat.weapons.readiness()], ["MISSILES  OUT", 0.0])
 
 
 ## The Warlock's captain launches a torpedo every 5 s, twelve tubes or not, and its brain counts on no more.
