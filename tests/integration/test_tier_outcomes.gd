@@ -36,7 +36,7 @@ const MISSILE_ABREAST_M: float = 900.0
 const MISSILE_INTERCEPTOR: String = "interceptor_stern_l"
 ## The fewest torpedoes for a 15 % comparison to mean something.
 const MISSILE_LEAST: int = 100
-const CRUISER_SEEDS: Array[int] = [11, 12, 13, 14, 15, 16, 17, 18]
+const CRUISER_SEEDS: Array[int] = [11, 12, 13, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 27, 28, 31, 32, 33, 34, 35, 36, 37, 38]
 const DUEL_SHOTS: int = 1000
 ## The engagements a duel samples, whatever the shot count: Q76's two-cannon Starfury fires twice the bolts, so 1 000 shots
 ## came in half the rounds, and the to-hit rate of two rounds swings more than the model's 10 % (seeds from 50 000 hold).
