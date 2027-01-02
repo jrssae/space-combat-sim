@@ -140,6 +140,7 @@ func _set_up(raw: Array) -> void:
 	gap_s = float(options["launch_gap_s"])
 	_flights = RackFlights.new(_ship, cradles, RackHulls.box_of(_type).get_center())
 	_flights.launch_m = float(options["clear_m"])
+	_flights.pull_mps2 = float(options["draw_mps2"])
 	_flights.released.connect(_on_released)
 	_flights.docked.connect(_on_docked)
 	wings = RackWings.new(self, options["wings"])
@@ -168,9 +169,10 @@ func _physics_process(delta: float) -> void:
 	if not _ship.visible:
 		return
 	prepare()
+	_hulls.work()
 	_flights.step(delta)
 	_since_launch_s += delta
-	if _waiting > 0 and _since_launch_s >= gap_s and not _flights.holds_back() and (not has_power() or _hulls.can_send()):
+	if _waiting > 0 and _since_launch_s >= gap_s and not _flights.holds_back() and (not has_power() or _hulls.can_send(wings.next().waiting)):
 		_launch_next()
 	_look_in_s -= delta
 	if _look_in_s <= 0.0:
@@ -178,7 +180,7 @@ func _physics_process(delta: float) -> void:
 		_look_in_s = LOOK_EVERY_S
 	if out_count() + _waiting == 0 and threat == Vector2i.ZERO and not jumping:
 		_fought = false
-		set_physics_process(_hulls.missing(self) > 0)
+		set_physics_process(_hulls.is_working() or _hulls.missing(self) > 0)
 
 
 # --- orders --------------------------------------------------------------------------------------------------------------

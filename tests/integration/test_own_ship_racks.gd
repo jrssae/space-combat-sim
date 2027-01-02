@@ -153,10 +153,14 @@ func test_each_wing_called_home_is_counted_by_itself() -> void:
 	var read: Dictionary[String, bool] = {}
 	await _fly(200.0, func() -> bool:
 		read[_recalled()[2]] = true
-		return int(_state(2)["out"]) + int(_state(5)["out"]) == 0)
+		return int(_state(2)["out"]) == 0)
+	read[_recalled()[2]] = true
 	assert_eq(read.keys().size(), 6, "one after the other: %s" % [read.keys()])
 	assert_eq(_recalled().slice(0, 2), ["", ""], "none of them counts for another wing")
 	assert_eq(CapitalStatus.wing_rows([_state(2)])[0]["state"], "RECALLED 5 OF 5", "to the end")
+	# The other was still dropping when it was called, so it is home later.
+	await _fly(200.0, func() -> bool: return int(_state(5)["out"]) == 0)
+	assert_eq(_recalled()[5], "RECALLED 4 OF 4")
 	await _fly(RecallCount.SHOWN_S + 1.0, func() -> bool: return false)
 	assert_eq(_recalled(), ["", "", "", "", "", "", "", ""])
 	assert_eq(CapitalStatus.wing_rows([_state(2)])[0]["state"], "ABOARD")

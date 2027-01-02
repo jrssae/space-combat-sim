@@ -1,7 +1,8 @@
 class_name RackHulls
 extends RefCounted
-## The few real warships behind a carrier's racks (`WarshipRacks`): as many as may be out at once are built when the carrier comes into play,
-## and wait hidden and out of play between two sorties, since building a capital during a fight would be felt. They are the ship catalog's
+## The few real warships behind a carrier's racks (`WarshipRacks`): as many as may be out at once are built once the carrier has come into play,
+## and wait hidden and out of play between two sorties, since building a capital during a fight would be felt. All at once would be felt as
+## well: they are built one after the other (`want`, `work`), and a wing that is sent before its hulls are there drops once they are. They are the ship catalog's
 ## own hulls, no lesser kind: out, each has its sections, its weapons and its captain. One that is destroyed serves again for the next off
 ## the racks once its blast is over, and a launch waits for that (`can_send`). One that drifts disabled is a wreck for good, and another
 ## is built in its place in a calm moment (`make_up`) or, with none left to wait for, when it is needed.
@@ -10,8 +11,15 @@ extends RefCounted
 const SPENT_S: float = 30.0
 ## One that is still in sight this long after its end is not waited for any more, s.
 const GIVEN_UP_S: float = 60.0
+## Ticks between two steps of the building; a hull takes two, one to make it and one to bring it into the world. The first of all takes longer,
+## for what is loaded and worked out once for its kind: it has more steps, so far apart that no frame that catches up runs two.
+const STEP_TICKS: int = 4
+const FIRST_STEP_TICKS: int = 12
 ## Between two hulls made up for lost ones, s.
 const MAKE_UP_S: float = 5.0
+
+## The names of hulls that are made and not in any world yet, where nobody else would find them taken.
+static var _names_coming: Dictionary = {}
 
 ## Hulls built so far.
 var built: int = 0
@@ -22,6 +30,12 @@ var _on_lost: Callable = Callable()  # func(hull: CapitalShip)
 var _ready: Array[CapitalShip] = []
 var _spent: Array[Dictionary] = []  # destroyed ones: {hull, at_s}
 var _quiet_s: float = 0.0
+var _wanted: int = 0  # so many are to wait here; fewer once one has gone
+var _coming: CapitalShip = null  # made, not in the world yet
+var _rest_ticks: int = FIRST_STEP_TICKS
+var _fails: bool = false  # the kind cannot be built: nobody waits for one
+var _has_meshes: bool = false  # the kind's are loaded
+var _is_known: bool = false  # what its captain has to know of the kind is worked out
 var _links: Dictionary[CapitalShip, Callable] = {}
 
 
@@ -40,12 +54,48 @@ static func box_of(type: StringName) -> AABB:
 	return AABB(from, Vector3(float(hi[0]), float(hi[1]), float(hi[2])) - from)
 
 
-## Builds hulls until `count` wait.
+## Builds hulls until `count` wait, now.
 func prepare(count: int) -> void:
 	while _ready.size() < count:
 		var hull: CapitalShip = _build()
 		if hull == null:
 			return
+		_ready.append(hull)
+
+
+## `count` are to wait here: `work` builds those that are missing.
+func want(count: int) -> void:
+	_wanted = maxi(_wanted, count)
+
+
+## Whether hulls are still being built.
+func is_working() -> bool:
+	return _ready.size() < _wanted
+
+
+## One tick of the building.
+func work() -> void:
+	_rest_ticks -= 1
+	if not is_working() or _rest_ticks > 0:
+		return
+	_rest_ticks = STEP_TICKS if built > 0 else FIRST_STEP_TICKS
+	if not _has_meshes:
+		_has_meshes = true
+		_load_meshes(_type)
+		return
+	if _coming == null:
+		_coming = _create()
+		if _coming == null:
+			_fails = true
+			_wanted = 0
+		return
+	if not _is_known:
+		_is_known = true
+		CapitalBrainSpec.mounts(_coming)
+		CapitalBrainSpec.points(_coming)
+		return
+	var hull: CapitalShip = _build()
+	if hull != null:
 		_ready.append(hull)
 
 
@@ -55,21 +105,27 @@ func make_up(racks: WarshipRacks, passed_s: float) -> void:
 	_quiet_s = _quiet_s + passed_s if racks.threat == Vector2i.ZERO and not racks.jumping and racks.busy_count() == 0 else 0.0
 	if _quiet_s >= MAKE_UP_S and missing(racks) > 0:
 		_quiet_s = 0.0
-		prepare(_ready.size() + 1)
+		want(_ready.size() + 1)
 
 
 ## How many hulls fewer there are, out and waiting, than `racks` may have out at once. One destroyed a short while ago serves again.
 func missing(racks: WarshipRacks) -> int:
 	if not racks.has_power() or _carrier.is_hulk():
 		return 0
-	return mini(racks.out_most, racks.left()) - racks.out_count() - _ready.size() - _spent.size()
+	return mini(racks.out_most, racks.left()) - racks.out_count() - maxi(_ready.size(), _wanted) - _spent.size()
 
 
-## Whether one can go now: a hull waits, or none is about to and one must be built, which would be felt in a fight.
-func can_send() -> bool:
-	if _ready.is_empty():
+## Whether `count` can go now, together: so many hulls wait. What is missing is built, unless one that was destroyed is about to serve again:
+## those that are there do not wait for it.
+func can_send(count: int = 1) -> bool:
+	if _ready.size() < count:
 		_take_spent()
-	return not _ready.is_empty() or not _spent.any(func(e: Dictionary) -> bool: return SimClock.now() - float(e["at_s"]) < GIVEN_UP_S)
+	if _ready.size() >= count or _fails:
+		return true
+	if not is_working() and _spent.any(func(e: Dictionary) -> bool: return SimClock.now() - float(e["at_s"]) < GIVEN_UP_S):
+		return not _ready.is_empty()
+	want(count)
+	return false
 
 
 ## One into play at `xform` (World) with `velocity`, whole, on its carrier's side; null when none can be built.
@@ -80,6 +136,7 @@ func bring_in(xform: Transform3D, velocity: Vector3) -> CapitalShip:
 	if _ready.is_empty():
 		return null
 	var hull: CapitalShip = _ready.pop_back()
+	_wanted = maxi(_wanted - 1, 0)
 	ShiftableRegistry.set_out(hull, WorldFrame.PARKED_META, false)
 	hull.set_faction(_carrier.faction)
 	hull.damageable.restore()
@@ -126,6 +183,11 @@ func clear() -> void:
 	for hull: Variant in _ready + _spent.map(func(e: Dictionary) -> Variant: return e["hull"]):
 		if is_instance_valid(hull) and not (hull as CapitalShip).is_queued_for_deletion():
 			(hull as CapitalShip).queue_free()
+	if is_instance_valid(_coming):
+		_names_coming.erase(ShipNames.bare_name(_coming.targetable.display_name))
+		_coming.free()
+	_coming = null
+	_wanted = 0
 	_ready.clear()
 	_spent.clear()
 
@@ -142,12 +204,25 @@ func _take_spent() -> void:
 			return
 
 
-func _build() -> CapitalShip:
-	var world: WorldFrame = WorldFrame.of(_carrier)
-	if world == null or not _carrier.is_inside_tree():
+func _create() -> CapitalShip:
+	if WorldFrame.of(_carrier) == null or not _carrier.is_inside_tree():
 		return null
-	var hull: CapitalShip = CapitalShip.create(_type, _carrier.faction, _free_name(), Vector3.ZERO)
-	if hull == null:
+	var made: CapitalShip = CapitalShip.create(_type, _carrier.faction, _free_name(), Vector3.ZERO)
+	if made != null:
+		_names_coming[ShipNames.bare_name(made.targetable.display_name)] = true
+	return made
+
+
+# The hull that is coming, or a new one, into the world and out of play.
+func _build() -> CapitalShip:
+	var hull: CapitalShip = _coming if _coming != null else _create()
+	_coming = null
+	if hull != null:
+		_names_coming.erase(ShipNames.bare_name(hull.targetable.display_name))
+	var world: WorldFrame = WorldFrame.of(_carrier)
+	if hull == null or world == null or not _carrier.is_inside_tree():
+		if hull != null:
+			hull.free()
 		return null
 	built += 1
 	hull.tier_exempt = true
@@ -161,9 +236,16 @@ func _build() -> CapitalShip:
 	return hull
 
 
+static func _load_meshes(type: StringName) -> void:
+	var asset: String = ShipCatalog.entry_text(type, "asset")
+	var mesh: Dictionary = ((MeshAssets.read_manifest(asset).get("pieces", {}) as Dictionary).get(CapitalSections.HULL, {}) as Dictionary).get("mesh", {})
+	for entry: Dictionary in [mesh] + (mesh.get("lods", []) as Array):
+		MeshAssets.load_textured(ShipSpec.ASSET_ROOT.path_join(asset), entry)
+
+
 # A name of its type's pool, else the type's with the first number free.
 func _free_name() -> String:
-	var taken: Dictionary = ShipNames.names_in_play(_carrier.get_tree())
+	var taken: Dictionary = ShipNames.names_in_play(_carrier.get_tree()).merged(_names_coming)
 	var found: String = ShipNames.free_name(_type, _carrier.faction, hash([_carrier.targetable.display_name, built]), taken)
 	var base: String = ShipCatalog.entry_text(_type, "name").to_upper()
 	var n: int = 1

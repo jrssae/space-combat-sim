@@ -1,6 +1,7 @@
 // The docking kernel (M10-T19), beside the kernel and outside its engine-free guard (test builds only).
 use super::*;
 
+mod draw;
 mod homing;
 mod recall;
 

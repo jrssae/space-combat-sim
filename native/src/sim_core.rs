@@ -303,6 +303,7 @@ pub struct ScsSimCore {
     pub(crate) bolt_pull_us: i64,
     // The big hulls' surfaces by body id (M7-T06, `surface_rows.rs`), shared with the rows and the AI job's copy.
     pub(crate) surfaces: Arc<crate::rows::Surfaces>,
+    pub(crate) shapes: crate::surface_rows::Shapes,
     // The capitals' turning pieces (`rotor_rows.rs`): their turns, near and in the tier.
     pub(crate) rotors: crate::rotors::Rotors,
     // The navigation markers' bodies by id (M7-T27, `set_navigation`): their rows take `ROLE_NAV`.

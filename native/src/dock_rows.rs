@@ -9,15 +9,18 @@ use godot::classes::PhysicsServer3D;
 use godot::classes::physics_server_3d::BodyState;
 use godot::prelude::*;
 
+use crate::dock_kernels::draw::{self, Draw};
 use crate::dock_kernels::lane::Bend;
 use crate::dock_kernels::{self as dk, Carrier, Row};
 use crate::dock_watch::Lookout;
 use crate::off_hull::{self, Hull};
-use crate::v3::{add, col_c, neg, normalized, scale, sub};
+use crate::v3::{add, col_c, dot, length, neg, normalized, scale, sub, xform, xform_inv};
 
 /// The time a carrier's gain in turning is evened out over, s, and the share of its side thrust a warship is trusted with beside it.
 const GAIN_SMOOTH_S: f64 = 0.2;
 const PUSH_SHARE: f32 = 0.8;
+/// Two warships whose noses point as nearly the carrier's way as this lie side by side.
+const ABREAST_COS: f32 = 0.97;
 
 /// The docking rows of one carrier.
 #[derive(GodotClass)]
@@ -101,6 +104,16 @@ impl ScsDockRows {
             let row = &mut self.rows[i];
             row.room_m = room_m;
             row.keel_m = keel_m + off_hull::ROOM_M;
+        }
+    }
+
+    /// The rack of the warship `key` pulls it in with `pull_mps2`: all of it within `full_m` of its approach point, nothing from `none_m` on.
+    /// `size` is the ship's box. After `set_body`; whoever flies the ship gives it that much more push.
+    #[func]
+    fn set_pull(&mut self, key: i64, pull_mps2: f32, full_m: f32, none_m: f32, size: Vector3) {
+        if let Some(i) = self.keys.iter().position(|&k| k == key) {
+            let row = &mut self.rows[i];
+            row.draw = Some(Draw { pull_mps2, full_m, none_m, own_mps2: row.side_mps2, size, velocity: Vector3::ZERO });
         }
     }
 
@@ -225,6 +238,14 @@ impl ScsDockRows {
     fn begin_capture(&mut self, key: i64, position: Vector3, basis: Basis) {
         if let Some(i) = self.keys.iter().position(|&k| k == key) {
             self.rows[i].begin_capture(position, basis);
+        }
+    }
+
+    /// The rack takes the warship it pulls in from where it is, moving with `velocity` (the carrier's frame).
+    #[func]
+    fn begin_draw(&mut self, key: i64, position: Vector3, basis: Basis, velocity: Vector3) {
+        if let Some(i) = self.keys.iter().position(|&k| k == key) {
+            self.rows[i].begin_draw(position, basis, velocity);
         }
     }
 
@@ -358,9 +379,16 @@ impl ScsDockRows {
         let n = self.rows.len();
         // Where the craft out are, read once: the fighters flown below keep clear of them.
         let mut near: Vec<(i64, Vector3, Vector3)> = Vec::with_capacity(self.out.len());
+        // Those among them on their way in to racks that pull, who sit as the carrier does.
+        let mut coming: Vec<i64> = Vec::new();
         for &(key, rid) in &self.out {
             if let Some(body) = server.body_get_direct_state(rid) {
-                near.push((key, body.get_transform().origin, body.get_linear_velocity()));
+                let its = body.get_transform();
+                near.push((key, its.origin, body.get_linear_velocity()));
+                let row = self.keys.iter().position(|&k| k == key).map(|i| &self.rows[i]);
+                if row.is_some_and(|r| r.draw.is_some() && dot(its.basis.col_c(), carrier.basis.col_c()) > ABREAST_COS) {
+                    coming.push(key);
+                }
             }
         }
         let mut others: Vec<(Vector3, Vector3)> = Vec::with_capacity(near.len());
@@ -370,7 +398,7 @@ impl ScsDockRows {
         let mut fly_v = PackedVector3Array::new();
         let mut fly_nose = PackedVector3Array::new();
         for (i, event) in events.iter_mut().enumerate() {
-            let (rid, brake_mps2) = self.bodies[i];
+            let (rid, mut brake_mps2) = self.bodies[i];
             if !rid.is_valid() {
                 continue;
             }
@@ -384,6 +412,11 @@ impl ScsDockRows {
             } else {
                 (Vector3::ZERO, Vector3::ZERO)
             };
+            if let Some(own) = self.rows[i].draw.filter(|_| flying).map(|d| d.own_mps2) {
+                let pull = draw::pull_at(&self.rows[i], xform_inv(&carrier.basis, sub(at, carrier.position)));
+                self.rows[i].side_mps2 = own + pull;
+                brake_mps2 += pull;
+            }
             let o = dk::step_row(&mut self.rows[i], &carrier, at, v, brake_mps2, shell_m, delta);
             self.lookouts[i].aim = o.position;
             *event = o.event;
@@ -392,18 +425,27 @@ impl ScsDockRows {
                 others.clear();
                 others.extend(near.iter().filter(|c| c.0 != key).map(|c| (c.1, c.2)));
                 fly_keys.push(key);
-                let wanted = dk::in_line(&self.rows[i], &carrier, at, o.velocity, o.position, brake_mps2, &others);
                 let row = &self.rows[i];
+                let drawn = coming.contains(&key) && draw::comes_in(row, xform_inv(&carrier.basis, sub(at, carrier.position)));
+                let fellows: Vec<(Vector3, Vector3)> = near.iter().filter(|c| drawn && c.0 != key && coming.contains(&c.0)).map(|c| (c.1, c.2)).collect();
+                if drawn {
+                    others.clear();
+                    others.extend(near.iter().filter(|c| c.0 != key && !coming.contains(&c.0)).map(|c| (c.1, c.2)));
+                }
+                let wanted = dk::in_line(row, &carrier, at, o.velocity, o.position, brake_mps2, &others);
                 let wanted = dk::keep_off(row, &carrier, at, v, wanted, &others);
                 let wanted = match &self.hull {
                     Some((hull, _)) if row.room_m > 0.0 && row.hold.is_some() => {
-                        let clear = off_hull::guard(hull, &motion, at, v, wanted, PUSH_SHARE * row.side_mps2, row.hold);
+                        // One sent round the hull first does not fly straight to its place.
+                        let straight = row.hold.filter(|&h| length(sub(o.position, add(carrier.position, xform(&carrier.basis, h)))) < 1.0);
+                        let clear = off_hull::guard(hull, &motion, at, v, wanted, PUSH_SHARE * row.side_mps2, straight);
                         // On another way it keeps clear of the others all the same.
                         if clear == wanted { wanted } else { dk::keep_off(row, &carrier, at, v, clear, &others) }
                     }
                     _ => wanted,
                 };
-                fly_v.push(if row.room_m > 0.0 { dk::hold_apart(row, &carrier, at, wanted, &others) } else { wanted });
+                let wanted = if row.room_m > 0.0 { dk::hold_apart(row, &carrier, at, wanted, &others) } else { wanted };
+                fly_v.push(if drawn { draw::box_apart(row, &carrier, at, v, wanted, &fellows) } else { wanted });
                 fly_nose.push(neg(col_c(&o.basis)));
             } else {
                 server.body_set_state(rid, BodyState::TRANSFORM, &Transform3D::new(o.basis, o.position).to_variant());

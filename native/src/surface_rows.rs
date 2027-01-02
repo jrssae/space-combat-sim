@@ -5,9 +5,35 @@ use std::sync::Arc;
 
 use godot::prelude::*;
 
+use crate::rows::Surface;
 use crate::sim_core::ScsSimCore;
 use crate::solid_point;
 use crate::surface;
+
+/// The surfaces made last, each with the numbers it was made from: a ship of a kind seen before takes its copy of one, since finding the
+/// faces of its hulls costs milliseconds.
+#[derive(Default)]
+pub(crate) struct Shapes(Vec<(PackedFloat64Array, PackedFloat64Array, Surface)>);
+
+const SHAPES_KEPT: usize = 16;
+
+impl Shapes {
+    fn of(&mut self, packed: &PackedFloat64Array, hulls: &PackedFloat64Array) -> Surface {
+        let same = |a: &PackedFloat64Array, b: &PackedFloat64Array| {
+            a.len() == b.len() && a.as_slice().iter().zip(b.as_slice()).all(|(x, y)| x.to_bits() == y.to_bits())
+        };
+        if let Some(kept) = self.0.iter().find(|k| same(&k.0, packed) && same(&k.1, hulls)) {
+            return kept.2.clone();
+        }
+        let mut made = surface::from_packed(packed.as_slice(), 0.0);
+        surface::add_hulls(&mut made, hulls.as_slice());
+        if self.0.len() == SHAPES_KEPT {
+            self.0.remove(0);
+        }
+        self.0.push((packed.clone(), hulls.clone(), made.clone()));
+        made
+    }
+}
 
 #[godot_api(secondary)]
 impl ScsSimCore {
@@ -23,8 +49,8 @@ impl ScsSimCore {
         hulls: PackedFloat64Array,
         spin_rad_s: f64,
     ) {
-        let mut made = surface::from_packed(packed.as_slice(), spin_rad_s);
-        surface::add_hulls(&mut made, hulls.as_slice());
+        let mut made = self.shapes.of(&packed, &hulls);
+        made.spin_rad_s = if spin_rad_s.is_finite() { spin_rad_s } else { 0.0 };
         if let Some(had) = self.surfaces.get(&body_id) {
             made.port = had.port;
             made.named_by = had.named_by;
