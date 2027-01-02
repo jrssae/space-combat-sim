@@ -67,6 +67,11 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   locked ahead has none and is left as it is, unless its hull's `aim_cones` give it one. The Vorlon fighter's lance is a gun, not a mount: on the pilot's trigger
   it swings to the selected target within `WeaponSpec.pilot_swing_deg` (15 degrees) of the nose, else it goes straight ahead (Q444, `PulseCannon.swing_to`,
   `TargetingController.aim_point`). The computer's fighters keep it on the nose.
+- **A burst is a store of shots** (Q745; `capital_gun_kernels/charged.rs`). A gun that fires bursts on the trigger has its burst's shots in
+  store. Each shot takes its share as it leaves, and the store fills by one every `cycle_s` / `burst_shots`, so a full burst costs what it did and the damage a second stays. A
+  press fires what is there: all three, or two, or one; with less than one, nothing. A trigger held down waits for the whole burst each time. The
+  HUD's bar falls a step a shot, and its guns count as ready with one in store (`FlownWeapons.has_a_shot`). It is one rule for every hull: the Hyperion, Omega,
+  Nova, Avioki, Stormfalcon, and both Vorchans. All barrels of a mount fire together as one shot. A computer's guns keep their bursts and pauses. `test_shot_power`.
 - **Launchers and mines.** A launcher on
   the trigger has no arc and no range (`capital_gun_kernels/launchers.rs`, `launch_piloted`): its round leaves clear of its own hull,
   comes about at its own turn rate onto a selected enemy, wherever that lies, and with none (or a friend) onto the bow. An AI's launchers

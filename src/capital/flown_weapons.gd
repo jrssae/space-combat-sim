@@ -9,7 +9,8 @@ extends RefCounted
 ##   button links them, to fire together, before it goes on to the next mode.
 ## - **Guns:** a gun that cannot swing past `LOCKED_SWING_DEG`. All their shots, and the beams, go through one point on the bow's line, as far
 ##   ahead as the selected target is away, or fly parallel to the bow. One that its hull's loadout puts there though it turns (`on_trigger`:
-##   the Shadow scout's) aims itself at the selected target, or the part picked, inside its cone and fires straight ahead otherwise.
+##   the Shadow scout's) aims itself at the selected target, or the part picked, inside its cone and fires straight ahead otherwise. One that
+##   fires bursts has one burst in store: every shot takes its share, a press fires the rounds that are there, and a held trigger full bursts.
 ## - **Beams:** an emitter that faces the bow (`BEAM_AHEAD_COS`). A press of the trigger switches them on, each with any charge at all, and
 ##   the next switches them off; one whose charge is used up goes off by itself. One that faces elsewhere, or a small one against
 ##   fighters, turns and fires on its own. **On a Vorlon ship** (`taps`) a tap does that, as the button comes up, and a button held
@@ -166,8 +167,8 @@ func beams_on() -> bool:
 ## (null: none) and `part` where the part picked there lies in its frame (zero: its middle).
 func pull(fire: bool, pressed: bool, target: Node3D, part: Vector3 = Vector3.ZERO) -> void:
 	var world: Node = _capital.get_parent()
-	# A click shorter than a tick is a round too, and the next gun's turn.
-	var down: bool = fire or (pressed and (mode == Mode.MISSILES or mode == Mode.GUNS and _turns))
+	# A click shorter than a tick is a round too, or what a gun of bursts has in store, and the next gun's turn.
+	var down: bool = fire or (pressed and (mode == Mode.MISSILES or mode == Mode.GUNS))
 	var pulled: int = mode if down and mode != Mode.COLLAPSER and mode != Mode.DRIVER else Mode.OWN  # those are no mounts of the rows
 	var guns: CapitalGuns = CapitalGuns.of(world)
 	if guns != null:
@@ -299,6 +300,12 @@ func readiness() -> float:
 	for share: float in ready:
 		sum += share
 	return sum / float(ready.size()) if not ready.is_empty() else 0.0
+
+
+## Whether the guns of the mode chosen have a shot to fire: every one of them loaded, or one round in store for a gun of bursts.
+func has_a_shot() -> bool:
+	var guns: CapitalGuns = CapitalGuns.of(_capital.get_parent())
+	return guns != null and guns.has_a_shot(_capital, mode)
 
 
 ## The hull's mass driver as it stands, null for a hull without.

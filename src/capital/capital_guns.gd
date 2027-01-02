@@ -271,6 +271,24 @@ func readiness(ship: CapitalShip, mode: int) -> PackedFloat64Array:
 	return out
 
 
+## Whether `ship`'s guns on the trigger in weapon mode `mode` have a shot to fire: those of bursts a round in store, the rest all loaded.
+func has_a_shot(ship: CapitalShip, mode: int) -> bool:
+	var loaded: bool = false
+	for k: int in mounts_of(ship):
+		if FlownWeapons.mode_of_gun(_mounts[k]) != mode or not ship.mount_works(str(_mounts[k]["name"])):
+			continue
+		var spec: WeaponSpec = _mounts[k]["spec"]
+		var share: float = FlownWeapons.share_ready(state(k)["ready_at"], spec.shot_spacing_s())
+		if spec.burst_shots > 1 and not bool(_mounts[k].get("in_sequence", false)):
+			if share * float(spec.burst_shots) >= 0.999:
+				return true
+		elif share < 1.0:
+			return false
+		else:
+			loaded = true
+	return loaded
+
+
 ## Where `ship`'s turrets that fold and its housings hold their beams now, for `ScsBeamRows.ride`; empty for a ship without.
 func fold_lines(ship: CapitalShip) -> PackedFloat64Array:
 	return _rows.fold_lines(ship.get_instance_id()) if _rows != null and (_folding.has(ship) or _housed.has(ship)) else PackedFloat64Array()

@@ -98,6 +98,7 @@ impl Mount {
     pub(super) fn rest(&mut self) {
         self.target = 0;
         self.burst_fired = 0;
+        self.burst = Default::default();
         if let Some(t) = self.trigger.as_mut() {
             t.presses = 0;
         }

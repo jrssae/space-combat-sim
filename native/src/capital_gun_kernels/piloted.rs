@@ -1,4 +1,5 @@
-//! Capital guns and launchers on their pilot's trigger (`on_trigger`): they fire when it is held, whatever is ahead, a friend too.
+//! Capital guns and launchers on their pilot's trigger (`on_trigger`): they fire when it is held, whatever is ahead, a friend too, a gun of
+//! bursts from its store (`charged`).
 //! Every gun, one with a small swing or on a hinge too, sends its shots with no spread through the one point its ship's guns share
 //! (`aim`), or parallel to the bow with no target. One whose own hull stands before the point stays parallel. But a gun that turns lays
 //! itself on the target, or the part picked there, while the shot's way lies inside its cone, and fires straight ahead otherwise, with its spread. A
@@ -114,12 +115,20 @@ pub(super) fn step<F: Fn(i64) -> Option<usize>>(
     } else {
         m.elevation = std::f64::consts::FRAC_PI_2;
     }
-    // A burst once begun fires out, the trigger held or not.
-    if !(t.held || m.burst_fired > 0) || now_s + 1e-6 < m.due_at() {
-        return;
+    if let Some(on) = m.trigger.as_mut() {
+        on.presses = 0; // each is answered now or never
     }
     let barrels = m.volley();
-    m.fired(now_s);
+    if m.charged() {
+        // A burst once begun fires out, the trigger held or not.
+        if !m.fires_from_store(t.held, t.presses > 0, now_s) {
+            return;
+        }
+    } else if t.held && now_s + 1e-6 >= m.due_at() {
+        m.fired(now_s);
+    } else {
+        return;
+    }
     for barrel in barrels {
         if let Some(axis) = own_aim {
             let way = tk::spread(axis, m.spec.spread_rad, m.lane_of(barrel), tick);

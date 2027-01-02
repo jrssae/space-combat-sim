@@ -136,6 +136,53 @@ fn a_burst_on_the_trigger_fires_out_once_begun() {
     assert_eq!(rest, 4, "the other two shots of each side, and no new burst");
 }
 
+// A pair of guns of three rounds a burst, 6 s to fill again, and the ticks their rounds leave in with the trigger as `held` says.
+fn bursts(run: &mut Run, ticks: usize, held: impl Fn(usize) -> bool) -> Vec<usize> {
+    (0..ticks)
+        .filter(|&k| {
+            for t in run.mounts.iter_mut().filter_map(|m| m.trigger.as_mut()) {
+                t.pull(i64::from(held(k)), 0, [0.0; 3]);
+            }
+            !run.tick().0.is_empty()
+        })
+        .collect()
+}
+
+fn burst_guns() -> Run {
+    let spec = GunSpec { burst_shots: 3, burst_spacing_s: 0.5, cycle_s: 6.0, ..gun(ROLE_DUAL) };
+    let mut run = crossing_pair(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE)], spec);
+    pull(&mut run, false, 0);
+    run
+}
+
+#[test]
+fn every_shot_of_a_burst_takes_its_share_of_the_store() {
+    let mut run = burst_guns();
+    assert_eq!(bursts(&mut run, 1, |k| k == 0), [0]);
+    let now = run.now_s;
+    assert!((run.mounts[0].ready_at - now - 2.0).abs() < 0.05, "a third of 6 s: {}", run.mounts[0].ready_at - now);
+    assert_eq!(bursts(&mut run, 100, |_| false), [29, 59], "the other two, half a second apart");
+    assert!((run.mounts[0].ready_at - now - 6.0).abs() < 0.05, "and the burst costs what it always did");
+}
+
+#[test]
+fn a_press_fires_the_rounds_that_are_in_store() {
+    // Pressed again so long after the first press: how many more leave.
+    for (after_s, rounds) in [(1.5, 0), (2.2, 1), (4.2, 2), (6.2, 3)] {
+        let mut run = burst_guns();
+        let again = (after_s * 60.0) as usize;
+        let shots = bursts(&mut run, again + 100, |k| k == 0 || k == again);
+        assert_eq!(shots.len(), 3 + rounds, "{after_s} s on");
+    }
+}
+
+#[test]
+fn a_held_trigger_fires_full_bursts_at_the_guns_own_rate() {
+    let shots = bursts(&mut burst_guns(), 60 * 18, |_| true);
+    assert_eq!(shots.len(), 9, "three bursts in 18 s: {shots:?}");
+    assert!((359..=362).contains(&(shots[3] - shots[0])), "{shots:?}");
+}
+
 #[test]
 fn a_gun_with_a_small_swing_meets_the_point_with_the_others() {
     let axis = v(0.0, 0.0, -1.0);

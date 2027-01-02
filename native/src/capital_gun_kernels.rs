@@ -132,6 +132,8 @@ pub struct Mount {
     pub ready_at: f64,
     pub burst_fired: u32,
     pub burst_started_s: f64,
+    /// The burst under way of a gun that fires from a store on its pilot's trigger (`charged`).
+    pub burst: charged::Burst,
     /// Ticks until it looks for a target again.
     pub pick_wait: u32,
     pub shots: i64,
@@ -206,6 +208,7 @@ impl Mount {
             ready_at: f64::NEG_INFINITY,
             burst_fired: 0,
             burst_started_s: 0.0,
+            burst: charged::Burst::default(),
             pick_wait: 0,
             shots: 0,
             battery: Battery::row(spec.barrels as usize, barrel_m.max(0.0), spec.cycle_s),
@@ -963,6 +966,7 @@ fn unit_or(v: Vector3, fallback: Vector3) -> Vector3 {
 }
 
 pub(crate) mod aim_again;
+mod charged;
 mod friends;
 mod launchers;
 pub(crate) mod one_by_one;
