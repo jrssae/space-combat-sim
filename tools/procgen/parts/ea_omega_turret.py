@@ -120,6 +120,12 @@ def rig(side: int, s: Style) -> kit.Rig:
                    arc_deg=360.0, muzzle_radius_m=2.2, atlas_px=512, panel_m=4.0, extra={"min_elevation_deg": TILT_DEG[0], "max_elevation_deg": TILT_DEG[1]})  # fmt: skip
 
 
+def yoke_shape(name: str) -> col.Shape:
+    """The yoke as drawn, in the ship's frame, for a turret that wears it on another ship: its barrels are that turret's own."""
+    thin_tip = (THIN[0], THIN[1] + 0.5, 415.0)  # it lies proud of the yoke's sloping front: a corner of the yoke's shape
+    return col.hull(name, np.array([(x, y, z) for y, z in (*FRONT, *REAR) for x in (PLATES[0][0], PLATES[-1][1])] + [thin_tip], dtype=float))
+
+
 def rig_shapes(side: int) -> dict[str, tuple[col.Shape, ...]]:
     """What a shot meets of the model: the yoke's housing, and the two barrels about the trunnion."""
     x0, x1 = PLATES[0][0], PLATES[-1][1]
@@ -131,4 +137,4 @@ def rig_shapes(side: int) -> dict[str, tuple[col.Shape, ...]]:
             "carriage": (col.hull("yoke", at([(x, y, z) for y, z in (*FRONT, *REAR) for x in (x0, x1)], AXIS)),)}
 
 
-__all__ = ["AXIS", "PIVOT", "RIGS", "TILT_DEG", "axis", "hand", "heavy_barrel", "pieces", "rig", "rig_shapes", "ring", "shapes", "thin_barrel", "yoke"]
+__all__ = ["AXIS", "PIVOT", "RIGS", "TILT_DEG", "axis", "hand", "heavy_barrel", "pieces", "rig", "rig_shapes", "ring", "shapes", "thin_barrel", "yoke", "yoke_shape"]

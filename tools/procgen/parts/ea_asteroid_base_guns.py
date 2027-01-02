@@ -112,8 +112,8 @@ def rig_shapes(military: bool) -> dict[str, tuple[col.Shape, ...]]:
         house = col.hull("house", np.array(
             [(q * np.cos(a), y, q * np.sin(a)) for a in 2.0 * np.pi * np.arange(8) / 8 for q, y in ((0.5 * CIVIL.base_diameter, 0.0), (0.5 * CIVIL.base_diameter, h), (0.7 * r, h + 0.72 * CIVIL.dome_height))]))
         return {rigs.TILTING: tuple(_tube(f"barrel_{k}", m, 1.4 * CIVIL.barrel_radius, 0.5) for k, m in enumerate(muzzles(False))), rigs.TURNING: (house,)}
-    ring, yoke, _barrel = omega.shapes("house", omega.PIVOT, 1.0, 1.0)
-    return {rigs.TILTING: (_tube("barrel", muzzles(True)[0], 6.0 * SHARE, 1.0),), rigs.TURNING: tuple(col.hull(s.name, _sized(s.points)) for s in (ring, yoke))}
+    turning = (*omega.shapes("house", omega.PIVOT, 1.0, 1.0), omega.yoke_shape("house"))
+    return {rigs.TILTING: (_tube("barrel", muzzles(True)[0], 6.0 * SHARE, 1.0),), rigs.TURNING: tuple(col.hull(f"house_{k}", _sized(s.points)) for k, s in enumerate(turning))}
 
 
 def plinths(military: bool, style: Style) -> list[cp.Module]:
