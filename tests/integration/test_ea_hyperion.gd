@@ -106,7 +106,7 @@ func test_it_spawns_named_and_wears_its_name() -> void:
 	assert_eq(cap.spec.propulsion, CapitalPropulsion.REACTION)
 	assert_eq(CapitalPropulsion.main_count(cap.layout), 4, "three bells, the centre one listed on both sides")
 	assert_true(cap.surfaces_held())
-	assert_eq(cap.rotors.size(), 2, "the two roof cannons' moving models, and no rotating section")
+	assert_eq(cap.rotors.size(), 10 + 8, "the barrels of the two roof cannons and the eight domes, the domes' housings, and no rotating section")
 	# HYPERION across the bow over its dark print, along each side of the roof and on each flank of the tower; its hull number 21 over a
 	# dark print on each flank of the hull; one quad a letter. The emblem on each flank of the tower is one sharp picture; no red X on a loyal ship.
 	var letters: Array[HullMarkNode] = _letters(cap)
@@ -252,13 +252,17 @@ func _tilt_deg(pair: CapitalGunPair) -> float:
 	return rad_to_deg(asin((-pair.tilted(pair.aimed).basis.z).y))
 
 
+func _roof_cannons(cap: CapitalShip) -> Array[CapitalGunPair]:
+	return cap.gun_pairs.filter(func(pair: CapitalGunPair) -> bool: return pair.mount.begins_with("plasma_heavy"))
+
+
 func test_its_roof_cannons_tilt_onto_a_target_ahead_and_fire_down_their_barrels() -> void:
 	var cap: CapitalShip = _holding()
 	if cap == null:
 		return
 	await wait_physics_frames(3)
-	assert_eq(cap.gun_pairs.size(), 2, "a moving model on each roof cannon")
-	for pair: CapitalGunPair in cap.gun_pairs:
+	assert_eq(_roof_cannons(cap).size(), 2, "a moving model on each roof cannon")
+	for pair: CapitalGunPair in _roof_cannons(cap):
 		assert_eq(pair.section, "bow")
 		assert_almost_eq(_tilt_deg(pair), 12.0, 0.01, "%s rests raised" % pair.mount)
 	var off: Array[float] = []
@@ -268,7 +272,7 @@ func test_its_roof_cannons_tilt_onto_a_target_ahead_and_fire_down_their_barrels(
 		if weapon != "ea_plasma_heavy" or ship_id != cap.get_instance_id():
 			return
 		var best: float = INF
-		for pair: CapitalGunPair in cap.gun_pairs:
+		for pair: CapitalGunPair in _roof_cannons(cap):
 			for y: float in [-3.4, 3.4]:
 				best = minf(best, (cap.global_transform * pair.tilted(pair.aimed) * Vector3(0.0, y, -50.0)).distance_to(at))
 		off.append(best))
@@ -282,7 +286,7 @@ func test_its_roof_cannons_tilt_onto_a_target_ahead_and_fire_down_their_barrels(
 		off.clear()
 		hits[0] = 0
 		await _fly(16.0)
-		for pair: CapitalGunPair in cap.gun_pairs:
+		for pair: CapitalGunPair in _roof_cannons(cap):
 			assert_almost_eq(_tilt_deg(pair), up_deg, 3.0, "%s lies on a target %.0f degrees up" % [pair.mount, up_deg])
 			assert_almost_eq(pair.aimed.x, 0.0, 1e-6, "and never turned")
 		assert_gte(off.size(), 6, "both fire at %.0f degrees" % up_deg)
@@ -292,7 +296,7 @@ func test_its_roof_cannons_tilt_onto_a_target_ahead_and_fire_down_their_barrels(
 		await wait_physics_frames(3)
 	assert_eq(own_hits, [] as Array[String], "nothing it fires hits itself")
 	await _fly(8.0)
-	for pair: CapitalGunPair in cap.gun_pairs:
+	for pair: CapitalGunPair in _roof_cannons(cap):
 		assert_almost_eq(_tilt_deg(pair), 12.0, 0.1, "%s goes back to its rest" % pair.mount)
 
 

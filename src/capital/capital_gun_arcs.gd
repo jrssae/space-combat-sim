@@ -21,6 +21,10 @@ extends RefCounted
 ## A launcher that turns (a pod of tubes) says `launch_deg`: how far off its tubes a target may lie for a round to leave. It turns first, as
 ## near as it can, at the arc's `turn_deg_s`, and each round starts at the mouth of the tube whose turn it is (`pitch_muzzles`).
 ##
+## Two guns in one housing are two mounts at one place with the same `rig` and `arc`; the one that says `housing_of`, the other's name, has no
+## model of its own. The housing is laid on the other's target first (`housemates.rs`). `barrels_meet`: the shots of barrels that stand side
+## by side meet at the target.
+##
 ## A model whose barrels are of two kinds says which are whose: `interceptor_barrels`, and `beam_barrels` for a beam of its own
 ## (`BeamMounts`, `turret`). A turret that folds away (`folds`) rises in its model's `deploy_s`.
 
@@ -28,6 +32,8 @@ extends RefCounted
 ## gun that turns all the way round, everything over its lowest tilt.
 const CONE_HALF_MAX_DEG: float = 80.0
 const CONE_HALF_LEVEL_DEG: float = 45.0
+## The key of a mount that stands in another's housing: that mount's name.
+const HOUSING_OF: String = "housing_of"
 
 
 ## Whether hardpoint `entry` is a gun that turns through an arc.
@@ -80,6 +86,8 @@ static func of_entry(entry: Dictionary) -> Dictionary:
 			"neighbor": arc.get("neighbor", {}),
 			"meet_m": float(entry.get("meet_m", 0.0)),
 			"launch_deg": launch,
+			"barrels_meet": bool(arc.get("barrels_meet", false)),
+			"housing_of": str(entry.get(HOUSING_OF, "")),
 		},
 	}
 
@@ -118,11 +126,16 @@ static func join(rows: Object, mounts: Array[Dictionary], indices: Dictionary[St
 			if bool(m.get("folds", false)):
 				rows.set_mount_fold(index, float(rig.get("deploy_s", 1.0)), _barrels(rig, "beam_barrels", muzzles)[0])
 		for pair: CapitalGunPair in pairs:
-			if pair.mount == str(m["name"]) and not pair.turns_only and not pair is CapitalGunCrest:
+			if pair.mount == (str(m["name"]) if str(arc["housing_of"]).is_empty() else str(arc["housing_of"])) and not pair.turns_only and not pair is CapitalGunCrest:
 				rows.set_mount_body(index, pair.get_instance_id(), pair.housing.get_instance_id() if pair.housing != null else 0)
 		if m["arc"]["meet_m"] > 0.0:
 			rows.set_mount_meeting(index, m["arc"]["meet_m"])
+		elif bool(arc["barrels_meet"]):
+			rows.set_mount_barrels_meet(index)
 		turning.append(str(m["name"]))
+	for m: Dictionary in mounts:
+		if m.has("arc") and indices.has(str(m["name"])) and indices.has(str(m["arc"]["housing_of"])):
+			rows.set_mount_housing(indices[str(m["name"])], indices[str(m["arc"]["housing_of"])])
 	return turning
 
 

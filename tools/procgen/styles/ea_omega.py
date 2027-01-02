@@ -12,6 +12,7 @@ from collections.abc import Mapping
 
 from ..core.color import capture_albedo
 from ..core.geometry import Material
+from . import Style
 from .capital import CapitalStyle
 from .ea_capital import DEFAULT_LOOK, LOOKS, SOFT_PAINT, bay_metal_materials, capital_style
 from .ea_civilian import lin
@@ -89,4 +90,12 @@ def ea_omega(look: str = DEFAULT_LOOK, livery: Mapping[str, int] | None = None) 
     return dataclasses.replace(style, style=dataclasses.replace(style.style, materials=materials, extra=extra), surface={"edge_band": dict(EDGE_BAND)})
 
 
-__all__ = ["CREASE_BAND", "EDGE_BAND", "FILL_M", "GREYS", "METALLIC", "MOTTLE", "PAINTS", "PREFIX", "ROUGHNESS", "SKIN", "TILE", "ea_omega"]
+def gun_style(look: str = DEFAULT_LOOK) -> Style:
+    """The paint of a gun that is a model of its own: the hull's, as it reads under its near tile, which the gun goes without, and with no
+    edge band."""
+    style, mean = ea_omega(look).style, TILE.mean()
+    materials = {k: m if m.emissive_strength > 0.0 else dataclasses.replace(m, albedo=tuple(c * mean for c in m.albedo)) for k, m in style.materials.items()}
+    return dataclasses.replace(style, materials=materials, extra={**style.extra, "crease_band_m": 0.0})
+
+
+__all__ = ["CREASE_BAND", "EDGE_BAND", "FILL_M", "GREYS", "METALLIC", "MOTTLE", "PAINTS", "PREFIX", "ROUGHNESS", "SKIN", "TILE", "ea_omega", "gun_style"]

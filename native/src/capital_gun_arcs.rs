@@ -86,6 +86,10 @@ pub struct Arc {
     /// Where a battery wants its barrels this tick (a gun lays itself as it aims), and how long it has had nothing to aim at, s.
     pub want: Option<(f64, f64)>,
     pub idle_s: f64,
+    /// The gun in the same housing (an index in the same rows), and whether the housing is this one's (`housemates`); and whether this one
+    /// waits for that housing to come round to its line.
+    pub mate: Option<(usize, bool)>,
+    pub waits: bool,
     /// A launcher's: how far off its tubes a target may lie for a round to leave, rad; 0 for a gun, whose barrels point at it.
     pub launch: f64,
 }
@@ -108,6 +112,8 @@ impl Arc {
             least: 0.0,
             want: None,
             idle_s: 0.0,
+            mate: None,
+            waits: false,
             launch: 0.0,
         }
     }
@@ -333,13 +339,15 @@ pub fn idle(m: &mut Mount, dt: f64) {
     m.arc = Some(arc);
 }
 
-/// The neighbors' indices once the mounts at `gone` (ascending) have left the rows, the rest keeping their order.
+/// The neighbors' and housemates' indices once the mounts at `gone` (ascending) have left the rows, the rest keeping their order.
 pub fn renumber(mounts: &mut [Mount], gone: &[usize]) {
     if gone.is_empty() {
         return;
     }
     for arc in mounts.iter_mut().filter_map(|m| m.arc.as_mut()) {
-        arc.neighbor = arc.neighbor.filter(|k| !gone.contains(k)).map(|k| k - gone.iter().filter(|&&g| g < k).count());
+        let now = |k: usize| (!gone.contains(&k)).then(|| k - gone.iter().filter(|&&g| g < k).count());
+        arc.neighbor = arc.neighbor.and_then(now);
+        arc.mate = arc.mate.and_then(|(k, leads)| Some((now(k)?, leads)));
     }
 }
 

@@ -52,6 +52,12 @@ src/capital/capital_gun_pair.gd     CapitalGunPair (a CapitalRotor): the model t
     breaks off as a rotating section does, and pushes nothing.
   - A hit on any of it counts for the housing's section, and the housing turns while that stands. Near and far ships take the same step. A
     far one's crescent is drawn at the turn it had last. The first is the Narn defense platform's.
+- **Two guns in one housing.** Two mounts at one place with the same `rig` and `arc`; the second says `housing_of`, the first's name, and has no model
+  of its own (`housemates.rs`). The housing is laid on the first one's target; the second takes that target as well, and fires once the barrels
+  point within 8 degrees of its own line. While the first has nothing to fire at, the housing follows the second. The first are the Omega's four
+  forward houses: heavy plasma leads, pulse follows.
+- **One shot, two barrels.** A weapon of one bolt a shot on a model with more barrels fires out of each in turn. With `barrels_meet` in the
+  `arc`, shots from barrels side by side meet at the target.
 - **The neighbor rule.** `neighbor` names the pair beside it (`name`) and the rule the two share: only one of them at a time turns
   past abeam toward the other, which keeps `keep_off_deg` off its own way back; within `near_deg` of that way a pair is raised
   `near_tilt_deg` or more. The lay holds each pose to it every tick (`refresh`, `lay`), not only the picks; a pair waits beside the
@@ -78,8 +84,8 @@ src/capital/capital_gun_pair.gd     CapitalGunPair (a CapitalRotor): the model t
 - **The Nova** (`tools/procgen/parts/ea_nova_guns.py`): 8 swivel pairs on the fore and aft brackets, 180 degrees outboard and 1 below level to 45 of tilt; 4 interceptor
   pairs, the same but down to 10 below level (`floor_deg`: less ahead and astern), so that two level Novas meet each other's bolts; and
   2 hangar pairs, 180 degrees and level. An interceptor pair cannot meet a shot coming in steeper than its tilt.
-- **Tests.** Rust `capital_gun_arcs::tests`; `capital_gun_kernels::tests::house`; `capital_gun_kernels::tests::hinged`; `capital_gun_kernels::tests::pods` (launchers that turn); GUT `test_ea_hyperion` (the hinge), `test_capital_gun_pairs` (arc, tilt, neighbor, body, fire, wreck),
-  `test_capital_gun_pair_threads` (two Novas, 1 against 6 threads, the cost), `test_capital_gun_mounts`, `test_capital_interceptors`, `test_narn_defense_platform` (the housing);
+- **Tests.** Rust `capital_gun_arcs::tests`; `capital_gun_kernels::tests::house`; `capital_gun_kernels::tests::hinged` and `::housemates`; `capital_gun_kernels::tests::pods` (launchers that turn); GUT `test_ea_hyperion` (the hinge), `test_capital_gun_pairs` (arc, tilt, neighbor, body, fire, wreck),
+  `test_capital_gun_pair_threads` (two Novas, 1 against 6 threads, the cost), `test_turning_guns_aim` (every hull with turning guns, flown by the computer and by a pilot: each shot leaves a drawn muzzle along its barrel; and the list of guns that swing with their barrels drawn still), `test_capital_gun_mounts`, `test_capital_interceptors`, `test_narn_defense_platform` (the housing);
   Python `test_ea_nova` (the arcs, the shapes, no pose reaching a crossing line).
 
 #### Add one to a hull

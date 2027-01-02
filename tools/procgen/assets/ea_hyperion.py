@@ -1,5 +1,6 @@
 """``ea_hyperion``: the Earth Alliance Hyperion-class heavy cruiser on the capital framework (``core/capital.py``;
-docs/assets-capital/ships/ea_hyperion.md), and ``ea_hyperion_cannon``, its roof cannon's tilting part. 1 188 m from the antenna rods' tips to the bells. A different class from the Omega: its own parts and its
+docs/assets-capital/ships/ea_hyperion.md), ``ea_hyperion_cannon``, its roof cannon's tilting part, and ``ea_hyperion_dome_small``,
+``_deck`` and ``_flank``, what turns on its dome turrets. 1 188 m from the antenna rods' tips to the bells. A different class from the Omega: its own parts and its
 own style (``styles/ea_hyperion.py``), with the fleet's shared features (red-lit bays, the renegades' red X, the loadout check).
 
 The structure is ``parts/ea_hyperion.py``; this file stands the guns on it and names the damage sections. The guns:
@@ -7,7 +8,7 @@ The structure is ``parts/ea_hyperion.py``; this file stands the guns on it and n
 * 2 heavy plasma cannons on the bow's roof, two stacked barrels each, hinged up and down; the ship turns to aim them. What tilts is a
   model of its own, which the mount's ``rig`` names, and its ``arc`` says how far it goes;
 * 2 beams in the fronts of the stubby side wings, crossing on the target;
-* 2 medium plasma dome turrets, one on each flank;
+* 2 medium plasma dome turrets, one on each flank; on every dome the hood turns and the barrels tilt, models of their own by the dome's size;
 * 4 light pulse turrets: the crown's, the deck's and the engine block's domes and the aft drum under the tower;
 * 2 interceptors: the module's dome and the fore drum under the tower;
 * 4 vertical torpedo tubes under round covers on the module's roof;
@@ -23,6 +24,7 @@ from __future__ import annotations
 
 import dataclasses
 import functools
+from collections.abc import Callable
 
 from ..core import capital as cap
 from ..core import coplanar
@@ -39,7 +41,7 @@ from ..styles import Style
 from ..styles.ea_hyperion import COAT, DEFAULT_LOOK, ea_hyperion, gun_style
 
 ASSET_ID = "ea_hyperion"
-GENERATOR_VERSION = 3  # 3: dark nozzles, the game lights them
+GENERATOR_VERSION = 4  # 4: what turns on the domes is a model of its own
 SHIP_CLASS = "capital"
 LENGTH_M = hy.LENGTH_M
 ATLAS_PX = 4096
@@ -76,8 +78,10 @@ def weapon_modules(s: Style) -> list[cp.Module]:
     """Every weapon mount in its place and section (centre mounts and the starboard one of each pair)."""
 
     def dome(section: str, weapon: str, name: str, radius: float, at: Vec3, up: Vec3, forward: Vec3 = FORE) -> list[tuple[str, cp.Module, str]]:
-        kind, tilt = (cp.INTERCEPTOR, (0.0, 90.0)) if weapon == INTERCEPTOR else (cp.TURRET, (-5.0, 85.0))
-        return [(section, m.mounted(at, up, forward), weapon) for m in guns.dome_turret(name, radius, s, kind, tilt)]
+        m = guns.dome_turret(name, radius, s, cp.INTERCEPTOR if weapon == INTERCEPTOR else cp.TURRET).mounted(at, up, forward)
+        rest = 180.0 if forward == AFT else 0.0  # bearings count from dead ahead
+        points = tuple(dataclasses.replace(h, params={**h.params, "rig_up": list(up), "arc": {**h.params["arc"], "rest_deg": rest}}) for h in m.hardpoints)
+        return [(section, dataclasses.replace(m, hardpoints=points), weapon)]
 
     centre = [
         *dome("bridge", PULSE, "pulse_tower", 15.6, (0.0, CROWN_DRUM_TOP - 0.2, CROWN_Z), UP),
@@ -127,7 +131,7 @@ def spec(look: str = DEFAULT_LOOK) -> cap.CapitalSpec:
         cover_tolerance_m=COVER_TOLERANCE_M,
         cover_reach_m=COVER_REACH_M,
         jump_point=cap.JumpPoint(ahead_m=1000.0),
-        notes=("the roof cannons' tilting parts are the model their mounts' `rig` names; the hull holds only their cheeks",
+        notes=("the roof cannons' tilting parts and the domes' hoods and barrels are the models their mounts' `rig` names; the hull holds the cheeks and the domes",
                "the renegades' red X marks (M10-T02) are `mark` hardpoints with `only_faction`: the game draws them on a renegade ship",
                "the floods' pools of light are baked into the hull's maps; the Earth Alliance emblem on the tower's flanks is a picture mark the "
                "game draws as a sharp decal, lit as the pools are"),
@@ -146,4 +150,15 @@ def build_cannon(ctx: BuildContext) -> AssetOutputs:
     return rigs.write_rig(ctx, guns.cannon_rig(style), style, COAT, {rigs.TILTING: guns.cannon_shapes()})
 
 
-__all__ = ["ASSET_ID", "GENERATOR_VERSION", "HULL_SLICES", "HULL_SLICE_Z", "LENGTH_M", "PIECES", "SECTIONS", "SHIP_CLASS", "build", "build_cannon", "modules", "spec", "weapon_modules"]
+def _build_dome(radius: float) -> Callable[[BuildContext], AssetOutputs]:
+    def made(ctx: BuildContext) -> AssetOutputs:
+        style = gun_style()
+        return rigs.write_rig(ctx, guns.dome_rig(radius, style), style, COAT, guns.dome_shapes(radius))
+
+    return made
+
+
+build_dome_small, build_dome_deck, build_dome_flank = (_build_dome(r) for r in guns.DOME_RIGS)  # what turns on a dome turret
+
+
+__all__ = ["ASSET_ID", "GENERATOR_VERSION", "HULL_SLICES", "HULL_SLICE_Z", "LENGTH_M", "PIECES", "SECTIONS", "SHIP_CLASS", "build", "build_cannon", "build_dome_deck", "build_dome_flank", "build_dome_small", "modules", "spec", "weapon_modules"]

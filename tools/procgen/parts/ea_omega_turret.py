@@ -1,16 +1,18 @@
 """The Omega's turret as the source model has it: an octagonal plate, a round lugged ring, and on it an open yoke of three side
 plates holding a heavy barrel on its trunnion drum and a thin one beside it. Drawn for the starboard top gun of the fore ring in
 the ship's frame (its pivot :data:`PIVOT`, firing ahead) and carried from there to the other seats. ``ea_omega_guns.py`` says where they are.
+The hull holds the plate and the ring; the yoke that turns on them and the barrels that tilt in it are a model of their own (:func:`rig`), one
+with its heavy barrel on the right and one with it on the left.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-
 import numpy as np
 
 from ..core import collision as col
+from ..styles import Style
 from . import ea_omega_gunworks as gw
+from . import grid_turret_kit as kit
 
 PIVOT = np.array([60.065, 82.58, 424.205])
 RING_XZ, RING_TOP_Y = (61.0, 422.9), 75.0  # the ring's middle on the plate, and the yoke's underside
@@ -68,27 +70,65 @@ def _carry(points: np.ndarray, pivot: np.ndarray, up: float, ahead: float) -> np
     return (points - PIVOT) * (1.0, up, ahead) + pivot
 
 
+def axis(pivot: np.ndarray, up: float, ahead: float) -> np.ndarray:
+    """Where the turret on the seat at ``pivot`` turns and its mount stands: the middle of its ring, as high as the trunnion."""
+    return _carry(AXIS, pivot, up, ahead)
+
+
 def pieces(pivot: np.ndarray, up: float, ahead: float) -> list[gw.Piece]:
-    """The turret on the seat at ``pivot``, standing ``up`` (1 or -1) and firing ahead (1) or astern (-1)."""
+    """What stands still of the turret on the seat at ``pivot``, standing ``up`` (1 or -1) and firing ahead (1) or astern (-1): its ring."""
     flipped = up * ahead < 0.0
-    out = []
-    for tris, role in (*ring(), *yoke(), *heavy_barrel(), *thin_barrel()):
-        t = _carry(tris, pivot, up, ahead)
-        out.append((t[:, ::-1] if flipped else t, role))
-    return out
+    return [(t[:, ::-1] if flipped else t, role) for t, role in ((_carry(tris, pivot, up, ahead), role) for tris, role in ring())]
 
 
 def shapes(name: str, pivot: np.ndarray, up: float, ahead: float) -> list[col.Shape]:
-    """What a shot meets: the ring, the yoke and the barrel. The barrel's shape reaches back over the pivot, where the gun's line of
-    fire starts: from outside it, the turret's own barrel would stand in the line and the gun would never fire."""
+    """What a shot meets of what stands still: the ring on its lugs."""
+    points = [p for r, y in ((15.8, 67.3), (15.8, 70.4), (12.9, 72.3), (9.6, RING_TOP_Y)) for p in _round(r, y)]
+    return [col.hull(f"{name}_ring", _carry(np.array(points, dtype=float), pivot, up, ahead))]
+
+
+def _round(r: float, y: float) -> list[tuple[float, float, float]]:
+    return [(RING_XZ[0] + r * np.cos(a), y, RING_XZ[1] + r * np.sin(a)) for a in np.arange(8) * np.pi / 4.0]  # the ring's corners on its lugs
+
+
+# --- what turns ----------------------------------------------------------------------------------------------------------------------
+AXIS = np.array([RING_XZ[0], TRUNNION[0], RING_XZ[1]])
+PIN = (0.0, 0.0, TRUNNION[1] - RING_XZ[1])  # the trunnion in the turning frame
+MUZZLES = ((HEAVY[0], HEAVY[1], 401.5), (THIN[0], THIN[1], 414.6))  # as drawn, in the ship's frame
+RIGS, RIG_VERSION = {1: "ea_omega_turret_r", -1: "ea_omega_turret_l"}, 1  # by the side of its barrels' line the heavy one is on
+TILT_DEG = (-10.0, 90.0)
+MUZZLE_CLEAR_M = 1.0  # a barrel's collision ends this short of its muzzle, so a shot starts outside it
+
+
+def hand(up: float, ahead: float, side: float) -> int:
+    """Which model stands on a seat: ``side`` is 1 for starboard, -1 for port. The drawn turret's heavy barrel is on its right."""
+    return 1 if up * ahead * side > 0.0 else -1
+
+
+def _framed(tris: np.ndarray, at: np.ndarray, side: int) -> np.ndarray:
+    """Drawn triangles in the frame about ``at``, mirrored for a left-handed turret."""
+    out = (tris - at) * (side, 1.0, 1.0)
+    return out if side > 0 else out[:, ::-1]
+
+
+def rig(side: int, s: Style) -> kit.Rig:
+    """The model of what turns: the yoke, and the two barrels that tilt on its trunnion."""
+    pin = AXIS + PIN
+    yaw = kit.Node(kit.YAW, (("yoke", gw.mesh([(_framed(t, AXIS, side), role) for t, role in yoke()], s)),))
+    pitch = kit.Node(kit.PITCH, tuple((name, gw.mesh([(_framed(t, pin, side) + PIN, role) for t, role in drawn], s)) for name, drawn in (("heavy", heavy_barrel()), ("thin", thin_barrel()))), kit.YAW, PIN)
+    return kit.Rig(RIGS[side], RIG_VERSION, (yaw, pitch), PIN, tuple(tuple(float(v) for v in (np.array(m) - pin) * (side, 1.0, 1.0)) for m in MUZZLES), volley=1, deploy_s=0.0, traverse_deg=180.0,
+                   arc_deg=360.0, muzzle_radius_m=2.2, atlas_px=512, panel_m=4.0, extra={"min_elevation_deg": TILT_DEG[0], "max_elevation_deg": TILT_DEG[1]})  # fmt: skip
+
+
+def rig_shapes(side: int) -> dict[str, tuple[col.Shape, ...]]:
+    """What a shot meets of the model: the yoke's housing, and the two barrels about the trunnion."""
     x0, x1 = PLATES[0][0], PLATES[-1][1]
-    turn = np.arange(8) * np.pi / 4.0  # the ring's corners on its lugs
-    round_ = lambda r, y: [(RING_XZ[0] + r * np.cos(a), y, RING_XZ[1] + r * np.sin(a)) for a in turn]  # noqa: E731
-    thin_tip = (THIN[0], THIN[1] + 0.5, 415.0)  # it lies proud of the yoke's sloping front: a corner of the yoke's shape
-    solids: Sequence[list] = (round_(15.8, 67.3) + round_(15.8, 70.4) + round_(12.9, 72.3) + round_(9.6, RING_TOP_Y),
-                              [(x, y, z) for y, z in (*FRONT, *REAR) for x in (x0, x1)] + [thin_tip],
-                              [(HEAVY[0] + r * np.cos(a), HEAVY[1] + r * np.sin(a), z) for a in turn for r, z in ((5.4, 401.6), (6.3, 404.0), (6.3, 431.0))])
-    return [col.hull(f"{name}_{k}", _carry(np.array(p, dtype=float), pivot, up, ahead)) for k, p in enumerate(solids)]
+    turn, pin = np.arange(8) * np.pi / 4.0, AXIS + PIN
+    tube = lambda at, rows: [(at[0] + r * np.cos(a), at[1] + r * np.sin(a), z) for a in turn for r, z in rows]  # noqa: E731
+    barrels = {"heavy": tube(HEAVY, ((5.4, 401.5 + MUZZLE_CLEAR_M), (6.3, 404.0), (6.3, 431.0))), "thin": tube(THIN, ((2.3, 414.6 + MUZZLE_CLEAR_M), (2.3, 433.4)))}
+    at = lambda points, origin: (np.array(points, dtype=float) - origin) * (side, 1.0, 1.0)  # noqa: E731
+    return {"pair": tuple(col.hull(name, at(points, pin)) for name, points in barrels.items()),
+            "carriage": (col.hull("yoke", at([(x, y, z) for y, z in (*FRONT, *REAR) for x in (x0, x1)], AXIS)),)}
 
 
-__all__ = ["PIVOT", "heavy_barrel", "pieces", "ring", "shapes", "thin_barrel", "yoke"]
+__all__ = ["AXIS", "PIVOT", "RIGS", "TILT_DEG", "axis", "hand", "heavy_barrel", "pieces", "rig", "rig_shapes", "ring", "shapes", "thin_barrel", "yoke"]

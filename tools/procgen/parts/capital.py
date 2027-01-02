@@ -57,7 +57,7 @@ HARDPOINT_KINDS = (*WEAPON_KINDS, *LAUNCH_KINDS, ENGINE, LIGHT, MARK, DOOR, DOCK
 
 # Hardpoint parameters that are points in the module's frame: they move with it (a bay's mouth, its lift, a beam's second tip).
 POINT_PARAMS = ("exit", "elevator", "twin")
-POINT_LIST_PARAMS = ("more_tips",)  # and those that are a list of points (the other barrels of a beam that leaves three or more)
+POINT_LIST_PARAMS = ("more_tips", "tube_mouths")  # and those that are a list of points (the other barrels of a beam that leaves three or more, a launcher's tubes)
 
 SKIN_HULL, SKIN_FITTING, SKIN_NONE = "hull", "fitting", "none"
 SKINS = (SKIN_HULL, SKIN_FITTING, SKIN_NONE)
@@ -134,6 +134,18 @@ def port_name(name: str) -> str:
     return "_".join(tokens)
 
 
+def _port_point(h: Hardpoint) -> Hardpoint:
+    """A mirrored hardpoint under its port name, with the model that turns on it, where that has a hand, and the axis it turns round mirrored too."""
+    params = dict(h.params)
+    rig = params.get("rig", "")
+    if rig.endswith(("_r", "_l")):
+        params["rig"] = rig[:-1] + ("l" if rig.endswith("_r") else "r")
+    if "rig_up" in params:
+        x, y, z = params["rig_up"]
+        params["rig_up"] = [0.0 - x, y, z]
+    return dataclasses.replace(h, name=port_name(h.name), params=params)
+
+
 @dataclass(frozen=True)
 class Module:
     """One part of a capital hull with its collision and hardpoints. ``solid`` is the volume it buries (other modules'
@@ -201,7 +213,7 @@ class Module:
             self,
             part=self.part.mirrored("x").renamed(left_name(self.name)),
             shapes=tuple(s.mirrored("x").renamed(port_name(s.name)) for s in self.shapes),
-            hardpoints=tuple(h.transformed(flip).renamed(port_name(h.name)) for h in self.hardpoints),
+            hardpoints=tuple(_port_point(h.transformed(flip)) for h in self.hardpoints),
             solid=None if self.solid is None else self.solid.mirrored("x"),
             section=left_name(self.section),
         )

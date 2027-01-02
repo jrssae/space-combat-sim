@@ -157,7 +157,7 @@ class OmegaModuleTests(unittest.TestCase):
         for seat in eo.guns.seats():
             up, ahead = np.array(seat.up), np.array(seat.forward)
             across = np.cross(up, ahead)
-            start = seat.pivot + lift * up
+            start = eo.guns.mount_at(seat) + lift * up
             shapes = eo.guns.seat_module(seat, eo.style().style).shapes
             outside = [s for s in shapes if float(s.distance(start[None])[0]) > 1e-6]
             for turn in np.radians(np.arange(0.0, 360.0, 15.0)):

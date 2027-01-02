@@ -15,6 +15,7 @@ mod friends;
 mod heavy_spread;
 mod hinged;
 mod house;
+mod housemates;
 mod one_by_one;
 mod orders;
 mod piloted;

@@ -153,9 +153,9 @@ never changed silently). The rebuild moved no mount:
 
 | Loadout | Count | On the model's | Where |
 |---|---|---|---|
-| `ea_pulse_medium` turrets | 12 | the measured gun houses themselves (`parts/ea_omega_turret.py`, 936 triangles each: a lugged ring, an open yoke of three side plates, a heavy barrel with a belled, open muzzle and a thin one beside it), each a `seats` entry; no second turret drawn on them (the maintainer, 2026-12-03) | three rings of four, the pivots on the houses' middles at 424.2, 1 015.9, 1 138.9 m; the aft ring points aft, as the Agamemnon's |
+| `ea_pulse_medium` turrets | 12 | the measured gun houses themselves (`parts/ea_omega_turret.py`, 936 triangles each: a lugged ring on the hull, and on it a model of its own, `ea_omega_turret_r` or `_l`, that turns all the way round: an open yoke of three side plates, and a heavy barrel with a belled, open muzzle and a thin one beside it, which tilt), each a `seats` entry; no second turret drawn on them (the maintainer, 2026-12-03) | three rings of four, the pivots on the rings' middles at 422.9, 1 014.6, 1 140.2 m; the aft ring points aft, as the Agamemnon's |
 | `ea_pulse_medium`, locked ahead | 2 | the bow housings' larger barrels, on top; a `seats` entry each | 191 m, bow section |
-| `ea_plasma_heavy` turrets | 4 | the forward ring's four gun houses (shared barrels) | 424 m |
+| `ea_plasma_heavy` turrets | 4 | the forward ring's four gun houses (shared barrels: the house is laid on the plasma gun's target first, and the pulse gun in it fires along) | 424 m |
 | `ea_sweep_beam` | 2 fore | the bow housings' smaller barrels, below; locked ahead | 203 m, each shield |
 | `ea_sweep_beam` | 4 aft | the stern's 6 m barrels, two a side, firing aft | 1 560 to 1 594 m |
 | `ea_missile` batteries | 2 | the mid grid's red pods (launch cells), one each flank | 1 000 m |

@@ -14,8 +14,8 @@ const CRUISE_MPS: float = 80.0
 ## How far beside the drum's axis the bolt leaves, and how far off where it struck the blast goes off.
 const BOLT_OFF_M: float = 900.0
 const BLAST_OFF_M: float = 20.0
-## A gun on the hull, and how far above it a blast goes off.
-const GUN: String = "pulse_fore_top_r"
+## A launcher fixed in the hull (a gun that turns has a body of its own, which a far ship lacks), and how far above it a blast goes off.
+const GUN: String = "missile_top"
 const GUN_OFF_M: float = 4.0
 
 var _backup: Dictionary = {}
