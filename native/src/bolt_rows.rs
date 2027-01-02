@@ -258,7 +258,7 @@ impl ScsSimCore {
     #[func]
     fn bolt_occupants(&self, look: i64) -> PackedInt64Array {
         let look = u8::try_from(look).unwrap_or(crate::rows::LOOK_NONE);
-        PackedInt64Array::from(bolt_kernels::instance_ids(&self.bolts, look).as_slice())
+        PackedInt64Array::from(bolt_kernels::round_ids(&self.bolts, look).as_slice())
     }
 
     /// How many instances `bolt_transforms(look, ...)` fills now: the look's highest draw slot plus one (a slot stays

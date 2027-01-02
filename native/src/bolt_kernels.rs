@@ -93,7 +93,7 @@ pub fn quarantine_guided(buffer: &[f32], ids: &[i64], last_ids: &[i64], out: &mu
 }
 
 /// The id of the owned bolt drawn in each slot of `look`, as `instance_transforms` fills them; 0 for an empty one.
-pub fn instance_ids(bolts: &Bolts, look: u8) -> Vec<i64> {
+pub fn round_ids(bolts: &Bolts, look: u8) -> Vec<i64> {
     let mut out = vec![0; bolts.slot_count(look)];
     for i in 0..bolts.owned {
         if bolts.looks[i] == look && !bolts.spent[i] {
