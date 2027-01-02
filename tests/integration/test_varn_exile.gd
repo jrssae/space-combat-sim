@@ -12,8 +12,8 @@ const LIGHT: String = "light"
 const SWING_DEG: float = 60.0
 ## A helm lets a smaller velocity change than this be, m/s.
 const COASTS_BELOW: float = 1.0
-## The planned damage a second of its guns together: four plasma guns' 200 and eight light guns' 20.
-const PLANNED_DPS: float = 680.0
+## The planned damage a second of its guns together: four plasma guns' 50 each and eight light guns' 120 each.
+const PLANNED_DPS: float = 1160.0
 const SPEED_UP: float = 4.0
 const FAST: float = 8.0
 

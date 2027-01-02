@@ -685,7 +685,7 @@
    "faction": "earth_alliance",
    "role": "fighter",
    "damage": 4,
-   "cycle_s": 1.0,
+   "cycle_s": 0.6,
    "barrels": 9,
    "tres": "res://assets/weapons/thunderbolt_guns.tres"
   },
@@ -774,7 +774,7 @@
    "faction": "exiles",
    "role": "af",
    "damage": 30,
-   "cycle_s": 0.5,
+   "cycle_s": 0.25,
    "speed_mps": 2500,
    "range_m": 4000
   }

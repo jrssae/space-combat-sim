@@ -564,7 +564,7 @@ The numbers are in `loadouts.json`: `weapons`, a hull's `tubes` (its `_doc`).
 | Vree | `vree_antimatter` (bolt_medium 3 / 0.2 s, 5.5 km, straight down; 15 muzzles of one weapon, `one_weapon`) |
 | ISA | `isa_neutron_laser` (the White Star's; beam_pulsed 361 / 6 s, bow), `isa_neutron_cannon` (8 / 0.5 s, ahead), `isa_fusion_cannon` (2 x 8 / 0.5 s, in turn), `isa_fusion_beam` (Victory; 250 dps, 5 s on, 24 s), `isa_turret_beam` (8 / 1.4 s, 3 km), `isa_main_gun` (100 000), `isa_interceptor` (twin) |
 | Drakh | `drakh_beam` (beam_sustained 150), `drakh_pod_beam` (19.5), `drakh_light` |
-| Exiles | `exile_plasma` (bolt_heavy 250 / 5 s, 1 200 m/s, 6 km, toughness 12, bow, crossing at a point), `exile_light_gun` (bolt_light 30 / 0.5 s, 2 500 m/s, 4 km, hoods +/-60 deg) |
+| Exiles | `exile_plasma` (bolt_heavy 250 / 5 s, 1 200 m/s, 6 km, toughness 12, bow, crossing at a point), `exile_light_gun` (bolt_light 30 / 0.25 s, 2 500 m/s, 4 km, hoods +/-60 deg) |
 | Shadows | `shadow_scout_bolt` (light, 8.8 / 0.1 s, 4 km) |
 | Ancients (placeholders) | `ancient_slicer` (875 dps, 4 s on, 10 s), `ancient_lance` (2 500 / 8 s, 12 km), `ancient_lance_small` (1 250) |
 
@@ -610,7 +610,7 @@ central pod, about a Starfury's gun power, and it turns slower than a Starfury; 
 
 | Fighter | Hull | Gun (damage / interval) |
 |---|---|---|
-| Thunderbolt T50 | 330 | nine together, 4 each / 1.0; six missiles |
+| Thunderbolt T50 | 330 | nine together, 4 each / 0.6; six missiles |
 | Frazi T38 | 420 | 10 / 0.3 |
 | Sentri T38 | 430 | 8 / 0.25 |
 | Nial T39 | 380 | 14 / 0.3 |

@@ -24,6 +24,11 @@ func _hardpoints() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(path))
 
 
+# How long a gun fires on a full charge, s.
+func _charge_s(gun: WeaponSpec) -> float:
+	return gun.capacitor_capacity / (gun.capacitor_cost_per_shot / gun.shot_interval_s - gun.capacitor_recharge_per_s)
+
+
 # Damage per second a gun keeps up once its capacitor is drained.
 func _sustained(gun: WeaponSpec) -> float:
 	return gun.capacitor_recharge_per_s / gun.capacitor_cost_per_shot * gun.damage
@@ -39,7 +44,7 @@ func test_the_catalogue_flies_it_for_earthforce_with_a_cockpit() -> void:
 	assert_true(_spec().has_cockpit_interior)
 
 
-func test_its_nine_guns_fire_as_one_slower_than_a_starfurys_four_and_keep_up_as_much() -> void:
+func test_its_nine_guns_fire_as_one_and_weaker_than_a_starfurys_four() -> void:
 	var gun: WeaponSpec = _spec().weapon
 	var fury: WeaponSpec = ShipCatalog.spec_for(&"starfury_ally").weapon
 	var row: Dictionary = _loadouts()["weapons"]["thunderbolt_guns"]
@@ -49,7 +54,9 @@ func test_its_nine_guns_fire_as_one_slower_than_a_starfurys_four_and_keep_up_as_
 	# Linked, the nine leave together once a cycle; one by one they share it.
 	assert_almost_eq(gun.shot_interval_s, float(row["cycle_s"]) / float(row["barrels"]), 1e-6)
 	assert_lt(gun.damage / gun.shot_interval_s, fury.damage / fury.shot_interval_s, "its burst is the slower one")
-	assert_almost_eq(_sustained(gun), _sustained(fury), 0.5, "and what it keeps up")
+	assert_lt(_sustained(gun), _sustained(fury), "and it keeps up less")
+	assert_gt(gun.damage / gun.shot_interval_s, _sustained(fury), "but a burst is quicker than what a Starfury keeps up")
+	assert_almost_eq(_charge_s(gun), _charge_s(fury), 0.3, "a full charge lasts as long")
 	assert_eq(gun.muzzle_speed_mps, fury.muzzle_speed_mps)
 
 
