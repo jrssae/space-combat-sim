@@ -165,6 +165,7 @@ func finish_loading(packed: PackedScene) -> void:
 	main.set(&"mission_checkpoint", flow.request.get("checkpoint", {}))
 	# Its shaders compile behind this screen (M9-T22).
 	main.set(&"warm_up", _wants_warm_up())
+	main.set(&"behind_screen", true)
 	flow.finish_loading()
 	_show.call_deferred(main)
 

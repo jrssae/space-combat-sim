@@ -143,7 +143,7 @@ def numbers(data: dict[str, Any]) -> Run:
             "video memory, MB": max(frame["video_mb"]), "gun shots": bench["weapons"]["gun_shots"], "ships at the end": bench["ships_min"],
             "station's end: frames being made ready, %":
                 100 * mean([left > 0 for left in frame["station_fire_left"]]),
-            "others' CPU threads": others_busy(data["cpu_before"], data["cpu_after"])}
+            "flight built, s": data.get("build_ms", 0) / 1000, "others' CPU threads": others_busy(data["cpu_before"], data["cpu_after"])}
     return out
 
 

@@ -150,6 +150,8 @@ var fleet_choice: Dictionary = {}
 var start_by_hull: bool = false
 ## Whether the build ends with the shader warm-up (M9-T22): set by `Game` for a run behind the loading screen.
 var warm_up: bool = false
+## Set by `Game`: a loading screen is up until this is built, so what would else be made in flight, a little every frame, is made now.
+var behind_screen: bool = false
 
 ## The scenario's asteroid belts (M5-T29).
 var asteroid_belts: Array[AsteroidBelt] = []
@@ -311,6 +313,8 @@ func _exit_tree() -> void:
 
 # The shader warm-up when asked for (M9-T22); the pipelines and frames of play are counted from here.
 func _finish_build() -> void:
+	if behind_screen:
+		services.station_death.make_at_load()
 	if warm_up:
 		shader_warmup.run(self, ShaderLedger.FLIGHT)
 	pipeline_watch.restart(&"warm_up" if shader_warmup.result == "done" else &"load")

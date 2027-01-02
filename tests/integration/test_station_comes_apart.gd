@@ -12,14 +12,19 @@ var station: Station
 func before_each() -> void:
 	get_tree().paused = false
 	ContactScan.invalidate()
+	_build(false)
+	await _ticks(2)
+
+
+func _build(behind_screen: bool) -> void:
 	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
 	main.input_source = FakeInputSource.new()
 	main.scenario_path = ScenarioLoader.FREE_FLIGHT_PATH
 	main.raider_pool_size = 0
 	main.ally_pool_size = 0
 	main.waves_auto_start = false
+	main.behind_screen = behind_screen
 	add_child_autofree(main)
-	await _ticks(2)
 	director = main.services.station_death
 	station = main.far_props.station
 
@@ -76,6 +81,55 @@ func test_it_is_made_ahead_a_little_every_frame_with_nothing_of_it_seen() -> voi
 	assert_eq(director.breakup.sections.size(), station.frame_piece.sections.sections.size() + station.drum_piece.sections.sections.size(), "every section")
 	for node: Node in director.breakup.get_children() + director.fx.get_children():
 		assert_false((node as Node3D).visible, "%s waits unseen" % node.name)
+
+
+# Everything the destruction made ahead is played from, by what it belongs to. Left out: the floodlights of a burning hull, which are off,
+# and when the maintenance bots go, as they fly about.
+func _made() -> Dictionary[String, Variant]:
+	var out: Dictionary[String, Variant] = {"variant": director.plan.id}
+	for s: StationBreakup.Section in director.breakup.sections:
+		out[s.name] = [s.on_drum, s.node, s.origin, s.opens_s, s.seeds, s.shapes]
+		for scrap: StationBreakup.Scrap in s.scraps:
+			out["%s %s" % [s.name, scrap.node.name]] = [scrap.pivot, scrap.way, scrap.thrown, scrap.axis, scrap.turn_rad_s, scrap.stays, scrap.hull]
+		for i: int in s.materials.size():
+			if s.materials[i] == null:
+				out["%s material %d" % [s.name, i]] = null
+				continue
+			for uniform: Dictionary in s.materials[i].shader.get_shader_uniform_list():
+				if not String(uniform["name"]).begins_with("flood_") or uniform["name"] == "flood_count":
+					out["%s material %d %s" % [s.name, i, uniform["name"]]] = s.materials[i].get_shader_parameter(uniform["name"])
+	for fitting: Array in director.breakup._fittings:
+		var bot: bool = (fitting[1] as Node).get_parent() is MaintenanceBot
+		out["fitting %s" % (fitting[1] as Node).get_path()] = "a bot" if bot else snappedf(float(fitting[0]), 0.001)
+	for node: Node in director.fx.get_children():
+		if node is MultiMeshInstance3D:
+			var many: MultiMesh = (node as MultiMeshInstance3D).multimesh
+			out["fire %s" % node.name] = [many.instance_count, many.buffer]
+	return out
+
+
+func test_behind_the_loading_screen_it_is_made_whole_and_the_same_as_in_flight() -> void:
+	main.free()
+	_build(true)
+	await get_tree().process_frame  # the end of the build is deferred
+	assert_true(main.loading_done())
+	assert_eq(director.describe(), "%s ready" % director.plan.id, "nothing is left to make in flight")
+	await _ticks(8)
+	await get_tree().process_frame
+	assert_eq(director.describe(), "%s ready" % director.plan.id, "and it is kept")
+	for node: Node in director.breakup.get_children() + director.fx.get_children():
+		assert_false((node as Node3D).visible, "%s waits unseen" % node.name)
+	var at_load: Dictionary[String, Variant] = _made()
+	await _ticks(120)
+	var variant: StringName = director.plan.id
+	director._let_go()
+	await get_tree().process_frame
+	assert_true(director.prepare_now(variant))
+	var in_flight: Dictionary[String, Variant] = _made()
+	assert_gt((at_load["fire Scrap 0"] as Array)[1].size(), 1000 * StationDeathFx.STRIDE, "its rows can be read back")
+	assert_eq(in_flight.keys().filter(func(key: String) -> bool: return not at_load.has(key)), [], "nothing more is found in flight")
+	for key: String in at_load:
+		assert_true(at_load[key] == in_flight.get(key), "%s is the same" % key)
 
 
 func test_destroyed_it_is_out_of_play_and_only_its_wreckage_is_left() -> void:

@@ -1,9 +1,10 @@
 class_name StationDeathDirector
 extends Node
 ## Plays the station's destruction: its break-up (`StationBreakup`) and the fire round it (`StationDeathFx`) by one `StationDeathPlan`, and
-## the camera shot that goes with it. What it needs is made ahead, a little every frame once the station stands, so nothing is built in
-## the frame it dies. The station itself stays until its fire is out, out of play from the first moment: no target, no beacon, nothing a
-## bolt hits; its hull stops being solid as each section goes. Then it leaves the world, and only its wreckage is left.
+## the camera shot that goes with it. What it needs is made ahead, so nothing is built in the frame it dies: behind the loading screen, or,
+## for a station that comes later or a scene without that screen, a little every frame once it stands. The station itself stays until its
+## fire is out, out of play from the first moment: no target, no beacon, nothing a bolt hits; its hull stops being solid as each section
+## goes. Then it leaves the world, and only its wreckage is left.
 ##
 ## Console: command and provider `stationdeath` (`play <variant>` with its shot, `destroy` as a fight would, `status`, `restore`).
 
@@ -93,6 +94,16 @@ func _process(delta: float) -> void:
 	_stood_s += delta
 	if _stood_s >= PREPARE_AFTER_S:
 		_prepare_some(PREPARE_US)
+
+
+## Makes the destruction the station in play would have ready now, behind the loading screen: up to a second of work that would else
+## slow every frame of a flight's first half minute.
+func make_at_load() -> void:
+	_station = services.far_props.station if services.far_props != null else null
+	if _station == null or _station.is_destroyed():
+		return
+	prepare_now(_drawn_variant())
+	_stood_s = PREPARE_AFTER_S  # the renderer is shown it in the first frames
 
 
 ## Makes the break-up of `variant` ready now, whatever it costs (the console's; play has it made ahead).

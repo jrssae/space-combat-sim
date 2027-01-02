@@ -16,8 +16,8 @@ const STRIDE: int = 20
 ## The scraps are laid out in short steps, and drawn in a few batches, so that no step of the making is long.
 const SCRAP_STEPS: int = 28
 const SCRAPS_A_STEP: int = 45
-const SCRAP_BATCHES: int = 4
-const DRUM_SCRAP_BATCHES: int = 3
+const SCRAP_NAMES: Array[StringName] = [&"scrap_0", &"scrap_1", &"scrap_2", &"scrap_3"]
+const DRUM_SCRAP_NAMES: Array[StringName] = [&"drum_scrap_0", &"drum_scrap_1", &"drum_scrap_2"]
 ## The light the camera's shot brings along: plain white, so the hull keeps its own color and still shows from the side the sun does not reach.
 const SHOT_LIGHT := Color.WHITE
 const SHOT_LIGHT_OFFSET := Vector3(900.0, 1300.0, 0.0)
@@ -100,10 +100,8 @@ func prepare(plan: StationDeathPlan, breakup: StationBreakup) -> void:
 	for kind: StringName in [&"fire", &"drum_fire"]:
 		_to_do.append(_make_batch.bind(kind, FIRE))
 	_to_do.append(_make_sheet)
-	for k: int in SCRAP_BATCHES:
-		_to_do.append(_make_batch.bind(StringName("scrap_%d" % k), SCRAP))
-	for k: int in DRUM_SCRAP_BATCHES:
-		_to_do.append(_make_batch.bind(StringName("drum_scrap_%d" % k), SCRAP))
+	for kind: StringName in SCRAP_NAMES + DRUM_SCRAP_NAMES:
+		_to_do.append(_make_batch.bind(kind, SCRAP))
 	_to_do.append(_make_shell)
 	if not plan.ring.is_empty():
 		_to_do.append(_make_ring)
@@ -173,7 +171,7 @@ func _exit_tree() -> void:
 
 # One scrap, in the batch whose turn it is; `heat`: how hot it starts.
 func _add_scrap(at: Vector3, own: Vector3, birth_s: float, size_m: float, life_s: float, heat: float, drum: bool = false, with := Vector3.ZERO) -> void:
-	var batch := StringName("drum_scrap_%d" % (_scraps_laid % DRUM_SCRAP_BATCHES) if drum else "scrap_%d" % (_scraps_laid % SCRAP_BATCHES))
+	var batch: StringName = DRUM_SCRAP_NAMES[_scraps_laid % DRUM_SCRAP_NAMES.size()] if drum else SCRAP_NAMES[_scraps_laid % SCRAP_NAMES.size()]
 	_scraps_laid += 1
 	if not _rows.has(batch):
 		_rows[batch] = PackedFloat32Array()

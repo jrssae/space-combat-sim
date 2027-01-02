@@ -19,6 +19,8 @@ var options: Dictionary[String, String] = {"bench": "", "out": "", "shot": "", "
 var _frames: Array[PackedFloat64Array] = []
 var _ticks: Array[PackedFloat64Array] = []
 var _seen: int = 0
+var _build_us: int = 0
+var _build_ms: float = 0.0
 var _last_us: int = 0
 var _process_us: int = 0
 var _draw_us: int = 0
@@ -36,6 +38,8 @@ func _ready() -> void:
 	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
 	main.waves_auto_start = false
 	main.input_source = FakeInputSource.new()
+	main.set(&"behind_screen", true)  # loaded as a player's flight is; a version without it takes no notice
+	_build_us = Time.get_ticks_usec()
 	get_tree().root.add_child.call_deferred(main)
 	get_tree().set_deferred(&"current_scene", main)
 	get_tree().process_frame.connect(_on_frame)
@@ -66,6 +70,8 @@ func _on_frame() -> void:
 	var now: int = Time.get_ticks_usec()
 	if main.is_node_ready():
 		_seen += 1
+		if _seen == 1:
+			_build_ms = float(now - _build_us) * 1e-3
 		if _seen == FIRST_FRAMES:
 			_start()
 		elif _main_before.is_empty() and main.bench.running and main.bench._tick >= main.bench._warmup_ticks - CPU_LEAD_TICKS:
@@ -124,7 +130,7 @@ func _finish(summary: Dictionary) -> void:
 	var size: Vector2i = get_window().size
 	var file := FileAccess.open(options["out"], FileAccess.WRITE)
 	file.store_string(JSON.stringify({"frame_columns": FRAME_COLUMNS, "frames": _plain(_frames), "tick_columns": TICK_COLUMNS,
-			"ticks": _plain(_ticks), "bench": summary, "size": [size.x, size.y], "gpu": RenderingServer.get_video_adapter_name(),
+			"ticks": _plain(_ticks), "build_ms": _build_ms, "bench": summary, "size": [size.x, size.y], "gpu": RenderingServer.get_video_adapter_name(),
 			"settings": settings, "cpu_before": _cpu_before, "cpu_after": _cpu_times(),
 			"main_before": _main_before, "main_after": main_after, "peak_memory_mb": Performance.get_monitor(Performance.MEMORY_STATIC_MAX) / 1048576.0}))
 	file.close()

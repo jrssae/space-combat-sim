@@ -92,6 +92,7 @@ func _game_main() -> Main:
 	await _ticks(4)
 	var built := holder.get_child(0) as Main if holder.get_child_count() == 1 else null
 	assert_not_null(built, "Game put a Main in place")
+	assert_string_ends_with(built.services.station_death.describe(), " ready", "the station's destruction was made behind the loading screen")
 	return built
 
 
