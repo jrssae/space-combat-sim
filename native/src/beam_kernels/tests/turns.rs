@@ -158,6 +158,22 @@ fn a_press_made_before_the_gun_is_ready_again_sets_nothing_off() {
 }
 
 #[test]
+fn a_friend_in_its_line_does_not_keep_a_pilots_gun_from_charging_and_firing() {
+    let mut run = on_the_trigger();
+    run.rows = rows_of(&[SHOOTER, ENEMY, (3, v(0.0, 0.0, -1000.0), 40.0, 0, 0, LIVE)], None);
+    run.lane.begin(true);
+    run.beams[0].switch(true);
+    run.steps(HOLD_TICKS);
+    assert_eq!(run.beams[0].phase, CHARGING, "its pilot's word goes");
+    let hits = run.steps(60).0;
+    assert_eq!((hits.len(), hits[0].hull), (1, 2), "what is in the way is struck, here row 2");
+    run.beams[0] = Beam { trigger: None, phase: READY, ..run.beams[0].clone() };
+    run.beams[0].timer = 0.0;
+    run.lane.begin(true);
+    assert!(run.steps(120).0.is_empty(), "a captain's waits for the friend");
+}
+
+#[test]
 fn only_the_loss_of_the_gun_stops_its_charge() {
     let mut run = on_the_trigger();
     run.beams[0].switch(true);

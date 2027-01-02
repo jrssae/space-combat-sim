@@ -122,6 +122,26 @@ func test_once_set_off_it_fires_whatever_the_pilot_does_and_a_held_button_starts
 	assert_gt(gun.charge, 0.0, "a new press and hold does")
 
 
+func test_a_friend_ahead_does_not_stall_the_charge() -> void:
+	var seat: FlownCapital = await _seat()
+	var gun: MainGun = MainGun.of(seat.capital)
+	assert_true(bool(Settings.get_value(&"friendly_fire")))
+	var friend: CapitalShip = CapitalShip.create(&"ea_hyperion", Factions.EARTH_ALLIANCE, "EAS Test", main.world.rest_velocity())
+	var ahead: Vector3 = seat.capital.global_transform * (seat.capital.global_basis.inverse() * (gun.meeting_point() - seat.capital.global_position) + Vector3.FORWARD * 4000.0)
+	main.world.spawn(friend, main.world.to_universe(ahead), seat.global_basis)
+	await _ticks(5)
+	_source().hold(InputAdapter.FIRE)
+	await _ticks(HOLD_TICKS + 6)
+	assert_gt(gun.charge, 0.0, "a friend in the line: it charges all the same")
+	_source().release(InputAdapter.FIRE)
+	_run_at(4)
+	for _i: int in 260:
+		await _ticks(1)
+		if gun.out:
+			break
+	assert_true(gun.out, "and fires")
+
+
 func test_a_button_already_down_when_the_gun_is_chosen_is_no_press() -> void:
 	var seat: FlownCapital = await _seat()
 	await _next_mode()

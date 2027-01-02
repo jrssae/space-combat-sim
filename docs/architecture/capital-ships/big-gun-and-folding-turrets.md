@@ -36,7 +36,7 @@ native/src/beam_kernels.rs         Beam.turn (fires in turn), Beam.ride (a turre
     leave. The brain leaves the gun out of what the ship can do (`CapitalBrainSpec.mounts`), so a ship in the far tier never fires it.
   - **Flown** it is a weapon mode of its own, "big gun", the last of them; the hull's other beams on the trigger burn their charge down
     together, as on any flown hull ([§22.18](flown-capital.md)).
-    - **Hold to fire:** the trigger has to be held for the weapon's `hold_s` (`Beam.hold`, 0.6 s); a tap does nothing. The weapon's bar and
+    - **Hold to fire:** the trigger has to be held for the weapon's `hold_s` (`Beam.hold`, 0.6 s); a tap does nothing. A friend in the line does not stop it, as with every weapon on the trigger. The weapon's bar and
       the row HOLD fill with it (`MainGun.shown_share`, `CapitalStatus.main_gun_row`).
     - **No way back:** once set off it charges and fires, whether the pilot lets go, chooses another weapon or opens the ship's menu. Only
       the loss of the gun, or its ship disabled or destroyed, stops it.

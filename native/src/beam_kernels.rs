@@ -431,13 +431,15 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                 }
             }
             READY => {
-                let may = !own_hull && ready && others.leave_a_turn(b);
+                // A pilot's word goes: no friend in the line keeps the charge from starting, and the ship's own traffic only keeps the shot waiting.
+                let piloted = b.trigger.is_some();
+                let may = (piloted || !own_hull) && ready && others.leave_a_turn(b);
                 let asked = match b.trigger {
                     Some(t) => b.hold.step(t.held, dt),
                     None => !ceased && b.target != 0 && on_target(world, &basis, from, b, aim),
                 };
                 if may && asked {
-                    if friend_in_line(b, lane, owner, world, r, &basis, from) {
+                    if !piloted && friend_in_line(b, lane, owner, world, r, &basis, from) {
                         hold(b, lane, owner, world, r, &basis, from, &others);
                         continue;
                     }
