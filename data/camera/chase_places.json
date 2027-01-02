@@ -28,7 +28,7 @@
     "ea_construction_tender": {"distance_m": 12.7, "fills": 0.401, "hull_m": [11.2, 3.8, 8.0]},
     "ea_earthforce_one": {"distance_m": 932.3, "fills": 0.152, "held_by": "crosshair", "hull_m": [442.6, 442.6, 410.0]},
     "ea_explorer": {"distance_m": 7379.9, "fills": 0.16, "held_by": "length", "hull_m": [845.6, 2525.8, 6103.0]},
-    "ea_hyperion": {"distance_m": 1349.2, "fills": 0.199, "held_by": "length", "hull_m": [307.8, 340.6, 1188.1]},
+    "ea_hyperion": {"distance_m": 1343.7, "fills": 0.199, "held_by": "length", "hull_m": [307.8, 322.0, 1188.1]},
     "ea_mining_transport": {"distance_m": 854.7, "fills": 0.239, "hull_m": [347.4, 347.4, 632.4]},
     "ea_nova": {"distance_m": 1799.7, "fills": 0.161, "held_by": "length", "hull_m": [275.4, 432.1, 1455.0]},
     "ea_omega": {"distance_m": 2106.4, "fills": 0.176, "held_by": "length", "hull_m": [272.5, 619.6, 1714.3]},
