@@ -6,6 +6,8 @@ extends TestSteps
 
 const SPEED_UP: float = 8.0
 const FREIGHTER: StringName = &"saturn_4_transport"
+## The longest wait the gate may tell, s.
+const TOLD_MOST_S: int = 600
 
 var main: Main = null
 var gate: Jumpgate = null
@@ -18,6 +20,8 @@ var least_who: String = ""
 var lost: PackedStringArray = []
 ## What broke the rule of one group at a time, each once.
 var broken: PackedStringArray = []
+## How often the gate said its jump point closes, in ticks.
+var told_closing: int = 0
 var _cleared: bool = false
 var log_every_s: float = 0.0
 var _next_log_s: float = 0.0
@@ -33,6 +37,7 @@ func before_each() -> void:
 	least_who = ""
 	lost = []
 	broken = []
+	told_closing = 0
 	_cleared = false
 	_aside = false
 
@@ -139,6 +144,7 @@ func _look(was_z: Dictionary) -> void:
 				least_m = room
 				least_who = "%s and %s at %.0f s" % [out[i], out[k], SimClock.now()]
 	_one_at_a_time()
+	_sane_seconds()
 	if main.gates.jump.completed > 0 and out.has("player") and spans["player"].linear_velocity.length() > 1.0 and not _aside:
 		_aside = true  # back out and done: it flies off to the side
 		main.ship.reset_to(Transform3D(main.ship.global_basis, gate.global_transform * Vector3(0.0, 6000.0, -3000.0)))
@@ -164,6 +170,16 @@ func _one_at_a_time() -> void:
 	if _cleared and told_player == TrafficControl.HOLD:
 		_break("the player is held after it was cleared")
 	_cleared = told_player == TrafficControl.CLEARED
+
+
+# A wait the gate tells in seconds is one a ship could have.
+func _sane_seconds() -> void:
+	var line: String = main.interactions.prompt_line()
+	told_closing += int(line.contains("JUMP POINT CLOSING"))
+	if line.begins_with("GATE") and line.ends_with(" S"):
+		var told: String = line.get_slice(" ", line.get_slice_count(" ") - 2)
+		if not told.is_valid_int() or told.to_int() < 0 or told.to_int() > TOLD_MOST_S:
+			_break("the gate tells \"%s\"" % line)
 
 
 func _break(what: String) -> void:

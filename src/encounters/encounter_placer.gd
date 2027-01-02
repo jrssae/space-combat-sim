@@ -134,15 +134,15 @@ static func gate_place(k: int, count: int) -> Vector3:
 
 
 # One ship of an event that comes out of the gate: taken from its pool once the blue vortex is open, beside the others of its
-# event, flying out along the gate's axis; a raider goes for its target, a patrol or traffic flies on along the axis.
+# event, flying out along the gate's axis; a raider goes for its target, a patrol or traffic flies on along the axis. It is named as it
+# comes out: a name counts as taken only once its ship flies.
 func arrive_at_gate(e: EncounterEvent, k: int, type: StringName, target_name: String, gate: Jumpgate) -> void:
-	var ship_name: String = _name_for(e, k, type)
 	var behaviour: Dictionary = _behaviour_for(e, type, target_name)
 	var offset: Vector3 = gate_place(k, e.count())
 	var made: Dictionary = BrainFactory.from_behaviour(behaviour, _services.world.to_universe(gate.global_position),
 			hash([seed_value, e.index, k + e.sent_before]))
 	if not bool(made["ok"]):
-		push_error("EncounterDirector: %s: %s" % [ship_name, made["error"]])
+		push_error("EncounterDirector: %s %d: %s" % [type, k, made["error"]])
 		return
 	on_transit.call(1)
 	_arrivals.append(func() -> void:
@@ -158,7 +158,7 @@ func arrive_at_gate(e: EncounterEvent, k: int, type: StringName, target_name: St
 			route.cruise_mps = e.cruise_mps
 			route.add(_services.world.to_universe(xform.origin + gate.arrival_velocity().normalized() * GATE_OUT_M))
 			path = BehaviourFollowPath.attach(brain as AiPilot, route)
-		var placed: Combatant = _services.ships.acquire(ship_name, _services.world.to_universe(xform.origin), xform.basis,
+		var placed: Combatant = _services.ships.acquire(_name_for(e, k, type), _services.world.to_universe(xform.origin), xform.basis,
 				gate.arrival_velocity() + _services.world.rest_velocity(), brain, type)
 		if placed == null:
 			return

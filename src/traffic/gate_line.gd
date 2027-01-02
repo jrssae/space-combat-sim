@@ -146,7 +146,7 @@ static func is_dead(body: Node3D) -> bool:
 
 ## About how long the ships in line before `ticket` still need, one after the other, s.
 func wait_s(control: TrafficControl, ticket: TrafficTicket) -> float:
-	var total: float = gate.vortex.left_s() if gate.vortex.is_active() and not given else 0.0
+	var total: float = gate.vortex.over_in_s() if not given else 0.0
 	for other: TrafficTicket in control.tickets:
 		if other == ticket or other.line_no == 0 or other.line_no > ticket.line_no:
 			continue

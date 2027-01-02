@@ -49,6 +49,7 @@ func test_an_omega_that_asks_last_goes_last() -> void:
 	assert_true(main.gates.abort_offered())
 	await _until_done(560.0)
 	assert_eq(crossed, PackedStringArray(["first", "second", "nova", "player"]))
+	assert_gt(told_closing, 0, "the player was told the jump point closes, in seconds that make sense")
 
 
 func test_a_white_star_takes_its_turn_among_freighters_and_a_nova() -> void:

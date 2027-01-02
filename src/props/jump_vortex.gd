@@ -348,6 +348,11 @@ func left_s() -> float:
 	return minf(timing.open_at_s + limit_s, timing.doomed_at_s) - age_s
 
 
+## Seconds until this opening is over as it stands now, its closing flash out: a ship still on its way may keep it open longer.
+func over_in_s() -> float:
+	return maxf(minf(timing.done_at_s(), timing.doomed_at_s + VortexTiming.END_FLASH_S) - age_s, 0.0) if _active else 0.0
+
+
 ## Ends the opening at once, with no close (a pool taking its oldest point back).
 func stop() -> void:
 	_active = false

@@ -62,8 +62,9 @@ static func _why(gate: Jumpgate, ticket: TrafficTicket, ahead: int) -> String:
 	if hull != null:
 		return WRECK_TEXT if GateLine.is_dead(hull) else BLOCKED_TEXT
 	if ahead > 0:
-		return SOON_TEXT % roundi(ceilf(rules.line.wait_s(gate.traffic, ticket) / WAIT_STEP_S) * WAIT_STEP_S)
-	return CLOSING_TEXT % ceili(gate.vortex.left_s()) if gate.vortex.is_active() else ""
+		var wait_s: float = rules.line.wait_s(gate.traffic, ticket)
+		return SOON_TEXT % roundi(ceilf(wait_s / WAIT_STEP_S) * WAIT_STEP_S) if is_finite(wait_s) else ""
+	return CLOSING_TEXT % ceili(gate.vortex.over_in_s()) if gate.vortex.is_active() else ""
 
 
 ## That `gate` is out of action and for how long, "" when it works or there is none.

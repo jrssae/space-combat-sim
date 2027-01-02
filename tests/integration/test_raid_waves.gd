@@ -195,7 +195,12 @@ func test_twenty_come_out_of_the_gate_beside_and_above_each_other() -> void:
 	assert_true(e.by_gate)
 	await _fly(90.0, func() -> bool: return _director().ships.in_transit == 0)
 	await _fly(8.0)
-	assert_eq(_director().ships_of(e.index).size(), 20, "all here, none lost on the way out")
+	var here: Array = _director().ships_of(e.index)
+	assert_eq(here.size(), 20, "all here, none lost on the way out")
+	var names: Dictionary = {}
+	for c: Combatant in here:
+		names[c.display_name] = true
+	assert_eq(names.size(), 20, "each under a number of its own: %s" % [names.keys()])
 
 
 func test_with_no_carrier_the_rest_comes_out_of_the_gate_and_the_raid_ends_as_one() -> void:
