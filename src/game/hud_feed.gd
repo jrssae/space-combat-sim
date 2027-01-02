@@ -104,7 +104,7 @@ func player_armed() -> bool:
 # (no lead for a beam, a guided round or a mine).
 func _feed_flown_weapons(input: HudInput, weapons: FlownWeapons) -> void:
 	var ready: float = weapons.readiness()
-	var weapon: WeaponSpec = weapons.lead_spec()
+	var weapon: WeaponSpec = weapons.lead_spec(input.target)
 	input.fire_mode = weapons.mode_name()
 	input.charge_fraction = ready
 	input.weapon_standing = weapons.standing()
@@ -253,18 +253,14 @@ func build_hud_input() -> HudInput:
 			input.charge_fraction = missiles.readiness()
 			input.guns_ready = input.charge_fraction >= 1.0
 			input.weapon_speed_mps = 0.0  # a guided round needs no lead
-	var beam_reach_m: float = cannon.weapon.beam_range_m if cannon.weapon.is_lance() and not input.missiles_chosen else 0.0
+	input.target = ship.targeting.selected_readout()
+	var mark_reach_m: float = missiles.weapon.turret_range_m if input.missiles_chosen else cannon.weapon.beam_range_m if cannon.weapon.is_lance() else 0.0
 	if ship is FlownCapital:
 		_feed_flown_weapons(input, (ship as FlownCapital).weapons)
-		beam_reach_m = (ship as FlownCapital).weapons.beam_reach_m()
-	input.target = ship.targeting.selected_readout()
+		mark_reach_m = (ship as FlownCapital).weapons.mark_reach_m()
 	input.target_unknown = input.target != null and not ship.targeting.selection_identified
 	_feed_target(input, ship)
-	input.is_beam = beam_reach_m > 0.0
-	if input.is_beam and input.target != null:
-		var aimed := instance_from_id(input.target.id) as Targetable
-		input.beam_reaches = BeamReach.strikes(input.muzzle_position, input.target.aim_position(), beam_reach_m,
-				aimed.get_parent() as Node3D if aimed != null else null, input.target.position)
+	_feed_reach(input, mark_reach_m)
 	# The radar's contacts straight from the targetables: the candidate list is built only when something cycles it.
 	input.radar_contacts = RadarContacts.gather(tree, ship.flown_body(), ship.targeting.system.sensor_range_m)
 	input.ident_range_m = ship.targeting.system.ident_range_m
@@ -364,3 +360,33 @@ func _feed_target(input: HudInput, ship: Ship) -> void:
 	input.own_wire = wires.own_texture()
 	input.target_wire = wires.target_texture()
 	input.target_wire_alpha = wires.target_alpha()
+
+
+# Whether the weapon chosen reaches the target: a beam or a guided round by its reach (`mark_reach_m`, 0 for a gun), a gun by the flight of its
+# shots. Measured on a big ship from the mount that reaches it best, and to the target's skin, which may lie far before its middle.
+func _feed_reach(input: HudInput, mark_reach_m: float) -> void:
+	input.marks_target = mark_reach_m > 0.0
+	if input.target == null or not (input.marks_target or input.weapon_speed_mps > 0.0):
+		return
+	var at: Vector3 = input.target.aim_position()
+	var shift := Vector3.ZERO  # how far the target moves, as the shooter sees it, while a shot flies to it
+	var flight_s: float = 0.0
+	var reach_m: float = mark_reach_m
+	if not input.marks_target:
+		var lead: Dictionary = InterceptMath.solve(input.muzzle_position, input.own_velocity, at, input.target.velocity, input.weapon_speed_mps, INF)
+		if not bool(lead["ok"]):
+			return
+		shift = (lead["lead_point"] as Vector3) - at
+		flight_s = lead["t"]
+		reach_m = input.weapon_speed_mps * input.weapon_lifetime_s
+	var from: Vector3 = input.muzzle_position
+	if _services.ship is FlownCapital:
+		var weapons: FlownWeapons = (_services.ship as FlownCapital).weapons
+		var mount: Dictionary = weapons.nearest_mount(at + shift, weapons.lead_spec(input.target))
+		from = mount["at"]
+		reach_m = mount["reach_m"]
+	var aimed := instance_from_id(input.target.id) as Targetable if is_instance_id_valid(input.target.id) else null
+	input.target_in_reach = BeamReach.strikes(from, at + shift, reach_m, aimed.get_parent() as Node3D if aimed != null else null,
+			input.target.position + shift)
+	if not input.marks_target:
+		input.weapon_lifetime_s = flight_s * 1.001 if input.target_in_reach else 0.0

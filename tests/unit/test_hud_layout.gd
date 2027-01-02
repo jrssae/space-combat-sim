@@ -277,8 +277,8 @@ func test_the_lead_reticle_sits_on_the_projected_intercept_point() -> void:
 
 func test_a_beams_diamond_stands_on_the_target_or_the_part_picked_while_it_reaches() -> void:
 	var input: HudInput = _hud_input()
-	input.is_beam = true
-	input.beam_reaches = true
+	input.marks_target = true
+	input.target_in_reach = true
 	input.weapon_speed_mps = 0.0
 	input.target = _target(Vector3(60.0, 20.0, -900.0), Vector3(-400.0, 0.0, 10.0))
 	assert_almost_eq(HudLayout.compute(input).lead_pos, HudLayout.project(input, input.target.position)["pos"], Vector2.ONE * TOL)
@@ -286,7 +286,7 @@ func test_a_beams_diamond_stands_on_the_target_or_the_part_picked_while_it_reach
 	var f: HudFrame = HudLayout.compute(input)
 	assert_true(f.lead_visible)
 	assert_almost_eq(f.lead_pos, HudLayout.project(input, Vector3(60.0, 20.0, -1100.0))["pos"], Vector2.ONE * TOL, "the part")
-	input.beam_reaches = false
+	input.target_in_reach = false
 	assert_false(HudLayout.compute(input).lead_visible, "out of reach")
 
 

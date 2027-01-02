@@ -240,7 +240,7 @@ func test_the_diamond_shows_what_the_chosen_beam_reaches(p: Array = use_paramete
 	var seat: FlownCapital = await _main(p[0])
 	if seat != null:
 		await _next_mode()
-		assert_eq([seat.weapons.mode_name(), seat.weapons.beam_reach_m()], ["beams", p[1]])
+		assert_eq([seat.weapons.mode_name(), seat.weapons.mark_reach_m()], ["beams", p[1]])
 	assert_true(_exec("spawn raider 500").ok)
 	await _ticks(2)
 	var raider: Combatant = main.ships.alive(ShipPool.DEFAULT_TYPE)[0]
@@ -252,18 +252,20 @@ func test_the_diamond_shows_what_the_chosen_beam_reaches(p: Array = use_paramete
 	assert_true(main.ship.targeting.select_id(raider.targetable.get_instance_id()))
 	await _ticks(1)
 	var input: HudInput = main._build_hud_input()
-	assert_eq([input.is_beam, input.beam_reaches], [true, true], "in reach")
+	assert_eq([input.marks_target, input.target_in_reach], [true, true], "in reach")
 	var f: HudFrame = HudLayout.compute(input)
 	assert_true(f.lead_visible)
 	assert_almost_eq(f.lead_pos, HudLayout.project(input, input.target.position)["pos"] as Vector2, Vector2.ONE * 0.01, "on the target, not ahead of it")
 	ahead.call(1.2)
 	await _ticks(1)
 	input = main._build_hud_input()
-	assert_false(input.beam_reaches, "past its end")
+	assert_false(input.target_in_reach, "past its end")
 	assert_false(HudLayout.compute(input).lead_visible)
 	if seat != null:
 		await _next_mode()
-		assert_false(main._build_hud_input().is_beam, "a missile is no beam")
+		ahead.call(seat.weapons.mark_reach_m() * 0.9 / float(p[1]))
+		await _ticks(1)
+		assert_true(HudLayout.compute(main._build_hud_input()).lead_visible, "a missile's stands on the target in its range too")
 	main.queue_free()
 	await _ticks(2)
 

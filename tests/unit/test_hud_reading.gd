@@ -134,8 +134,8 @@ func test_only_a_ship_one_may_shoot_at_has_a_lead_mark() -> void:
 	assert_true(HudLayout.compute(input).lead_visible)
 	input.target.faction = Factions.EARTH_ALLIANCE
 	assert_false(HudLayout.compute(input).lead_visible, "a friend")
-	input.is_beam = true
-	input.beam_reaches = true
+	input.marks_target = true
+	input.target_in_reach = true
 	assert_false(HudLayout.compute(input).lead_visible, "nor the beam's mark")
 	input.target.faction = Factions.RAIDERS
 	assert_true(HudLayout.compute(input).lead_visible)

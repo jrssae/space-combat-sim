@@ -23,6 +23,8 @@ const SCENE: String = "res://src/capital/flown_capital.tscn"
 const SEAT_PRIORITY: int = -200
 ## The chase camera looks this many times its own distance behind the hull ahead of it, as on a Starfury (40 m for 9 m).
 const LOOK_AHEAD_PER_OFFSET: float = 40.0 / 9.0
+## The auto-track leads a target up to this many times as long as a shot flies: the foremost gun and a big target's skin make up the rest.
+const LEAD_PAST_REACH: float = 1.5
 
 var capital: CapitalShip = null
 var weapons: FlownWeapons = null
@@ -361,11 +363,11 @@ func _lead_offset() -> Vector3:
 	var readout: TargetReadout = targeting.selected_readout()
 	if readout == null or not readout.is_locked():
 		return Vector3.ZERO
-	var weapon: WeaponSpec = weapons.lead_spec()
+	var weapon: WeaponSpec = weapons.lead_spec(readout)
 	if weapon == null:
 		return readout.aim_position() - global_position
 	var lead: Dictionary = InterceptMath.solve(weapons.muzzle_center(), linear_velocity, readout.aim_position(), readout.velocity,
-			weapon.aim_speed_mps(), weapon.aim_lifetime_s())
+			weapon.aim_speed_mps(), weapon.aim_lifetime_s() * LEAD_PAST_REACH)
 	return (lead["lead_point"] as Vector3) - global_position
 
 

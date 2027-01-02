@@ -189,6 +189,11 @@ func aim_lifetime_s() -> float:
 	return LANCE_SWEEP_S if is_lance() else lifetime_s
 
 
+## m, how far its shots fly.
+func aim_reach_m() -> float:
+	return aim_speed_mps() * aim_lifetime_s()
+
+
 ## m, the farthest a pilot should fire from: a lance's reach, no limit for a bolt (its tactics' range holds).
 func fire_reach_m() -> float:
 	return beam_range_m if is_lance() else INF

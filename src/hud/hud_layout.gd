@@ -332,10 +332,10 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 		_subsystem(input, f, t)
 	if not input.armed or f.target_relation == Factions.Relation.FRIENDLY:
 		return  # no gun to lead with, or nobody to shoot at
-	if input.is_beam:
-		# Nothing to lead: the mark stands on the target itself, or the part picked, while the beam reaches it.
+	if input.marks_target:
+		# Nothing to lead: the mark stands on the target itself, or the part picked, while the beam or the round reaches it.
 		var there: Dictionary = project(input, t.aim_position())
-		if input.beam_reaches and bool(there["in_front"]):
+		if input.target_in_reach and bool(there["in_front"]):
 			f.lead_pos = there["pos"]
 			f.lead_visible = on_screen(input, f.lead_pos)
 		return

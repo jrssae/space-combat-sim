@@ -52,7 +52,9 @@ var _shielding: bool = false
 var _turns: bool = false  # some guns on the trigger take turns
 var _capital: CapitalShip = null
 var _names: Dictionary = {}  # Mode -> what the HUD calls it on this hull
-var _shown: Dictionary = {}  # Mode -> [its first weapon's spec, its mounts' middle in the ship's frame, its beams' reach, its shots' reach, m]
+# Mode -> [its first weapon's spec, its mounts' middle in the ship's frame, its beams' or guided rounds' reach, its shots' reach, m, its guns' specs]
+var _shown: Dictionary = {}
+var _reaches: Dictionary = {}  # Mode -> its mounts that reach out to a target, each [spec, its place in the ship's frame, its name, its reach, m]
 var _mounts: Dictionary[Mode, PackedStringArray] = {}  # its mounts' names; none for what is no mount
 var _is_out: bool = false  # no mount of the mode chosen stands
 var _let_go_first: bool = false  # the trigger is down since the mode before this one
@@ -82,15 +84,20 @@ func _init(capital: CapitalShip) -> void:
 		var middle := Vector3.ZERO
 		var reach_m: float = 0.0
 		var shots_m: float = 0.0
+		var specs: Array[WeaponSpec] = []
 		for m: Dictionary in mounts:
 			middle += m["position"] as Vector3
 			if each == Mode.BEAMS or each == Mode.MAIN_GUN:
-				reach_m = maxf(reach_m, (m["spec"] as WeaponSpec).beam_range_m)
+				reach_m = maxf(reach_m, _note_reach(each, m, (m["spec"] as WeaponSpec).beam_range_m))
 				shots_m = reach_m
+			elif each == Mode.MISSILES:
+				reach_m = maxf(reach_m, _note_reach(each, m, (m["spec"] as WeaponSpec).turret_range_m))
 			elif each == Mode.GUNS:
-				shots_m = maxf(shots_m, (m["spec"] as WeaponSpec).aim_speed_mps() * (m["spec"] as WeaponSpec).aim_lifetime_s())
+				shots_m = maxf(shots_m, _note_reach(each, m, (m["spec"] as WeaponSpec).aim_reach_m()))
+				if not specs.has(m["spec"]):
+					specs.append(m["spec"])
 		modes.append(each)
-		_shown[each] = [(mounts[0] as Dictionary).get("spec"), middle / float(mounts.size()), reach_m, shots_m]
+		_shown[each] = [(mounts[0] as Dictionary).get("spec"), middle / float(mounts.size()), reach_m, shots_m, specs]
 		_names[each] = NAMES[each]
 		_mounts[each] = PackedStringArray(mounts.filter(func(m: Dictionary) -> bool: return m.has("name")).map(func(m: Dictionary) -> String: return m["name"]))
 	if modes.has(Mode.MISSILES) and by_mode[Mode.MISSILES].all(func(m: Dictionary) -> bool:
@@ -104,6 +111,11 @@ func _init(capital: CapitalShip) -> void:
 static func _note(by_mode: Dictionary, which: Mode, m: Dictionary) -> void:
 	if which != Mode.OWN:
 		(by_mode.get_or_add(which, []) as Array).append(m)
+
+
+func _note_reach(each: Mode, m: Dictionary, reach_m: float) -> float:
+	(_reaches.get_or_add(each, []) as Array).append([m["spec"], m["position"], m.get("name", ""), reach_m])
+	return reach_m
 
 
 ## The mode a gun or launcher mount (`CapitalGunMounts` entry) fires in, OWN for one that fires by itself.
@@ -309,13 +321,45 @@ func mode_names() -> PackedStringArray:
 	return out
 
 
-## The mode chosen's weapon, for the lead it needs; null for what needs none (a beam, a guided round, a mine, an unarmed hull).
-func lead_spec() -> WeaponSpec:
-	return _shown[mode][0] as WeaponSpec if mode == Mode.GUNS else null
+## The mode chosen's gun to lead with; null for what needs no lead (a beam, a guided round, a mine, an unarmed hull). With more than one kind
+## on the trigger it is the first that has a gun whose shots reach `target`, else the kind that comes nearest to it.
+func lead_spec(target: TargetReadout = null) -> WeaponSpec:
+	if mode != Mode.GUNS:
+		return null
+	var specs: Array[WeaponSpec] = _shown[mode][4]
+	if target == null or specs.size() == 1:
+		return specs[0]
+	var best: WeaponSpec = specs[0]
+	var best_m: float = -INF
+	for spec: WeaponSpec in specs:
+		var led: Vector3 = InterceptMath.solve(muzzle_center(), _capital.linear_velocity, target.aim_position(), target.velocity,
+				spec.aim_speed_mps(), INF)["lead_point"]
+		var spare_m: float = nearest_mount(led, spec)["spare_m"]
+		if spare_m >= 0.0:
+			return spec
+		if spare_m > best_m:
+			best = spec
+			best_m = spare_m
+	return best
 
 
-## How far the beams of the mode chosen reach, m: the farthest of them; 0 for a mode without.
-func beam_reach_m() -> float:
+## The mount of the mode chosen that reaches `at` (World) best, measured from where it sits on the hull (a big ship's bow guns lie far ahead
+## of her others) and passing by those shot off; of kind `spec` only, when given: `{at, reach_m, spare_m}`, its place (World), its reach and
+## how much of that is left over at `at`, less than 0 for one that falls short. None: no reach.
+func nearest_mount(at: Vector3, spec: WeaponSpec = null) -> Dictionary:
+	var best: Dictionary = {"at": muzzle_center(), "reach_m": 0.0, "spare_m": -INF}
+	for m: Array in _reaches.get(mode, []):
+		if (spec != null and m[0] != spec) or not (m[2] == "" or _is_there(m[2])):
+			continue
+		var from: Vector3 = _capital.global_transform * (m[1] as Vector3)
+		var spare_m: float = (m[3] as float) - from.distance_to(at)
+		if spare_m > float(best["spare_m"]):
+			best = {"at": from, "reach_m": m[3], "spare_m": spare_m}
+	return best
+
+
+## How far the beams of the mode chosen reach, or its guided rounds are good for, m: the farthest of them; 0 for a mode without.
+func mark_reach_m() -> float:
 	return _shown[mode][2] as float if _shown.has(mode) else 0.0
 
 

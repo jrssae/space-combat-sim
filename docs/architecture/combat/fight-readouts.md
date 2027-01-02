@@ -54,9 +54,12 @@ native/src/stealth.rs              who hears an enemy warship, and from how near
     and its parts, the far marks, and what a computer's pilot may select. A pilot sent at a named ship still finds it: its order says where.
   - **A mission may keep one on:** `"transponder": true` on a `capitals` or `fleets` line, `Targetable.transponder_on` in code. A free flight
     event's `beacon_m` does so too. No mission needs it so far.
-- **A beam's mark.** With a beam chosen, the guns' lead mark (a white circle with a dot, none for a friend) stands on the target itself, or on the part picked: nothing is led. It shows
-  only while the beam reaches the hull there (`BeamReach.strikes`: a big ship's skin counts, not its middle). For a capital that is the
-  farthest beam of the mode chosen, the big gun too (`FlownWeapons.beam_reach_m`).
+- **The mark that says "in range"** (a white circle with a dot, none for a friend). A gun's stands on the lead. A beam's and a guided round's stand on the
+  target itself, or on the part picked: nothing is led. A mine, the collapser, and the mass driver have none. It shows only while a shot
+  reaches the target (`HudFeed._feed_reach`): measured from the mount that reaches it best (`FlownWeapons.nearest_mount`; a big ship's bow guns lie
+  far ahead of her others, and one shot off does not count), to the skin of a big ship, not its middle (`BeamReach.strikes`). A missile or torpedo
+  is in range within its `turret_range_m`. With two kinds of guns on the trigger the first that reaches is led with (`FlownWeapons.lead_spec`).
+  `test_every_ships_mark` goes through every flyable ship and weapon.
 - **Room for every mark.** The target's brackets, the lead and a picked part's mark stand on what they mark, whatever gauge is there: the
   plates are drawn below them, and the window's edge cuts them. Their labels and the arrows make room, through `HudPlacing`: whole inside
   `HudFrame.view_area` (the window; in the cockpit view above the console, y 700 at 1080p) and off `keep_clear` (the gauges' plates, the
