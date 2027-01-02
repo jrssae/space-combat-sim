@@ -97,7 +97,7 @@ func test_it_ends_whole_with_its_drive_going() -> void:
 	assert_true(c.parts.is_whole())
 	assert_false(c.ship.adrift)
 	assert_eq(welder.state_text(), "burning", "the flame alone: there is nothing left to do")
-	assert_eq(main._build_hud_input().prompt_line, "NOTHING TO WELD ON THIS SHIP")
+	assert_eq(main._build_hud_input().prompt_line, "NOTHING TO WELD. NO TOW: HER CREW FLIES HER")
 
 
 func test_five_meters_is_the_reach() -> void:

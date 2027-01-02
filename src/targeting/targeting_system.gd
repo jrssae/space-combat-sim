@@ -29,6 +29,8 @@ const ANGLE_TIE_RAD: float = 1e-6
 const NO_TARGET: int = 0
 
 var sensor_range_m: float = SENSOR_RANGE_M
+## How near a contact without a transponder must be for the pilot to tell what it is, m: a capital's reaches farther (`CapitalData.ident_range_m`).
+var ident_range_m: float = TargetCategories.IDENT_RANGE_M
 ## The faction of the ship this system serves; `cycle_order` puts targets hostile to it first (M2-T02).
 var own_faction: StringName = Factions.NEUTRAL
 

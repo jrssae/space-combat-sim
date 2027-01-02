@@ -38,6 +38,8 @@ const WAYPOINT_CATEGORIES: Array[TargetCategories.Category] = [TargetCategories.
 
 ## The section whose ring is open, or -1 on the first ring and when closed.
 var category: int = -1
+## How near the pilot's ship tells what a silent contact is, m (`TargetingSystem.ident_range_m`). Set by the owner.
+var ident_range_m: float = TargetCategories.IDENT_RANGE_M
 
 ## Gives a ship's subsystem entries (`CapitalSubsystems.list`, nearest first) by its target id, or none for a hull that has none or
 ## whose make is not identified (M10-T18). Set by the owner; picking such a ship then opens its subsystem rings.
@@ -91,7 +93,7 @@ func read(candidates: Array[TargetInfo], own_position: Vector3, own_faction: Str
 	_list_under = false
 	_subsystem_depth = 0
 	var summary: Dictionary = TargetCategories.summarise(candidates, own_position, own_faction, TargetCategories.RING_SIZE,
-			TargetCategories.IDENT_RANGE_M, base_id)
+			ident_range_m, base_id)
 	_counts = summary["counts"]
 	_nearest = summary["nearest"]
 	_objectives = objectives.slice(0, TargetCategories.LIST_GROUP_MAX)
@@ -109,7 +111,7 @@ func path_to(wanted: String, among_objectives: bool = false) -> PackedStringArra
 		var members: Array = _objectives if among_objectives else _nearest[c]
 		var at: int = _place_of(wanted, members)
 		if at < 0 and not among_objectives:
-			at = _place_of(wanted, TargetCategories.grouped(_candidates, _own_position, _own_faction)[c])
+			at = _place_of(wanted, TargetCategories.grouped(_candidates, _own_position, _own_faction, TargetCategories.LIST_GROUP_MAX, ident_range_m)[c])
 			at = maxi(at, _room(c)) if at >= 0 else -1  # not on the ring: past its room
 		if at < 0:
 			continue
@@ -266,7 +268,7 @@ func _select_listed() -> Dictionary:
 
 # Every contact by section, nearest first, and the objectives last; opened on section `at`'s first contact its ring left out.
 func _open_list(at: int) -> void:
-	var grouped: Dictionary = TargetCategories.grouped(_candidates, _own_position, _own_faction)
+	var grouped: Dictionary = TargetCategories.grouped(_candidates, _own_position, _own_faction, TargetCategories.LIST_GROUP_MAX, ident_range_m)
 	var groups: Array[Dictionary] = []
 	for c: int in _sections:
 		var color: Color = TargetCategories.section_color(c)

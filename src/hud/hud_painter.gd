@@ -40,6 +40,9 @@ const NAME_SIZE: float = 22.0
 const ACK_SIZE: float = 19.0
 const SPEED_SIZE: float = 26.0
 const WIRE_SIZE: float = 15.0
+## A line of what is damaged beside the own wireframe, and the step to the next.
+const DAMAGE_SIZE: float = 14.0
+const DAMAGE_LINE_PX: float = 17.0
 
 ## The lost part of a nearly lost hull's bar while it is lit: solid enough that the bar blinks along its whole length.
 const LOW_TRACK_ALPHA: float = 0.4
@@ -130,7 +133,7 @@ func paint(f: HudFrame, surface: HudSurface, part: Part = Part.WHOLE) -> void:
 			_draw_vertical_charge(f, surface, s, w)
 		else:
 			_brush.bar(surface.charge_rect, f.charge_fraction, LINE_COLOR, w)
-			_brush.text(f.charge_text, surface.charge_rect.position - Vector2(0.0, CAPTION_ABOVE_PX * s), surface.bar_caption_size * s, LINE_COLOR)
+			_brush.text(f.charge_text, surface.charge_rect.position - Vector2(0.0, CAPTION_ABOVE_PX * s), surface.bar_caption_size * s, f.charge_color)
 	if items.has(HudSurface.RUNNING_LIGHTS):
 		_brush.text(f.running_lights_text, surface.running_lights_pos, _sized(READOUT_SIZE) * s, HudLayout.AMBER if f.running_lights_dark else LINE_COLOR)
 	if items.has(HudSurface.RADAR):
@@ -141,6 +144,8 @@ func paint(f: HudFrame, surface: HudSurface, part: Part = Part.WHOLE) -> void:
 		_radar.paint_drift(f, surface, s, w)
 	if items.has(HudSurface.OWN_SILHOUETTE):
 		_draw_wire(f.own_wire, surface.own_silhouette_rect, "YOU", surface.wire_caption_size * s, 1.0, 1.0 + f.hit_flash * FLASH_GAIN)
+		if not f.own_damage.is_empty():
+			_draw_own_damage(f, surface, s)
 	if items.has(HudSurface.TARGET_SILHOUETTE):
 		_draw_wire(f.target_wire, surface.target_silhouette_rect, "" if items.has(HudSurface.TARGET_PANEL) else f.target_name,
 				surface.wire_caption_size * s, f.target_wire_alpha)
@@ -238,7 +243,7 @@ func _draw_own_stealth(f: HudFrame, surface: HudSurface, caption: String, s: flo
 # The bar that stands up at a screen's edge: its label and fire mode right-aligned above it, filling from the bottom.
 func _draw_vertical_charge(f: HudFrame, surface: HudSurface, s: float, w: float) -> void:
 	var rect: Rect2 = surface.charge_rect
-	_brush.text(f.charge_text, surface.charge_caption_pos, _sized(CAPTION_SIZE) * s, LINE_COLOR, HORIZONTAL_ALIGNMENT_RIGHT)
+	_brush.text(f.charge_text, surface.charge_caption_pos, _sized(CAPTION_SIZE) * s, f.charge_color, HORIZONTAL_ALIGNMENT_RIGHT)
 	_canvas.draw_rect(rect, Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.15), true)
 	var filled: float = rect.size.y * clampf(f.charge_fraction, 0.0, 1.0)
 	_canvas.draw_rect(Rect2(Vector2(rect.position.x, rect.end.y - filled), Vector2(rect.size.x, filled)), Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.8), true)
@@ -357,6 +362,26 @@ func _draw_wire(texture: Texture2D, rect: Rect2, caption: String, size: float, a
 	_canvas.draw_texture_rect(texture, wire_rect(rect, texture.get_size()), false, Color(gain, gain, gain, alpha))
 	if not caption.is_empty():
 		_brush.fitted(caption, rect.position + Vector2(0.0, -4.0), size, LINE_COLOR, rect.size.x)
+
+
+# What is damaged of the own ship, worst first, as many lines as there is room for: the part at the left, how it is at the right.
+func _draw_own_damage(f: HudFrame, surface: HudSurface, s: float) -> void:
+	var rect: Rect2 = surface.own_damage_rect
+	if not f.own_stealth.is_empty() and surface.own_stealth_pos.y > rect.position.y:  # the stealth's word stands in the first of their rows
+		rect = rect.grow_side(SIDE_TOP, rect.position.y - surface.own_stealth_pos.y - 4.0 * s)
+	var step: float = maxf(surface.own_damage_step * s, float(HudBrush.LEAST_PX) + 1.0)
+	var size: float = surface.own_damage_size * s
+	var y: float = rect.position.y + float(HudBrush.px_of(size)) * HudBrush.CAP_HEIGHT
+	for line: Dictionary in OwnDamageList.shown(f.own_damage, floori((rect.end.y - y) / step) + 1):
+		var color: Color = HudLayout.damage_color(float(line["severity"]))
+		var state: String = line["state"]
+		_brush.text(state, Vector2(rect.end.x, y), size, color, HORIZONTAL_ALIGNMENT_RIGHT)
+		var taken: float = _brush.width_of(state + " ", size) if not state.is_empty() else 0.0
+		var label: String = line["label"]
+		if _brush.width_of(label, size) > rect.size.x - taken:
+			label = OwnDamageList.short_of(label)
+		_brush.fitted(label, Vector2(rect.position.x, y), size, color, rect.size.x - taken)
+		y += step
 
 
 ## The largest rect of `texture_size`'s aspect inside `rect`, centred in it.

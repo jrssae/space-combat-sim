@@ -24,6 +24,8 @@ var far_share: float = 0.0:
 		_glare.extra_cull_margin = FAR_CULL_M if value > 0.0 else 0.0
 var fx: FxPool = null
 var audio: AudioDirector = null
+## Whose it is: the player's own tender's plays on her ship's bus.
+var bus: StringName = AudioBuses.WORLD
 
 var _tool: Vector3 = Vector3.ZERO
 var _on: bool = false
@@ -137,7 +139,7 @@ func _sound() -> void:
 	if _voice == null:
 		if audio == null or not _on or audio.loop_of(SOUND) == null:
 			return
-		_voice = SoundReach.voice(self, "WelderVoice", AudioDirector.BUS)
+		_voice = SoundReach.voice(self, "WelderVoice", bus)
 	_voice.position = _tool
 	if _voice.stream == null and audio != null:
 		_voice.stream = audio.loop_of(SOUND)

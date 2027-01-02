@@ -38,6 +38,7 @@ func test_the_layout_file_defines_all_four() -> void:
 	assert_eq(layout.get("bus/2/name"), &"UI")
 	assert_eq(layout.get("bus/3/name"), &"Comms")
 	assert_eq([layout.get("bus/4/name"), layout.get("bus/4/send")], [&"World", &"SFX"], "the other ships', inside SFX")
+	assert_eq([layout.get("bus/5/name"), layout.get("bus/5/send")], [&"Own", &"SFX"], "the player's ship's, inside SFX")
 
 
 func test_the_buses_start_at_their_settings() -> void:
@@ -106,6 +107,16 @@ func test_the_worlds_sounds_play_on_the_world_bus() -> void:
 	var voice: AudioStreamPlayer3D = audio.play(&"pulse_fire", Vector3.ZERO)
 	assert_not_null(voice)
 	assert_eq(voice.bus, AudioBuses.WORLD, "nobody's: not the player's own")
+
+
+func test_the_players_own_sounds_are_a_tenth_louder() -> void:
+	assert_almost_eq(db_to_linear(_db(AudioBuses.OWN)), 1.1, 1e-4)
+	Settings.set_value(&"sfx_volume", 0.3)
+	assert_almost_eq(db_to_linear(_db(AudioBuses.OWN)), 1.1, 1e-4, "the SFX setting turns the bus it plays into")
+	var ship := Node3D.new()
+	add_child_autofree(ship)
+	audio.ranks._own_ids = [ship.get_instance_id()]
+	assert_eq(audio.play(&"pulse_fire", Vector3.ZERO, 0.0, 1.0, 0, ship.get_instance_id()).bus, AudioBuses.OWN)
 
 
 func test_master_ends_in_a_limiter_so_the_mix_never_clips() -> void:

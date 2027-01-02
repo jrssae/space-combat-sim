@@ -182,6 +182,18 @@ static func drop_lost_weapons(hardpoints: Dictionary) -> void:
 		return not (weapon is String) or (weapon as String).is_empty() or not weapon_entry(weapon).is_empty())
 
 
+## How far a pilot of hull `id` tells what a contact is that keeps its transponder off, m (`sensors`): a capital farther than a fighter.
+static func ident_range_m(id: String) -> float:
+	var rule: Dictionary = table("sensors")
+	var by_class: Dictionary = rule.get("by_class", {})
+	return float((rule.get("hulls", {}) as Dictionary).get(id, by_class.get(hull_class(id), rule.get("default", TargetCategories.IDENT_RANGE_M))))
+
+
+## The same for a hostile warship, which is bigger.
+static func big_ident_range_m(id: String) -> float:
+	return ident_range_m(id) * float(table("sensors").get("big_share", 1.5))
+
+
 ## What the pilots read for a weapon whose mounts are the muzzles of one gun (the Xill's rim), "" for one that is a gun a mount.
 static func one_weapon(id: String) -> String:
 	return str(weapon_entry(id).get("one_weapon", ""))

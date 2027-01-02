@@ -209,7 +209,7 @@ func test_the_hull_warning_repeats_below_a_quarter_and_stops_above() -> void:
 
 
 func test_sfx_volume_sets_the_bus_gain() -> void:
-	var bus: int = AudioServer.get_bus_index(AudioDirector.BUS)
+	var bus: int = AudioServer.get_bus_index(AudioBuses.SFX)
 	assert_gte(bus, 0, "the SFX bus exists")
 	Settings.set_value(&"sfx_volume", 1.0)
 	assert_almost_eq(AudioServer.get_bus_volume_db(bus), 0.0, 1e-3)

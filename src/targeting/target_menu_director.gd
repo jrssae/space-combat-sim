@@ -61,6 +61,7 @@ func open() -> String:
 	var candidates: Array[TargetInfo] = services.ship.targeting.candidates()
 	menu.subsystems_of = _subsystems_of
 	menu.class_of = TargetMenuFacts.class_text
+	menu.ident_range_m = services.ship.targeting.system.ident_range_m
 	menu.open(candidates, services.ship.global_position, services.combatant.faction, services.objectives.targets(), launch_base_id())
 	last_open_usec = Time.get_ticks_usec() - started
 	last_candidates = candidates.size()
@@ -73,6 +74,7 @@ func open() -> String:
 ## The names of the entries on the way to the thing called `wanted` (`TargetMenu.path_to`), as the menu would open now.
 func path_to(wanted: String, among_objectives: bool = false) -> PackedStringArray:
 	var look := TargetMenu.new()
+	look.ident_range_m = services.ship.targeting.system.ident_range_m
 	look.read(services.ship.targeting.candidates(), services.ship.global_position, services.combatant.faction,
 			services.objectives.targets(), launch_base_id())
 	return look.path_to(wanted, among_objectives)
@@ -218,7 +220,8 @@ func _sync_preview() -> void:
 		var info: TargetInfo = source
 		var facts: Dictionary = TargetMenuFacts.facts(info.id, services.combatant.targetable)
 		facts["locked"] = TargetMenuFacts.is_locked(services.ship.flown_body().get_instance_id(), info.id)
-		var model: TargetPreviewModel = TargetPreviewModel.contact(info, own, services.ship.linear_velocity, services.combatant.faction, facts)
+		var model: TargetPreviewModel = TargetPreviewModel.contact(info, own, services.ship.linear_velocity, services.combatant.faction, facts,
+				services.ship.targeting.system.ident_range_m)
 		# An unknown contact shows its outline alone (Q181).
 		preview.show_model(model, TargetMenuFacts.hull_key(info.id, model.hull_id),
 				TargetMenuFacts.outline_parts(info.id) if model.fading else TargetMenuFacts.parts(info.id))
@@ -242,7 +245,8 @@ func _subsystems_of(id: int) -> Array[Dictionary]:
 	if cap == null or cap.damage == null:
 		return []
 	var range_m: float = TargetingSystem.range_between(services.ship.global_position, cap.global_position)
-	if not TargetCategories.is_identified(range_m, cap.targetable.broadcast_to(services.ship.flown_body().get_instance_id())):
+	if not TargetCategories.is_identified(range_m, cap.targetable.broadcast_to(services.ship.flown_body().get_instance_id()),
+			services.ship.targeting.system.ident_range_m):
 		return []
 	return CapitalSubsystems.list(cap.damage, cap.global_transform.affine_inverse() * services.ship.global_position)
 

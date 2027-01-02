@@ -157,7 +157,7 @@ func apply(cmd: CombatCommand) -> void:
 	_gather()
 	if cmd.target_nearest:
 		var at: Vector3 = _ship_position()
-		var pick: int = TargetCategories.tap_pick(system.in_range(at), at, system.own_faction, system.selected_id())
+		var pick: int = TargetCategories.tap_pick(system.in_range(at), at, system.own_faction, system.selected_id(), system.ident_range_m)
 		if pick != TargetingSystem.NO_TARGET:
 			system.select_id(pick, at)
 	if cmd.target_prev:
@@ -440,7 +440,7 @@ func _note_identified() -> void:
 	var target := instance_from_id(system.selected_id()) as Targetable
 	if target != null:
 		selection_identified = TargetCategories.is_identified(selected_offset().length(),
-				target.broadcast_to(_body.get_instance_id()))
+				target.broadcast_to(_body.get_instance_id()), system.ident_range_m)
 
 
 func _emit_if_changed(before: int) -> void:

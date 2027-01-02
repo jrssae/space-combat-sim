@@ -42,6 +42,11 @@ native/src/stealth.rs              who hears an enemy warship, and from how near
 - **Enemy warships keep their transponders off** (`Stealth.Level.QUIET`, `stealth::reach_to`). Past the sensors one is not there. Nearer it is
   an unknown contact until 7.5 km (`TargetCategories.CAPITAL_IDENT_M`, half as far again as a fighter), then known, and known for as long as it
   stays selected. No lock is needed to fire at it.
+  - **From a capital the player flies** everything silent is told from twice as far: a fighter from 10 km, a warship from 15 (again half as far
+    again). `data/capitals/capitals.json`, `sensors`, has the distance by ship class, and by hull for one with sensors of its own
+    (`CapitalData.ident_range_m`, `TargetingSystem.ident_range_m`; warships: `Stealth.set_sight`, the core's `sight_m`). The radar, the target's box,
+    the target button, the menu and its preview, the parts to pick and the far marks all go by it. What is *seen* at all is the same for every ship,
+    25 km (`SENSOR_RANGE_M`), and computer-flown ships keep their own sensors.
   - Its friends hear it 100 km out, a people that is neither its friend nor its enemy as far as the sensors see, 25 km
     (`stealth::STRANGER_M`), each by the faction it shows: a disguised renegade is heard until it gives itself away. Civilian hulls
     (25 km) and stations keep theirs on. A Minbari ship with stealth goes by its own rule ([§22.24](../capital-ships/stealth.md)).
@@ -52,8 +57,10 @@ native/src/stealth.rs              who hears an enemy warship, and from how near
 - **A beam's mark.** With a beam chosen, the guns' lead mark (a white circle with a dot, none for a friend) stands on the target itself, or on the part picked: nothing is led. It shows
   only while the beam reaches the hull there (`BeamReach.strikes`: a big ship's skin counts, not its middle). For a capital that is the
   farthest beam of the mode chosen, the big gun too (`FlownWeapons.beam_reach_m`).
-- **Room for every mark.** Marks and labels go through `HudPlacing`: whole inside `HudFrame.view_area` (the window; in the cockpit view
-  above the console, y 700 at 1080p) and off `keep_clear` (the gauges' plates, the lines, the radio line, what else stands there already).
+- **Room for every mark.** The target's brackets, the lead and a picked part's mark stand on what they mark, whatever gauge is there: the
+  plates are drawn below them, and the window's edge cuts them. Their labels and the arrows make room, through `HudPlacing`: whole inside
+  `HudFrame.view_area` (the window; in the cockpit view above the console, y 700 at 1080p) and off `keep_clear` (the gauges' plates, the
+  lines, the radio line, what else stands there already), at the free place nearest to the mark.
   A box is 24 to 320 px wide at 1080p. A target whose middle is out of the picture has its box on what the picture shows of its hull
   (`HudInput.target_hull_near`), and an arrow only when that is nothing. In the cockpit view the arrow says its name and range while the
   head is turned away from the target screen. Text goes through `GameFonts.draw_shadowed`, which gives it its dark edge, and is never
@@ -61,6 +68,10 @@ native/src/stealth.rs              who hears an enemy warship, and from how near
 - **The chase view's gauges** (`HudGaugesLayout`) stand on dark plates in the bottom corners. They are on a canvas of their own,
   the only thing `settings.hud_chase_opacity` fades. At 25 % hull or less nothing fades and the bar blinks along its whole length twice a
   second.
+- **What is damaged on the own ship** stands in lines right of the YOU wireframe, in both views (`OwnDamageList`, `OwnDamage`, `HudFrame.own_damage`): a
+  capital's sections, engines, guns, beams, launchers and bays, a fighter's zones and parts. The worst comes first,
+  in the wireframe's damage colors: `LOST`, how many of its kind still stand ("TURRETS 3/5"), or how whole it is ("ENGINES 62%"). What finds no room is counted in the last line ("+3 MORE").
+  A craft without damage zones (shuttles, the tender) has no lines but for its parts.
 - **A hit on the pilot's ship** shows for 0.6 s of sim time in both views: a red arc round the crosshair toward each attacker
   (`HudHitsLayout`: down for a shot from behind), over every label, and a flash of the own wireframe, the hull bar's outline and what is left
   in the bar, so the level reads through steady fire. `HitCue` hears it from the hull's own signals.

@@ -72,6 +72,11 @@ var drift_centre: Vector2 = Vector2.ZERO
 var drift_radius_px: float = 0.0
 var plates: Array[Rect2] = []
 var own_silhouette_rect: Rect2 = Rect2()
+## The lines of what is damaged, beside the own wireframe: the room they have, their text's size at 1080p and how far apart they stand, px at
+## this surface's scale.
+var own_damage_rect: Rect2 = Rect2()
+var own_damage_size: float = HudPainter.DAMAGE_SIZE
+var own_damage_step: float = HudPainter.DAMAGE_LINE_PX
 var target_silhouette_rect: Rect2 = Rect2()
 ## The size of the caption over a wireframe.
 var wire_caption_size: float = HudPainter.WIRE_SIZE

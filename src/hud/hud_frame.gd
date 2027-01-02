@@ -125,6 +125,8 @@ var own_zones: PackedFloat32Array = PackedFloat32Array()
 var target_layout: DamageZones.Layout = DamageZones.Layout.NONE
 var target_zones: PackedFloat32Array = PackedFloat32Array()
 var own_wire: Texture2D = null
+## The lines beside it, worst first (`OwnDamageList`).
+var own_damage: Array[Dictionary] = []
 var target_wire: Texture2D = null
 var target_wire_alpha: float = 1.0
 var charge_fraction: float = 1.0
@@ -133,6 +135,8 @@ var armed: bool = true
 var fire_mode: String = ""
 ## What stands over the charge bar: the fire mode, and for beams whether they are on.
 var charge_text: String = ""
+## Its color: the damage color for a weapon that is out or has lost some of its guns.
+var charge_color: Color = Factions.HUD_LINE_COLOR
 ## The running-lights indicator (M3-T27): its text; `running_lights_dark` when off.
 var running_lights_text: String = ""
 var running_lights_dark: bool = false

@@ -70,6 +70,8 @@ native/src/voice_kernels.rs, voice_rows.rs   ScsSimCore.ships_near(centre, radiu
     weapons, fighters' engines, and drives each count their own.
   - Other ships' sounds play on the bus `World`, inside `SFX`; `SoundDuck` takes it down 4 dB while the player's guns fire, a warning
     sounds, or the radio speaks.
+  - The player's own ship plays on the bus `Own`, also inside `SFX`, 10 % louder than mixed: her engines, guns, hits, and drive, and every jump point and jumpgate
+    she opens or flies through (`AudioBuses.OWN_GAIN`).
   - Ships that go through a vortex within half a second are one sound, and at most three of these overlap. An opening the player's view leaves for the black
     is heard closing then (`JumpVortex.sound_shut`).
   - A vortex's sounds stop and start by earshot: who comes near later hears the opening where it is by then. Points out of earshot do not use up the

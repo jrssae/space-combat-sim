@@ -64,7 +64,7 @@ const SOUND_NAMES: Array[StringName] = [&"pulse_fire", &"raider_fire", &"turret_
 		&"gun_railgun", &"gun_heavy", &"mine_detonate", &"main_burst", &"rcs_burst", &"weld_arc"]
 ## Looped for as long as it goes on: the engine bursts while their thrusters fire, the welder while it burns.
 const LOOPS: Array[StringName] = [&"main_burst", &"rcs_burst", &"weld_arc"]
-const BUS: StringName = AudioBuses.SFX  ## the bus the 3D voices and the engines play on
+const BUS: StringName = AudioBuses.OWN  ## the bus the 3D voices and the engines of the player's own ship play on
 const VOICES: int = 24  ## shots, hits and events sounding at once
 const UI_VOICES: int = 4
 const WARNING_HULL: float = 0.25
@@ -311,7 +311,7 @@ func _load_set(dir: String, names: Array[StringName]) -> void:
 
 ## Sets the SFX bus gain from a 0..1 value.
 func apply_volume(linear: float) -> void:
-	apply_bus_volume(BUS, linear)
+	apply_bus_volume(AudioBuses.SFX, linear)
 
 
 ## Sets `bus`'s gain from a 0..1 value.
@@ -335,7 +335,9 @@ func _ensure_buses() -> void:
 		AudioServer.add_bus()
 		var index: int = AudioServer.bus_count - 1
 		AudioServer.set_bus_name(index, bus)
-		AudioServer.set_bus_send(index, AudioBuses.SFX if bus == AudioBuses.WORLD else AudioBuses.MASTER)
+		AudioServer.set_bus_send(index, AudioBuses.SFX if bus in [AudioBuses.WORLD, AudioBuses.OWN] else AudioBuses.MASTER)
+		if bus == AudioBuses.OWN:
+			AudioServer.set_bus_volume_db(index, linear_to_db(AudioBuses.OWN_GAIN))
 
 
 func _on_setting_changed(key: StringName, value: Variant) -> void:

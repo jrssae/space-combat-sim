@@ -118,7 +118,7 @@ func test_the_hold_flies_it_there_and_holds_on_and_lets_go() -> void:
 	assert_eq(main.ship.get_collision_exceptions().size(), 0)
 
 
-# A fighter in a fight, under way: from the start of the autopilot until the tender lets go it lies still, then it fights on.
+# A fighter in a fight, under way: from the start of the autopilot until it is whole it lies still; then the tender lets go and it fights on.
 func test_a_ship_in_a_fight_lies_still_for_the_grapple() -> void:
 	var made: Dictionary = BrainFactory.from_behaviour({"type": "ai", "profile": "ally_starfury"}, main.world.to_universe(Vector3.ZERO), 7)
 	var c: Combatant = await _patient(ShipPool.ALLY_TYPE, 60.0, 0.5, made["brain"] as PilotBrain)
@@ -137,11 +137,8 @@ func test_a_ship_in_a_fight_lies_still_for_the_grapple() -> void:
 	assert_eq(grapple.state_text(), "grappled", grapple.notice)
 	assert_lt((c.ship.linear_velocity - main.world.rest_velocity()).length(), 1.0, "at rest")
 	c.damageable.restore()
-	await _ticks(20)
-	assert_true(c.driver.in_passage, "whole, it waits until the tender lets go")
-	assert_eq(grapple.state_text(), "grappled", grapple.notice)
-	grapple.end()
 	await _ticks(5)
+	assert_eq([grapple.state_text(), grapple.notice], ["none", "GRAPPLE RELEASED: HER CREW FLIES HER"])
 	assert_false(c.driver.in_passage, "it fights on")
 
 

@@ -109,6 +109,8 @@ pub struct Stealth {
     pub locks: Vec<Lock>,
     pub home_m: f64,
     pub close_share: f64,
+    /// The bodies that tell a silent warship from farther than `CAPITAL_IDENT_M`, and from how far, m: one or none.
+    pub sights: Vec<(i64, f64)>,
 }
 
 /// Who goes after harmless ships (`Rows::spares`): by faction index, whether its ships do (raiders, a people that hunts), and the
@@ -377,11 +379,12 @@ impl Clone for Stealth {
     }
 
     fn clone_from(&mut self, source: &Self) {
-        let Stealth { levels, ranges_m, locks, home_m, close_share } = source;
+        let Stealth { levels, ranges_m, locks, home_m, close_share, sights } = source;
         self.levels.clone_from(levels);
         self.ranges_m = *ranges_m;
         self.locks.clone_from(locks);
         (self.home_m, self.close_share) = (*home_m, *close_share);
+        self.sights.clone_from(sights);
     }
 }
 

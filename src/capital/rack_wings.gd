@@ -15,6 +15,7 @@ const ASIDE_M: float = 250.0
 const APART_M: float = 350.0
 const BELOW_M: float = 800.0
 const PAIR_M: float = 500.0
+const NO_RACK: String = "NO RACK LEFT"
 
 var list: Array[RackWing] = []
 
@@ -81,6 +82,11 @@ func ships(w: RackWing) -> Array[CapitalShip]:
 
 func out(w: RackWing) -> int:
 	return ships(w).size()
+
+
+## How many of `w` are on their way home from a recall. One whose rack is lost, with no other free, is not.
+func returning(w: RackWing) -> int:
+	return ships(w).filter(_racks.is_bound_home).size() if w.order == Order.RECALL else 0
 
 
 func waiting() -> int:
@@ -168,7 +174,7 @@ func state(w: RackWing) -> Dictionary:
 			"target": marker.display_name if marker != null else "", "waiting": false, "left": hang + hulls.size(), "aboard": hang - w.waiting,
 			"launching": w.waiting + leaving, "out": hulls.size() - leaving, "lost": w.lost, "resting": 0,
 			"ready": clampi(_racks.room(), 0, hang - w.waiting), "index": w.index, "full": w.racks.size(),
-			"recalled": w.recall.reading(hulls.size() if w.order == Order.RECALL else 0)}
+			"recalled": w.recall.reading(returning(w)), "stuck": NO_RACK if not hulls.is_empty() and _racks.cradles.count_in(CarrierCradles.State.LOST) == _racks.cradles.count() else ""}
 	if w.order == Order.FORM_UP:
 		now["formed"] = _racks.formed(hulls)
 	return now

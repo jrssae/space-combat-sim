@@ -328,6 +328,20 @@ fn a_hostile_warship_is_silent_until_it_is_near_enough_to_tell_and_needs_no_lock
 }
 
 #[test]
+fn a_ship_with_better_eyes_tells_a_hostile_warship_from_farther_and_only_that_ship() {
+    let mut f = Fleet::new();
+    let carrier = f.ship(WARSHIP, MINBARI, 0.0, QUIET);
+    let hidden = f.ship(WARSHIP, MINBARI, 0.0, SHARED);
+    let flagship = f.ship(WARSHIP, EA, 15_001.0, NONE);
+    let wingman = f.ship(WARSHIP, EA, 14_999.0, NONE);
+    f.rows.stealth.sights = vec![(f.rows.body_ids[flagship], 15_000.0)];
+    assert_eq!([f.reach(flagship, carrier), f.reach(wingman, carrier)], [0.0, 0.0]);
+    f.put(flagship, 15_000.0);
+    assert_eq!([f.reach(flagship, carrier), f.reach(wingman, carrier)], [NAMED_M, 0.0]);
+    assert_eq!(f.reach(flagship, hidden), 0.0, "a stealthy ship keeps its own distances");
+}
+
+#[test]
 fn a_friend_hears_a_warship_as_far_as_it_broadcasts_and_a_stranger_as_far_as_the_sensors_see() {
     let mut f = Fleet::new();
     let quiet = f.ship(WARSHIP, EA, 0.0, QUIET);

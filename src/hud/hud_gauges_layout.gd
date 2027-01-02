@@ -14,6 +14,8 @@ const LIGHTS_ABOVE_CHARGE_PX: float = 28.0
 ## The damage wireframes, and the room over one for its caption.
 const WIRE_PX: Vector2 = Vector2(150.0, 112.0)
 const WIRE_CAPTION_PX: float = 26.0
+## The gap between the own wireframe and the lines of what is damaged, right of it over the hull bar.
+const DAMAGE_GAP_PX: float = 10.0
 ## The speed readout: how far up its middle line stands, and the room its REF and ALT lines have beside the drift sphere.
 const CHASE_SPEED_UP_PX: float = 408.0
 const COCKPIT_SPEED_UP_PX: float = 76.0
@@ -61,6 +63,10 @@ static func compute(input: HudInput, f: HudFrame) -> void:
 	f.charge_rect = Rect2(Vector2(end.x - margin - BAR_PX.x * wide.x, end.y - LOW_BAR_UP_PX * s), BAR_PX * wide)
 	f.running_lights_pos = f.charge_rect.position + Vector2(0.0, -LIGHTS_ABOVE_CHARGE_PX * grown * s)
 	f.own_silhouette_rect = Rect2(Vector2(margin, f.hull_rect.position.y - (WIRE_CAPTION_PX + CAPTION_CAP_PX * (grown - 1.0) + WIRE_PX.y) * s), WIRE_PX * s)
+	var beside: float = f.own_silhouette_rect.end.x + DAMAGE_GAP_PX * s
+	f.own_damage_rect = Rect2(beside, f.own_silhouette_rect.position.y, f.hull_rect.end.x - beside, f.own_silhouette_rect.size.y)
+	f.own_damage_size = HudText.of(HudPainter.DAMAGE_SIZE)
+	f.own_damage_step = HudPainter.DAMAGE_LINE_PX * HudText.grown(HudPainter.DAMAGE_SIZE, s)
 	if input.cockpit:
 		_cockpit(f, s, across, end)
 	else:
@@ -162,6 +168,7 @@ static func _values(input: HudInput, f: HudFrame) -> void:
 	f.own_layout = input.damage_layout
 	f.own_zones = input.damage_zones
 	f.own_wire = input.own_wire
+	f.own_damage = input.own_damage
 	if input.target != null and input.target.damage_layout != DamageZones.Layout.NONE and not input.target_unknown:
 		f.target_layout = input.target.damage_layout
 		f.target_zones = input.target.damage_zones
@@ -172,6 +179,7 @@ static func _values(input: HudInput, f: HudFrame) -> void:
 	f.armed = input.armed or not input.tool_text.is_empty()
 	f.fire_mode = input.fire_mode
 	f.charge_text = _charge_text(input)
+	f.charge_color = _charge_color(input)
 	f.running_lights_dark = not input.running_lights
 	f.running_lights_text = "LIGHTS OFF" if f.running_lights_dark else "LIGHTS ON"
 
@@ -180,14 +188,34 @@ static func _values(input: HudInput, f: HudFrame) -> void:
 static func _charge_text(input: HudInput) -> String:
 	if not input.tool_text.is_empty():
 		return input.tool_text
+	if _is_out(input):
+		return "%s  %s" % [_mode_word(input), "OUT" if input.weapon_powered else "NO POWER"]
 	if input.missiles_left >= 0 and input.missiles_chosen:
 		return "MISSILES  %d" % input.missiles_left
 	var text: String = ("CHARGE  %s %s" % [input.fire_mode, input.beams if input.gun_bears < 0 else HudLockNote.ARC[input.gun_bears]]).strip_edges().to_upper()
 	if input.shield_up:  # no longer than the bar under it
 		text = "%s  SHIELD UP" % (("%s ON" % input.fire_mode).to_upper() if input.beams.to_lower() == "on" else "CHARGE")
+	elif input.weapon_standing.x < input.weapon_standing.y:  # some of them are shot off
+		text = "%s  %d/%d LEFT" % [text.trim_prefix("CHARGE  "), input.weapon_standing.x, input.weapon_standing.y]
 	if input.tubes.z >= 0:
 		text = _tubes_text(input.fire_mode, input.tubes)
 	return "%s  MSL %d" % [text, input.missiles_left] if input.missiles_left >= 0 else text
+
+
+# Whether the weapon chosen cannot fire at all: none of it is left, or the ship has no power for it.
+static func _is_out(input: HudInput) -> bool:
+	return input.weapon_standing.y > 0 and (input.weapon_standing.x == 0 or not input.weapon_powered)
+
+
+# The weapon, for a line with no room for how it fires.
+static func _mode_word(input: HudInput) -> String:
+	return "GUNS" if input.fire_mode in ["alternating", "linked"] else input.fire_mode.to_upper()
+
+
+static func _charge_color(input: HudInput) -> Color:
+	if not input.tool_text.is_empty():
+		return HudLayout.LINE_COLOR
+	return HudLayout.RED if _is_out(input) else HudLayout.AMBER if input.weapon_standing.x < input.weapon_standing.y else HudLayout.LINE_COLOR
 
 
 # What the charge bar says of a capital's launch tubes (`HudInput.tubes`): `MISSILES  3/4  37 LEFT`.

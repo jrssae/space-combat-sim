@@ -94,13 +94,19 @@ pub fn stand_off_m(rows: &Rows, r: usize, j: usize) -> f64 {
     rows.stealth.close_share * range_m(rows, r, level)
 }
 
+/// How near row `r` must be to tell what a silent hostile warship is, m.
+pub fn sight_m(rows: &Rows, r: usize) -> f64 {
+    let own = rows.stealth.sights.iter().find(|&&(body, _)| body == rows.body_ids[r]);
+    own.map_or(CAPITAL_IDENT_M, |&(_, sight)| sight)
+}
+
 /// How far row `j`'s broadcast reaches the ship of row `r` (none for an observer without a row), m: a hostile stealthy ship is
-/// silent, and only named once it is locked; any other hostile warship once it is within `CAPITAL_IDENT_M`. A warship that is
+/// silent, and only named once it is locked; any other hostile warship once it is within `sight_m`. A warship that is
 /// neither a friend's nor hostile is heard no farther than `STRANGER_M`.
 pub fn reach_to(rows: &Rows, relations: &Relations, r: Option<usize>, j: usize) -> f64 {
     match r {
         Some(r) if is_quiet(rows, j) && is_foe(rows, relations, rows.faction_ix[r], j) => {
-            let near = distance_sq(wide(rows.positions[r]), wide(rows.positions[j])) <= CAPITAL_IDENT_M * CAPITAL_IDENT_M;
+            let near = distance_sq(wide(rows.positions[r]), wide(rows.positions[j])) <= sight_m(rows, r).powi(2);
             if near { NAMED_M } else { 0.0 }
         }
         Some(r) if level(rows, j) != NONE && is_foe(rows, relations, rows.faction_ix[r], j) => {

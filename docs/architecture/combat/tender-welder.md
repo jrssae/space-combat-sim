@@ -42,9 +42,11 @@ native/src/damage_store/mending.rs     mending a hull or a section from outside
     axis she spins on, round outside all she sweeps (`HullWay.along_spin`): held in 30 s at up to 47 degrees/s. From about 70 on it can fail, and says so.
   - *Her engines.* A small craft's drive comes back when the hull is whole. The engines shot off a civilian capital come back with the section they hang on, at its pace
     (`EngineMending`); a warship's stay lost.
-  - *Her crew aboard.* They thank the tender, lie still until it lets go, and fly on. If they get the drive going first, she lies still for the tender all the same.
+  - *Her crew aboard.* She is welded, never towed: they thank the tender and fly on once she is whole, and the grapple lets go by itself ("HER CREW FLIES HER"). Pushed while
+    it holds her, the HUD says `NO TOW: HER CREW IS ABOARD`. If they get the drive going first, she lies still for the tender all the same.
   - *Her crew lost* (raiders held her too long). She is whole, and nobody flies her: REPAIRED. The hold of X grapples her though nothing is left to weld, at the place under the tool.
-  - *The tow.* No tender can push a freighter of 10 000 t, so while it holds a mended ship its pilot flies her on her own engines, in his own directions (`TenderGrapple.lead`, applied by
+  - *The tow* is only for a ship whose crew is lost and whose engines run again (`StoppedShips.can_be_towed`); before that the HUD says `NO TOW UNTIL HER ENGINES RUN`. Should she
+    have a crew again, it ends. No tender can push a freighter of 10 000 t, so while it holds a mended ship its pilot flies her on her own engines, in his own directions (`TenderGrapple.lead`, applied by
     `PatientHold`): thrust ahead pushes along the tender's nose, the stick turns both, the brake stops both. How hard each way goes is her drive's, so she goes fastest with the tender at
     her stern, where its nose and hers point the same way.
   - *Home.* Within `home_m` (3 km) of Babylon 5's hull and under `home_mps` (15 m/s) she has arrived: Control says so and the flight's tally counts her. Let go, a hull that fits the docking bay is
@@ -70,7 +72,7 @@ native/src/damage_store/mending.rs     mending a hull or a section from outside
     trigger welds all the while. To mend another section the pilot lets go and starts again.
   - *Heard.* A servo closes the claw with a dull knock (`claw_grip`), and the same runs backwards when it lets go (`claw_release`).
   - *It ends by itself* when the ship is lost, jumps, docks or is taken away, when the player changes ship or something else takes the controls,
-    and on the way when nothing is left to weld or it comes no nearer for 12 s. The HUD says why for 4 s.
+    when nothing is left to weld on a ship with a crew, and on the way when it comes no nearer for 12 s. The HUD says why for 4 s.
 - **The bar below the crosshair.** While the ship at hand is too near for its own bar and name to be on the window, they stand below the crosshair, in both
   views (`RepairMarks`, `HudFrame.at_hand`); its other bar is then off.
 

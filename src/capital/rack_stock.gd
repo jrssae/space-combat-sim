@@ -133,6 +133,11 @@ func is_leaving(hull: CapitalShip) -> bool:
 	return _flights.stage_of(hull) == RackFlights.Stage.LEAVING
 
 
+## Whether `hull`, called home, will come: not one that found no rack to take it. One still leaving turns round once it is let go.
+func is_bound_home(hull: CapitalShip) -> bool:
+	return _flights.stage_of(hull) not in [RackFlights.Stage.OUT, RackFlights.Stage.FORMING]
+
+
 ## Whether `hull` drops out of its recess now, is drawn into it, or is in a funnel: where it may touch the ship.
 func in_recess(hull: CapitalShip) -> bool:
 	return _flights.stage_of(hull) in [RackFlights.Stage.LEAVING, RackFlights.Stage.DRAWN_IN, RackFlights.Stage.AWAY]

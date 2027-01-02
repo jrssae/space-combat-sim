@@ -7,6 +7,8 @@ enum Order { DEFEND, ATTACK, FORM_UP, AT_WILL, RECALL }
 
 ## Order words (the console, a state's `order`), by `Order` value.
 const WORDS: Array[StringName] = [&"defend", &"attack", &"form", &"will", &"recall"]
+## Said of fighters no bay can take in any more.
+const NO_BAY: String = "NO BAY LEFT"
 
 var index: int = 0
 var wing: Wing = null

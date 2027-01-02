@@ -4,7 +4,7 @@ extends RefCounted
 ## its broadcast stays silent. The hulls, the distances and the hold time are in the capitals' data file (`stealth`); the native core keeps the
 ## locks (`native/src/stealth.rs`), its weapons and brains ask them, and this is what the rest of the game asks. A big ship's lock is shared: one friend close enough gives
 ## it to its whole side. Every other warship keeps only its transponder off for its enemies (`QUIET`): they may shoot at it as at any
-## ship, and tell what it is from `TargetCategories.CAPITAL_IDENT_M`.
+## ship, and tell what it is from `TargetCategories.CAPITAL_IDENT_M`, a capital the player flies from farther (`set_sight`).
 
 ## A ship's level: none, a big ship's (its lock is shared), a small one's (each ship for itself), and none but silent to its enemies.
 enum Level { NONE, SHARED, SMALL, QUIET }
@@ -24,6 +24,8 @@ static var step_us: int = 0
 static var _hold_s: float = 0.0
 # The stealthy ships by body id, given again to each core that attaches.
 static var _levels: Dictionary[int, int] = {}
+# How near the ships with better eyes than a fighter's tell a silent hostile warship, m, by body id; likewise.
+static var _sights: Dictionary[int, float] = {}
 
 
 ## The level hull `type_id` is built with.
@@ -44,6 +46,21 @@ static func set_level(body_id: int, level: Level) -> void:
 	var sim: SimCore = SimCore.current()
 	if sim != null and sim.core != null:
 		sim.core.set_stealth(body_id, level)
+
+
+## Ship `body_id` tells what a silent hostile warship is from `range_m` (`TargetCategories.CAPITAL_IDENT_M` for any other); 0: no longer.
+static func set_sight(body_id: int, range_m: float) -> void:
+	if range_m > 0.0:
+		_sights[body_id] = range_m
+	else:
+		_sights.erase(body_id)
+	var core: Object = _core()
+	if core != null:
+		core.set_sight(body_id, range_m)
+
+
+static func sight_of(body_id: int) -> float:
+	return _sights.get(body_id, TargetCategories.CAPITAL_IDENT_M)
 
 
 # Drops the ships that were freed since.
@@ -80,6 +97,11 @@ static func attach(core: Object) -> void:
 			flat.append(float(metres))
 	core.set_stealth_rules(flat, float(rule.get("missile_home_m", 0.0)), float(rule.get("close_share", 1.0)))
 	_hold_s = float(rule.get("hold_s", 0.0))
+	for body_id: int in _sights.keys():
+		if is_instance_id_valid(body_id):
+			core.set_sight(body_id, _sights[body_id])
+		else:
+			_sights.erase(body_id)
 	for body_id: int in _levels.keys():
 		if is_instance_id_valid(body_id):
 			core.set_stealth(body_id, _levels[body_id])

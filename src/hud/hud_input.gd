@@ -73,6 +73,8 @@ var damage_zones: PackedFloat32Array = PackedFloat32Array()
 ## The damage wireframes (`HudWires`): the hull the player flies and the target's (an unknown's outline only), null for none.
 var own_wire: Texture2D = null
 var target_wire: Texture2D = null
+## What is damaged or lost of the ship flown, worst first (`OwnDamageList`), for the lines beside its wireframe.
+var own_damage: Array[Dictionary] = []
 ## How opaque the target's wireframe is drawn (an unknown's outline fades in and out, Q176).
 var target_wire_alpha: float = 1.0
 var god: bool = false
@@ -86,6 +88,9 @@ var charge_fraction: float = 1.0
 ## The hull has a gun the trigger fires, its own or its turrets (M10-T100); without one the charge bar is hidden.
 var armed: bool = true
 var fire_mode: String = "alternating"
+## How many of the weapons of a flown capital's mode still stand, of how many (ZERO: nothing to count), and whether they have power.
+var weapon_standing: Vector2i = Vector2i.ZERO
+var weapon_powered: bool = true
 ## Whether the beams the trigger switches are on: "on" or "off", "" for a weapon it does not switch.
 var beams: String = ""
 ## The shield ahead of the ship stands (a Vorlon ship's).
@@ -112,6 +117,8 @@ var target_lock_note: String = ""
 var target_healable: float = 0.0
 ## Every targetable in sensor range as of this tick, and which one is selected (0 = none).
 var contacts: Array[TargetInfo] = []
+## How near a silent contact must be for the pilot to tell what it is, m.
+var ident_range_m: float = TargetCategories.IDENT_RANGE_M
 ## The radar's contacts as packed arrays (M4-T36): `Main` gathers them each frame without building a `TargetInfo` each; when null
 ## the layout takes `contacts` instead.
 var radar_contacts: RadarContacts = null

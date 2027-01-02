@@ -6,6 +6,8 @@ extends TestSteps
 const SPEED_UP: float = 6.0
 const Order = CarrierWing.Order
 
+const DockCase = preload("res://tests/fixtures/dock_case.gd")
+
 var main: Main = null
 var cap: CapitalShip = null
 var racks: WarshipRacks = null
@@ -168,3 +170,20 @@ func test_each_wing_called_home_is_counted_by_itself() -> void:
 
 func _recalled() -> Array:
 	return WingPage.states(cap).map(WingPage.recalled_text)
+
+
+func test_a_recall_ends_for_those_who_find_no_rack() -> void:
+	if racks == null:
+		return
+	for wing: int in [1, 2]:
+		assert_true(main.own_ship.order_wings(cap, Order.DEFEND, wing), main.own_ship.notice_text())
+	await _fly(60.0, func() -> bool: return racks.sent == 10 and _all_out())
+	assert_true(main.own_ship.order_wings(cap, Order.RECALL, 2))
+	assert_eq(_recalled()[2], "RECALLED 0 OF 5")
+	DockCase.blow(cap, "belly")
+	await _fly(2.0, func() -> bool: return false)
+	assert_false(racks.has_racks())
+	assert_eq(racks.wings.out(racks.wings.list[2]), 5, "they fly on")
+	assert_eq(_recalled()[2], "", "and nobody waits for them")
+	assert_ne(racks.wings.list[2].order, Order.RECALL)
+	assert_eq(CapitalStatus.wing_rows([_state(2)])[0]["state"], "5 OUT, NO RACK LEFT")

@@ -120,6 +120,8 @@ func _ready() -> void:
 	capital.set_course(Vector3.ZERO, linear_velocity, true)
 	_build()
 	targeting.setup(capital, console_owner)
+	targeting.system.ident_range_m = CapitalData.ident_range_m(String(capital.type_id))
+	Stealth.set_sight(capital.get_instance_id(), CapitalData.big_ident_range_m(String(capital.type_id)))
 	if console_owner:
 		ShipConsole.register(self)
 		_register_weapons()
@@ -135,6 +137,7 @@ func _notification(what: int) -> void:
 func _exit_tree() -> void:
 	super._exit_tree()
 	if is_instance_valid(capital) and capital.is_inside_tree():
+		Stealth.set_sight(capital.get_instance_id(), 0.0)
 		if capital.hangar != null:
 			capital.hangar.stand_down()
 		capital.stow()  # out of play now: a ship that takes its place this tick meets no hull
@@ -145,6 +148,8 @@ func _register_weapons() -> void:
 	DebugConsole.registry.register_provider(&"flown_weapons", ConsoleVars.new({
 		&"mode": {"get": weapons.mode_name, "doc": "The weapon mode the trigger fires now (empty: the hull has none)"},
 		&"modes": {"get": func() -> String: return ", ".join(weapons.mode_names()), "doc": "The modes the weapon button cycles on this hull"},
+		&"standing": {"get": func() -> String: return "%d/%d" % [weapons.standing().x, weapons.standing().y],
+				"doc": "How many of the mode's weapons still stand, of how many; a mode with none is passed by"},
 		&"trigger": {"get": func() -> bool: return weapons.held, "doc": "The trigger is held, or in the beam mode: the beams are on"},
 		&"shield": {"get": weapons.shield_up, "doc": "The pilot holds the green beams up, and the shield with them"},
 		&"bears": {"get": weapons.bears, "doc": "A gun that aims itself has the target in its cone: 1 yes, 0 no, -1 no such gun or no target"},
@@ -186,6 +191,7 @@ func _physics_process(_delta: float) -> void:
 		targeting.apply(_combat)
 		if _combat.weapon_next:
 			weapons.cycle()
+	weapons.watch()
 	if _combat.hands_off:
 		weapons.switch_off()
 	weapons.hold_shield(_combat.fire_held and not _combat.hands_off and weapons.taps())

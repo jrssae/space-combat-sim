@@ -93,11 +93,11 @@ static func none(p_title: String = "", p_subtitle: String = "") -> TargetPreview
 ## no hull of its own: a docking place), `cargo_pods` and `cargo_mounts` (a hull with pod mounts), `attacking_you`, and `locked`,
 ## false for a stealthy enemy the pilot has no lock on. A contact too far to identify shows only that last one.
 static func contact(info: TargetInfo, own_position: Vector3, own_velocity: Vector3, own_faction: StringName,
-		facts: Dictionary = {}) -> TargetPreviewModel:
+		facts: Dictionary = {}, ident_range_m: float = TargetCategories.IDENT_RANGE_M) -> TargetPreviewModel:
 	var out := TargetPreviewModel.new()
 	out.target_id = info.id
 	var readout: TargetReadout = TargetingSystem.compute_readout(info, own_position, own_velocity)
-	var category: TargetCategories.Category = TargetCategories.category_of(info, own_position, own_faction)
+	var category: TargetCategories.Category = TargetCategories.category_of(info, own_position, own_faction, ident_range_m)
 	var asset_id: String = String(facts.get("asset_id", ""))
 	if category == TargetCategories.Category.UNKNOWN:
 		out.kind = Kind.UNKNOWN
