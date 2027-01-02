@@ -29,6 +29,6 @@ launch_straight_m = 60.0
 toughness = 1
 launch_apart_s = 1.0
 press_apart_s = 0.25
-plume_color = Color(0.7, 0.9, 1.8, 1)
+plume_color = Color(2.2, 1.05, 0.2, 1)
 plume_m = 1.3
 trail_m = 40.0

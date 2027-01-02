@@ -22,18 +22,7 @@ func _guided() -> Dictionary[String, WeaponSpec]:
 	return out
 
 
-# The colors the engines of the ships of `weapon`'s people burn in.
-func _engine_colors(weapon: String) -> Array[Color]:
-	var people: String = str(((JsonFile.object_if_any("res://data/capitals/loadouts.json")["weapons"] as Dictionary)[weapon] as Dictionary)["faction"])
-	var out: Array[Color] = []
-	for type: StringName in ShipCatalog.data().ids():
-		var spec := load(ShipCatalog.data().spec_path(type)) as ShipSpec  # also of a hull whose model is not built here
-		if spec != null and ShipCatalog.entry_text(type, "faction") == people:
-			out.append(spec.engine_glow_color)
-	return out
-
-
-func test_every_guided_round_has_a_body_and_a_plume_in_its_peoples_color() -> void:
+func test_every_guided_round_has_a_body_and_a_rockets_yellow_orange_plume() -> void:
 	var guided: Dictionary[String, WeaponSpec] = _guided()
 	assert_gt(guided.size(), 5, "the loadouts have several")
 	for id: String in guided:
@@ -43,8 +32,7 @@ func test_every_guided_round_has_a_body_and_a_plume_in_its_peoples_color() -> vo
 			continue
 		assert_true(spec.has_plume(), "%s burns" % id)
 		assert_gt(spec.trail_m, 0.0, "%s leaves a trail" % id)
-		assert_true(_engine_colors(id).any(func(c: Color) -> bool: return c.is_equal_approx(spec.plume_color)),
-				"%s burns as an engine of its people does: %s" % [id, spec.plume_color])
+		assert_between(spec.plume_color.h, 20.0 / 360.0, 45.0 / 360.0, "%s burns yellow orange: %s" % [id, spec.plume_color])
 		var look: int = BoltMesh.look_for(spec)
 		assert_true(BoltMesh.has_plume(look), id)
 		var plume := MissileShape.mesh(spec).surface_get_material(1) as ShaderMaterial

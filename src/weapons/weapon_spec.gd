@@ -146,7 +146,7 @@ extends Resource
 ## press, no sooner than `press_apart_s` after the last. 0: each whenever it is ready.
 @export var launch_apart_s: float = 0.0
 @export var press_apart_s: float = 0.0
-## Its rocket's plume (`MissileShape`), looks alone: its color, HDR, its people's engines' (clear, alpha 0: no plume, a plain bolt), the radius
+## Its rocket's plume (`MissileShape`), looks alone: its color, HDR, a rocket's yellow orange (clear, alpha 0: no plume, a plain bolt), the radius
 ## of the glow at the nozzle, m, and how long the fading trail behind it is, m.
 @export var plume_color: Color = Color(0.0, 0.0, 0.0, 0.0)
 @export var plume_m: float = 0.0

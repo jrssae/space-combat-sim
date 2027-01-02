@@ -5,8 +5,8 @@ shader_type spatial;
 // squeezed along +Y until the round has flown the plume's whole reach.
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
 
-/// The plume's color, HDR; its heart is nearly white.
-uniform vec3 tint = vec3(0.7, 0.9, 1.8);
+/// The plume's color, HDR; its heart is hotter, toward white.
+uniform vec3 tint = vec3(2.2, 1.05, 0.2);
 /// How far the nozzle lies behind the round's middle, and how far the trail reaches behind that, m.
 uniform float nozzle_m = 1.25;
 uniform float trail_m = 40.0;
@@ -61,13 +61,13 @@ void fragment() {
 		float side = pow(max(1.0 - abs(at.x), 0.0), 1.5);
 		float flame = exp(-at.y / (FLAME_LONG * glow_m));
 		float left = 1.0 - clamp(at.y / max(long_m, 1e-3), 0.0, 1.0);
-		ALBEDO = (mix(tint, white, 0.7 * flame) * flame * 1.2 + tint * 0.35 * left * left) * side;
+		ALBEDO = (mix(tint, white, 0.4 * flame) * flame * 1.2 + tint * 0.35 * left * left) * side;
 		ALPHA = 0.0;
 	} else {
 		float inside = max(1.0 - length(at), 0.0);
 		float heart = smoothstep(0.45, 1.0, inside);
 		float halo = pow(inside, 1.7);
-		ALBEDO = (tint * halo + mix(tint, white, 0.8) * heart) * mix(NEAR_ENERGY, FAR_ENERGY, grown);
+		ALBEDO = (tint * halo + mix(tint, white, 0.4) * heart) * mix(NEAR_ENERGY, FAR_ENERGY, grown);
 		ALPHA = FAR_COVER * grown * min(1.0, 2.5 * halo);
 	}
 	PREMUL_ALPHA_FACTOR = 1.0;
